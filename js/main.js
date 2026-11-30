@@ -4012,6 +4012,10 @@ BattleEvents.on('battleEnd', (payload) => {
 // ---------------- 부팅 ----------------
 // 인트로(타이틀) -> 챕터 고르기 -> 당시 세력 설명 -> 장수 고르기 순서로 진행한다.
 document.getElementById('btn-start').onclick = () => showScreen('screen-chapter');
+document.getElementById('btn-chapter-back').onclick = () => {
+  showScreen('screen-title');
+  document.getElementById('btn-start').focus();
+};
 
 document.getElementById('chapter-card-1').onclick = () => showScreen('screen-factions');
 document.getElementById('chapter-card-2').onclick = () => showScreen('screen-factions-2');
