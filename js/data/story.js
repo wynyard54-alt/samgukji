@@ -261,6 +261,21 @@ const STORY = {
   // ---- 챕터2 (관우) : 하비성 관청 [장면2] ----
   // 연의 원문 기준(이호경식지계 -> 구호탄랑지계). 계책 이름 자체는 10세
   // 눈높이에 어려워 대사에는 쓰지 않고 여기 주석에만 남긴다.
+  jangryo_habi_reception: [
+    { focus:'yubi', speaker:'장비', text:'형님! 절대 안돼요!' },
+    { focus:'yubi', speaker:'미축', text:'맞습니다. 절대 받아주면 안 됩니다.' },
+    { focus:'yeopo', speaker:'여포', text:'현덕공, 정도에서도 밀려 이리 왔소. 내 군사들과 머물 곳을 청하오.' },
+    { focus:'yubi', speaker:'유비', text:'지난날 여포 장군이 연주를 치셨기에 조조가 군을 돌렸소. 그 덕에 우리가 서주를 지킬 수 있었지요.' },
+    { focus:'yubi', speaker:'유비', text:'소패성을 내어드리겠소. 군사들과 그곳에 머무르시오.' },
+    { focus:'yeopo', speaker:'여포', text:'고맙소, 현덕공. 이 은혜는 잊지 않겠소.' },
+  ],
+
+  jangryo_sopae_arrival: [
+    { speaker:'내레이션', text:'여포와 장료는 남은 군사를 이끌고 소패에 들어섰다.' },
+    { speaker:'여포', text:'문원, 군사들이 쉴 곳부터 살펴보시오.' },
+    { speaker:'장료', text:'알겠습니다. 성 안을 한번 둘러보겠습니다.' },
+  ],
+
   habi_intro: [
     { speaker: '내레이션', text: '조조에게 연주 일대를 되빼앗기고, 복양과 정도에서도 패한 여포는 유비가 있는 서주로 향했다.', scene: 'assets/illust/habi_yeopo_march.jpg' },
     { speaker: '내레이션', text: '여포가 서주로 온다는 소식은 유비에게도 전해졌다.', scene: 'assets/illust/habi_yeopo_march.jpg' },

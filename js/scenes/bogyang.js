@@ -781,6 +781,7 @@ async function endBogyangRescue(gap) {
   loadBogyang();
   MapView.setPlayerPos(21,18);
   MapView.lockMovement(true);
+  await new Promise(resolve => offerCapturedRecruits(resolve));
   await bogyangTalk(bogyangLines(
     ['여포','일단 복양으로 돌아가 군사를 정비하겠다!',BOGYANG_GATE_ILLUST],
     ['내레이션','하지만 복양성의 성문은 굳게 닫혀 열리지 않는다. 성벽 위에 전씨가 서 있다.',BOGYANG_GATE_ILLUST],
@@ -791,11 +792,9 @@ async function endBogyangRescue(gap) {
     ['여포','이제 천하 어디로 가야 한단 말인가.',BOGYANG_DEPARTURE_ILLUST],
     ['진궁','서주의 유비는 인덕이 높다 하니, 그에게 의탁하는 것이 좋겠습니다.',BOGYANG_DEPARTURE_ILLUST],
   ));
-  offerCapturedRecruits(() => {
-    flags.bogyangPhase = 'depart';
-    bogyangBusy = false;
-    updateHUD();
-  });
+  flags.bogyangPhase = 'depart';
+  bogyangBusy = false;
+  departBogyang();
 }
 
 function clearBogyangBattlefieldFire() {
@@ -804,15 +803,42 @@ function clearBogyangBattlefieldFire() {
 
 function departBogyang() {
   if (bogyangBusy || warUiBusy() || GameState.flags.bogyangPhase !== 'depart') return;
-  stage = 'jangryo_seoju';
-  loadJangryoSeoju();
-  updateHUD();
+  startJangryoHabiReception();
 }
 
-function loadJangryoSeoju() {
-  MapView.load('seoju',{onInteract:(id) => { if (id === 'yubi') Dialogue.show(bogyangLines(['유비','먼 길을 오셨소. 우선 이곳에서 쉬어 가시오.'])); },
+function startJangryoHabiReception() {
+  stage = 'jangryo_habi';
+  MapView.load('habi',{npcFilter:npc => ['yubi','jangbi','michuk'].includes(npc.id)});
+  MapView.addNpc('yeopo',{x:14,y:9,label:'여포',personOnly:true,fixed:true});
+  MapView.setPlayerPos(16,9,'up');
+  updateHUD();
+  showFocusedMapDialogue(STORY.jangryo_habi_reception,startJangryoSopae);
+}
+
+function startJangryoSopae() {
+  stage = 'jangryo_sopae';
+  loadJangryoSopae();
+  MapView.setPlayerPos(19,16,'up');
+  MapView.lockMovement(true);
+  updateHUD();
+  Dialogue.show(STORY.jangryo_sopae_arrival,() => {
+    MapView.lockMovement(false);
+    updateHUD();
+  });
+}
+
+function loadJangryoSopae() {
+  MapView.load('sopae',{
+    npcFilter:npc => npc.id === 'sangin',
+    onInteract:id => {
+      if (isScriptedScenePlaying() || warUiBusy()) return;
+      if (id === 'sangin') openMerchantShop(id);
+      else if (id === 'yeopo') offerYeopoTraining();
+      else if (id === 'jingung') interactRecruitedGeneral(id);
+    },
     onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
-    npcFilter:()=>false});
-  MapView.addNpc('yubi',{x:18,y:9,personOnly:true,fixed:true,label:'유비'});
+  });
+  MapView.addNpc('yeopo',{x:17,y:14,label:'여포',personOnly:true,fixed:true});
+  MapView.addNpc('jingung',{x:21,y:14,label:'진궁',personOnly:true,fixed:true});
   MapView.lockMovement(false);
 }
