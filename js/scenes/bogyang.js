@@ -462,7 +462,14 @@ function bogyangLocustOverlay() {
   const started = performance.now();
   let overview = true;
   let fading = false;
-  const seeds = Array.from({length:370}, () => [Math.random(),Math.random(),Math.random()]);
+  const seeds = Array.from({length:370}, (_,i) => ({
+    along:i < 24 ? .18 + Math.random() * .14 : (Math.random() + Math.random() - 1) * .24,
+    across:(Math.random() - .5) * 1.25,
+    size:6 + Math.random() * 6,
+  }));
+  const sheet = FieldAssets.get('bogyang_locust');
+  let highlight;
+
   MapView.setSceneOverlay((ctx,{w,h}) => {
     const t = (performance.now()-started)/1000;
     if (overview) {
@@ -474,18 +481,28 @@ function bogyangLocustOverlay() {
       ctx.fillStyle = '#c1a266';
       ctx.fillRect(21/36*w,5/25*h,6,5);
     }
+    if (!FieldAssets.ready(sheet)) return;
+    if (!highlight) {
+      highlight = document.createElement('canvas');
+      highlight.width = sheet.width;
+      highlight.height = sheet.height;
+      const wings = highlight.getContext('2d');
+      wings.filter = 'brightness(1.85) saturate(1.4)';
+      wings.drawImage(sheet,0,0);
+    }
     const count = overview ? seeds.length : fading ? 16 : 58;
     ctx.save();
-    ctx.globalAlpha = overview ? .8 : .45;
+    ctx.globalAlpha = overview ? .96 : .62;
     for (let i=0; i<count; i++) {
-      const [a,b,c] = seeds[i];
-      const progress = t * (.28+c*.2) - a*.94;
+      const {along,across,size} = seeds[i];
+      const progress = t * .405 - .35 + along;
       const travel = overview ? progress : ((progress%1.9)+1.9)%1.9-.31;
-      const x = w*(travel + b*.7 - .35);
-      const y = h*(1.46 - travel + b*.62 - .44);
-      const size = 6 + c*6;
-      const frame = (Math.floor(t*15+i)%3)*128;
-      FieldAssets.draw(ctx,'bogyang_locust',x,y,size*2.4,size*2.4,frame,0,128,128);
+      const x = w*(travel + across*.5);
+      const y = h*(1-travel + across*.5);
+      const span = size*2.4;
+      if (x < -span || x > w || y < -span || y > h) continue;
+      const frame = (Math.floor(t*15+i)%3);
+      ctx.drawImage(frame === 2 ? sheet : highlight,frame*128,0,128,128,x,y,span,span);
     }
     ctx.restore();
   });
