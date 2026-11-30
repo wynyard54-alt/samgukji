@@ -3268,6 +3268,8 @@ function activateWarUnit({ preserveAp = false } = {}) {
 
 function setWarTurnUi(id, controllable) {
   const btn = document.getElementById('btn-nextmonth');
+  const progress = document.getElementById('btn-progress');
+  if (btn.parentElement !== progress.parentElement) progress.before(btn);
   if (controllable) {
     btn.textContent = '군세 행동종료';
     btn.classList.remove('hidden');
@@ -3290,6 +3292,8 @@ function endWarInitiative() {
   activeCommanderId = null;
   MapView.setControlledUnit(null);
   const btn = document.getElementById('btn-nextmonth');
+  const talk = document.getElementById('tp-action');
+  if (btn.parentElement !== talk.parentElement) talk.before(btn);
   btn.textContent = '휴식';
   btn.classList.remove('hidden');
 }
