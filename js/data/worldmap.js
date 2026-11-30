@@ -171,7 +171,18 @@ function worldMapTimeline(stage, mapId, flags) {
     return { factions, labels, notes, flag:'jangan' };
   }
 
-  if (['hanae', 'hanae_departed', 'bogyang','jangryo_habi','jangryo_sopae'].includes(stage)) {
+  if (stage === 'jangryo_habi' || stage === 'jangryo_sopae') {
+    const atSopae = stage === 'jangryo_sopae';
+    const timeline = worldMapTimeline('habi_camp', 'habi', {dogyeomDied:true,habiStep:atSopae ? 1 : 0});
+    timeline.notes.habi = '여포군이 서주의 유비에게 의탁';
+    if (atSopae) {
+      timeline.flag = 'sopae';
+      timeline.notes.sopae = '유비가 여포에게 머물도록 내어준 성';
+    }
+    return timeline;
+  }
+
+  if (['hanae', 'hanae_departed', 'bogyang'].includes(stage)) {
     Object.assign(factions, WORLDMAP_COALITION, {
       jangan:'ijgwak', hamgokgwan:'ijgwak', hogwan:'hanna',
       nampi:'wonso', jungsan:'wonso', georok:'wonso', eop:'wonso',
@@ -188,16 +199,7 @@ function worldMapTimeline(stage, mapId, flags) {
       factions.bogyang = 'yeopo';
       notes.bogyang = '여포군이 복양을 점령';
     }
-    if (['jangryo_habi','jangryo_sopae'].includes(stage)) {
-      for (const id of WORLDMAP_XU_ZHOU) factions[id] = 'yubi';
-      notes.habi = '여포군이 서주의 유비에게 의탁';
-    }
-    if (stage === 'jangryo_sopae') {
-      factions.sopae = 'yeopo';
-      notes.sopae = '유비가 여포에게 머물도록 내어준 성';
-    }
-    const flag = {hanae:'hanae',jangryo_habi:'habi',jangryo_sopae:'sopae'}[stage] || 'bogyang';
-    return { factions, labels, notes, flag };
+    return { factions, labels, notes, flag:stage === 'hanae' ? 'hanae' : 'bogyang' };
   }
 
   const chapterTwo = ['seoju_free', 'habi_camp', 'sopae_free', 'sopae_finale', 'heodo_departure'].includes(stage)
