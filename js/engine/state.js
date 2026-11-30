@@ -84,6 +84,15 @@ const GameState = {
     return this.heroData();
   },
 
+  restoreHeroGrowth(growth) {
+    this.heroGrowth = growth ?? null;
+    if (this.mainHero !== 'jangryo' || !this.heroGrowth) return;
+    const skills = [...(this.heroGrowth.skills || [])];
+    const starter = ROSTER.jangryo.skills[0];
+    if (skills.length < 4 && !skills.includes(starter)) skills.push(starter);
+    this.heroGrowth = { ...this.heroGrowth, skills };
+  },
+
   officerData(id) { return id === this.mainHero ? this.heroData() : ROSTER[id]; },
 
   spendAP(n) {

@@ -4632,7 +4632,7 @@ function applyChapter2Inheritance(carry) {
   GameState.resources.gold = carry.gold;
   GameState.resources.rice = carry.rice;
   GameState.addFame(carry.fame);
-  GameState.heroGrowth = carry.heroGrowth ?? null;
+  GameState.restoreHeroGrowth(carry.heroGrowth);
   const deceased = [];
   carry.recruited.forEach((id) => {
     const rd = ROSTER[id];
@@ -5287,8 +5287,8 @@ function restoreSavedWarTurn(turn) {
 function applySaveSnapshot(snap) {
   endWarInitiative();
   engagementBudget = null;
-  GameState.heroGrowth = null;
   Object.keys(snap.gameState).forEach((k) => { GameState[k] = snap.gameState[k]; });
+  GameState.restoreHeroGrowth(snap.gameState.heroGrowth);
   // 기존 소패 저장에는 원문사극 발동 여부만 기록되어 있었다.
   if (snap.stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && GameState.flags.sopaeInvasionResolved == null) {
     GameState.flags.sopaeInvasionResolved = true;
