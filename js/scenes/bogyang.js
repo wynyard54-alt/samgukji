@@ -648,10 +648,17 @@ async function beginBogyangEncirclement() {
     stopAtHpRatio:.5,resultLabel:'조조군이 여포를 에워싼다',onEnd:resolve,
   }));
   MapView.removeNpc(bogyangId('jeonwi'));
-  bogyangAddUnit(bogyangId('jeonwi'),22,18);
+  bogyangAddUnit(bogyangId('jeonwi'),22,19);
   await Promise.all([
-    bogyangWalk(bogyangId('habudon_seoju'),[{x:14,y:22},{x:15,y:22},{x:16,y:22},{x:17,y:22},{x:18,y:22},{x:18,y:21},{x:18,y:20}]),
-    bogyangWalk(bogyangId('ijeon_seoju'),[{x:27,y:22},{x:26,y:22},{x:26,y:21},{x:26,y:20}]),
+    bogyangWalk(bogyangId('habudon_seoju'),[
+      {x:13,y:21},{x:13,y:20},...Array.from({length:8},(_,i)=>({x:14+i,y:20})),
+    ]),
+    bogyangWalk(bogyangId('ijeon_seoju'),[
+      {x:28,y:21},{x:28,y:20},...Array.from({length:5},(_,i)=>({x:27-i,y:20})),
+    ]),
+    bogyangWalk(bogyangId('habuyeon_seoju'),Array.from({length:6},(_,i)=>({x:16+i,y:21}))),
+    bogyangWalk(bogyangId('heojeo'),[{x:22,y:21}]),
+    bogyangWalk(bogyangId('akjin_seoju'),[{x:25,y:21},{x:24,y:21},{x:23,y:21}]),
   ]);
   bogyangSync();
   await bogyangTalk(bogyangLines(['전령','여포 장군이 포위됐습니다! 장료 장군, 고순 장군과 함께 구해 주십시오!']));
