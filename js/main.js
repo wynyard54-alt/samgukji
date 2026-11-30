@@ -109,12 +109,10 @@ function showScreen(id) {
 // 구석의 작은 토스트는 모바일 화면에서 특히 잘 안 보인다는 피드백이 있어,
 // 모든 안내 메시지를 화면 정중앙에 큼직하게 띄운다. toast()는 하위 호환을
 // 위해 이름만 남겨두고 centerAlert()로 위임한다.
-let centerAlertShownAt = 0;
 function centerAlert(msg, holdMs) {
   const el = document.getElementById('center-alert');
   el.textContent = msg;
   el.classList.remove('hidden');
-  centerAlertShownAt = Date.now();
   clearTimeout(centerAlertTimer);
   centerAlertTimer = setTimeout(() => el.classList.add('hidden'), holdMs || 2200);
 }
@@ -123,15 +121,15 @@ function centerAlert(msg, holdMs) {
 // (주석 참고: css/style.css #center-alert) 메시지 자신은 클릭을 받을 수 없다.
 // 그래서 문서 전체의 클릭을 엿듣다가, 메시지가 떠 있으면 대신 닫아준다 -
 // 실제 클릭은 그대로 아래(지도/대사)로 전달된 뒤라 다른 동작을 막지 않는다.
-// "지금 이 클릭으로 막 띄운 메시지"까지 같은 틱에서 바로 닫혀버리는 것만
-// shownAt 비교로 막는다(동일 틱이면 Date.now() 차이가 0).
+// 캡처 단계에서 이전 메시지를 닫는다. 버튼의 클릭 핸들러가 새로 띄운
+// 메시지는 다음 클릭까지 남는다.
 window.addEventListener('click', () => {
   const el = document.getElementById('center-alert');
-  if (!el.classList.contains('hidden') && Date.now() - centerAlertShownAt > 0) {
+  if (!el.classList.contains('hidden')) {
     clearTimeout(centerAlertTimer);
     el.classList.add('hidden');
   }
-});
+}, {capture:true});
 
 function toast(msg) {
   centerAlert(msg);
@@ -4666,27 +4664,29 @@ function trainWithHero() {
   GameState.trainingEv += gainedEv;
   const greatSession = gainedEv >= 40;
   if (greatSession) GameState.addFame(5);
-  let msg = `${hero.name}이(가) 훈련에 매진했다.${greatSession ? ' 이번 훈련은 훌륭했다! (명성 +5)' : ''} (노력치 ${GameState.trainingEv}/100)`;
+  const results = [];
 
   while (GameState.trainingEv >= 100) {
     GameState.trainingEv -= 100;
     const keys = Object.keys(STAT_LABELS);
     const key = keys[Math.floor(Math.random() * keys.length)];
-    hero.stats[key] = Math.min(100, hero.stats[key] + 1);
-    msg = `훈련 끝에 ${hero.name}의 ${STAT_LABELS[key]}이(가) 1 올랐다! (${STAT_LABELS[key]} ${hero.stats[key]})`;
+    const previous = hero.stats[key];
+    hero.stats[key] = Math.min(100, previous + 1);
+    results.push(hero.stats[key] > previous ? `${STAT_LABELS[key]} +1 (현재 ${hero.stats[key]})` : `${STAT_LABELS[key]}은 이미 최고치에 도달했다.`);
 
-    if (COMBAT_STATS.includes(key)) {
+    if (hero.stats[key] > previous && COMBAT_STATS.includes(key)) {
       GameState.combatStatUps++;
       if (GameState.combatStatUps >= GameState.skillThreshold) {
         GameState.combatStatUps = 0;
         GameState.skillThreshold = 2 + Math.floor(Math.random() * 2);
         const learned = learnRandomSkill(hero);
-        if (learned) msg += ` 그리고 새로운 필살공격 【${learned}】을(를) 익혔다!`;
+        if (learned) results.push(`새 필살공격 【${learned}】을(를) 익혔다!`);
       }
     }
   }
 
-  toast(msg);
+  const summary = `노력치 +${gainedEv} (현재 ${GameState.trainingEv}/100)${greatSession ? ' · 명성 +5' : ''}`;
+  Dialogue.show([summary, ...results].map(text => ({speaker:'내레이션',text})));
   updateHUD();
 }
 
