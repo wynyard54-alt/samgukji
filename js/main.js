@@ -853,9 +853,9 @@ function interactNPC(id, context) {
 
 // 유비는 세력 막사에 고정 배치되어 개인훈련(막사)의 창구 역할도 겸한다 - 필살공격은 이 경로로만 습득 가능.
 // 소패에서는 장비도 같은 창구 역할을 겸하므로(speaker 인자로 이름만 바꿔) 재사용한다.
-function offerBarracksTraining(greetingText, speaker) {
-  showChoice(`${speaker || '유비'}: "${greetingText}"`, [
-    { label: '훈련하기 (AP2)', cb: () => trainWithHero() },
+function offerBarracksTraining(greetingText, speaker = '유비') {
+  showChoice(`${speaker}: "${greetingText}"`, [
+    { label: '훈련하기 (AP2)', cb: () => trainWithHero(speaker) },
     { label: '그냥 안부만 묻는다', cb: () => {} },
   ]);
 }
@@ -4676,7 +4676,7 @@ function learnRandomSkill(hero) {
 }
 
 // ---- 개인훈련 (세력 막사, 유비) - 필살공격은 오직 이 경로로만 습득할 수 있다 ----
-function trainWithHero() {
+function trainWithHero(instructor) {
   if (!spend(2)) return;
   const hero = GameState.trainableHeroData();
   const gainedEv = 25 + Math.floor(Math.random() * 26); // 25~50
@@ -4705,7 +4705,12 @@ function trainWithHero() {
   }
 
   const summary = `노력치 +${gainedEv} (현재 ${GameState.trainingEv}/100)${greatSession ? ' · 명성 +5' : ''}`;
-  Dialogue.show([summary, ...results].map(text => ({speaker:'내레이션',text})));
+  const reaction = greatSession
+    ? {speaker:instructor,text:'괄목상대라더니, 정말 훌륭하군.'}
+    : {speaker:hero.name,text:gainedEv >= 33
+      ? `${instructor} 장군과 함께하니 효과가 좋군요.`
+      : '흠… 생각처럼 되지 않는군요.'};
+  Dialogue.show([reaction, ...[summary, ...results].map(text => ({speaker:'내레이션',text}))]);
   updateHUD();
 }
 
