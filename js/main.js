@@ -4035,8 +4035,30 @@ document.getElementById('btn-chapter-back').onclick = () => {
   document.getElementById('btn-start').focus();
 };
 
-document.getElementById('chapter-card-1').onclick = () => showScreen('screen-factions');
-document.getElementById('chapter-card-2').onclick = () => showScreen('screen-factions-2');
+const chapterPreviewArt = document.getElementById('chapter-preview-art');
+const chapterNextButton = document.getElementById('btn-chapter-next');
+const chapterChoices = [
+  {id:'chapter-card-1', art:'assets/illust/dowon_oath.jpg', next:'screen-factions'},
+  {id:'chapter-card-2', art:'assets/illust/habi_yeopo_march.jpg', next:'screen-factions-2'},
+];
+for (const choice of chapterChoices) {
+  const card = document.getElementById(choice.id);
+  card.onclick = () => {
+    for (const entry of chapterChoices) {
+      document.getElementById(entry.id).setAttribute('aria-pressed', String(entry === choice));
+    }
+    if (chapterPreviewArt.getAttribute('src') !== choice.art) {
+      chapterPreviewArt.src = choice.art;
+      chapterPreviewArt.hidden = false;
+      chapterPreviewArt.getAnimations().forEach(animation => animation.cancel());
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        chapterPreviewArt.animate([{opacity:0, transform:'translateY(5px)'},{opacity:1, transform:'none'}], 240);
+      }
+    }
+    chapterNextButton.disabled = false;
+    chapterNextButton.onclick = () => showScreen(choice.next);
+  };
+}
 document.querySelectorAll('#screen-chapter .pick-card[data-ready="false"]').forEach((btn) => {
   btn.onclick = () => toast('준비 중인 챕터입니다.');
 });

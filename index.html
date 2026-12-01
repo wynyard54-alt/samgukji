@@ -6,7 +6,7 @@
 <title>어린이 삼국지 — 챕터1: 도원결의</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css?v=20261130-262">
-<link rel="stylesheet" href="css/renewal.css?v=20261201-279">
+<link rel="stylesheet" href="css/renewal.css?v=20261201-280">
 </head>
 <body>
 
@@ -76,40 +76,44 @@
 <div id="screen-chapter" class="screen">
   <div class="pick-wrap">
     <h2>챕터를 선택하세요</h2>
-    <div class="pick-grid">
-      <button class="pick-card" id="chapter-card-1">
-        <img class="chapter-art" src="assets/ui/renewal/chapter-1.webp" alt="">
-        <h3>챕터1 · 도원결의</h3>
-        <p>184년, 황건적의 난이 일어나다</p>
-      </button>
-      <button class="pick-card" id="chapter-card-2">
-        <img class="chapter-art" src="assets/ui/renewal/chapter-2.webp" alt="">
-        <h3>챕터2 · 군웅할거</h3>
-        <p>192년 장안 · 194년 서주에서 시작하는 두 이야기</p>
-      </button>
-      <button class="pick-card disabled" data-ready="false">
-        <h3>챕터3 · 관도대전</h3>
-        <p>200년, 조조와 원소가 천하를 놓고 맞붙다</p>
-        <span class="ready-badge">준비중</span>
-      </button>
-      <button class="pick-card disabled" data-ready="false">
-        <h3>챕터4 · 적벽대전</h3>
-        <p>208년, 손권과 유비가 조조의 대군에 맞서다</p>
-        <span class="ready-badge">준비중</span>
-      </button>
-      <button class="pick-card disabled" data-ready="false">
-        <h3>챕터5 · 유비입촉</h3>
-        <p>214년, 유비가 익주를 얻어 촉한의 기틀을 다지다</p>
-        <span class="ready-badge">준비중</span>
-      </button>
-      <button class="pick-card disabled" data-ready="false">
-        <h3>챕터6 · 이릉전투</h3>
-        <p>222년, 유비가 관우의 원수를 갚으러 오를 치다</p>
-        <span class="ready-badge">준비중</span>
-      </button>
+    <div class="chapter-layout">
+      <div class="pick-grid">
+        <button class="pick-card" id="chapter-card-1" aria-pressed="false">
+          <h3>챕터1 · 도원결의</h3>
+          <p>184년, 황건적의 난이 일어나다</p>
+        </button>
+        <button class="pick-card" id="chapter-card-2" aria-pressed="false">
+          <h3>챕터2 · 군웅할거</h3>
+          <p>192년 장안 · 194년 서주에서 시작하는 두 이야기</p>
+        </button>
+        <button class="pick-card disabled" data-ready="false">
+          <h3>챕터3 · 관도대전</h3>
+          <p>200년, 조조와 원소가 천하를 놓고 맞붙다</p>
+          <span class="ready-badge">준비중</span>
+        </button>
+        <button class="pick-card disabled" data-ready="false">
+          <h3>챕터4 · 적벽대전</h3>
+          <p>208년, 손권과 유비가 조조의 대군에 맞서다</p>
+          <span class="ready-badge">준비중</span>
+        </button>
+        <button class="pick-card disabled" data-ready="false">
+          <h3>챕터5 · 유비입촉</h3>
+          <p>214년, 유비가 익주를 얻어 촉한의 기틀을 다지다</p>
+          <span class="ready-badge">준비중</span>
+        </button>
+        <button class="pick-card disabled" data-ready="false">
+          <h3>챕터6 · 이릉전투</h3>
+          <p>222년, 유비가 관우의 원수를 갚으러 오를 치다</p>
+          <span class="ready-badge">준비중</span>
+        </button>
+      </div>
+      <div id="chapter-preview">
+        <img id="chapter-preview-art" alt="" hidden>
+      </div>
     </div>
     <div class="step-nav">
       <button class="btn-secondary" id="btn-chapter-back" type="button">뒤로가기</button>
+      <button class="big-btn" id="btn-chapter-next" type="button" disabled>다음</button>
     </div>
   </div>
 </div>
@@ -606,7 +610,7 @@
 <script src="js/engine/field-assets.js?v=20261201-274"></script>
 <script src="js/engine/mapview.js?v=20261201-275"></script>
 <script src="js/scenes/bogyang.js?v=20261201-277"></script>
-<script src="js/main.js?v=20261201-279"></script>
+<script src="js/main.js?v=20261201-280"></script>
 <!-- 지금 브라우저가 실제로 어느 버전을 불러왔는지 눈으로 바로 확인하기
      위한 배지 - 캐시나 인앱 브라우저가 옛날 파일을 물고 있는지를 "아마
      그럴 것"이라고 추측하는 대신 직접 확인할 수 있게 한다. 이 시점에는
