@@ -51,6 +51,8 @@ for (const baseId of new Set([...Object.keys(BOGYANG_GARRISON), ...Object.keys(B
       {id:'jingung',x:22,y:5,label:'진궁',fixed:true,storyGate:'bogyangTown'},
       {id:'yeopo',x:21,y:5,label:'여포',fixed:true,storyGate:'bogyangTown', personOnly:true },
       {id:'sangin',x:29,y:11,label:'상인',fixed:true,storyGate:'bogyangTown'},
+      {id:'wanghae',x:24,y:6,label:'',fixed:true,discoverable:true,discoveryRange:2,storyGate:'bogyangTown',
+        discoveryText:'관청 옆 돌길에서 한 선비가 연주의 소식을 듣고 있다.'},
       {id:'songheon',x:13,y:6,label:'',fixed:true,discoverable:true,storyGate:'bogyangTown',
         discoveryText:'병영 아래 돌길에서 한 장수가 군사들의 움직임을 살피고 있다.'},
       {id:'huseong',x:32,y:6,label:'',fixed:true,discoverable:true,storyGate:'bogyangTown',
@@ -194,6 +196,7 @@ function interactBogyang(id,context) {
   if (flags.bogyangTown && id === 'yeopo') { offerYeopoTraining(); return; }
   if (flags.bogyangTown && ROSTER[id]?.kind === 'merchant') { openMerchantShop(id,flags.bogyangPhase === 'supplies' ? '창고에 남은 쌀이 조금 있습니다. 얼마나 필요하십니까?' : undefined); return; }
   if (flags.bogyangTown && (id === 'jingung' || GameState.npcStatus[id] === 'recruited')) { interactRecruitedGeneral(id); return; }
+  if (flags.bogyangTown && id === 'wanghae') { visitScholar(id,context); return; }
   if (flags.bogyangTown && BOGYANG_RECRUITS.includes(id)) {
     if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
     else challengeWarrior(id,context);
@@ -817,6 +820,7 @@ function startJangryoHabiReception() {
 
 function startJangryoSopae() {
   stage = 'jangryo_sopae';
+  GameState.flags.jangryoSopaePriorRecruits = GameState.recruited.slice();
   loadJangryoSopae();
   MapView.setPlayerPos(19,16,'up');
   MapView.lockMovement(true);
@@ -827,18 +831,275 @@ function startJangryoSopae() {
   });
 }
 
+const SOPAE_SCHOLARS = ['wanghae', 'heosa'];
+const SOPAE_WARRIORS = ['odon', 'songgwan', 'yunrye'];
+const SOPAE_RECRUIT_GOAL = 3;
+const HABI_ENTRY_ILLUST = 'assets/illust/habi_night_entry.jpg';
+const HABI_LETTER_ILLUST = 'assets/illust/habi_secret_letter.jpg';
+
+const JANGRYO_SOPAE_STORY = {
+  search: bogyangLines(
+    ['여포','장료, 복양에서 우리를 도왔던 장패가 소패 근처에 와 있다고 하더군.'],
+    ['여포','지난번에는 서로 뜻이 맞아 함께 싸웠지만, 앞으로는 한 세력으로 힘을 합쳤으면 하네. 그대가 한번 만나보게.'],
+  ),
+  resident: bogyangLines(
+    ['주민','태산에서 온 장수 말씀이십니까? 성 밖 숲길에서 부하들과 함께 있는 것을 보았습니다.'],
+  ),
+  jangpae: bogyangLines(
+    ['장료','장패 장군! 복양을 떠난 뒤로 오랜만이오.'],
+    ['장패','장료 장군! 여포 장군께서 소패에 자리 잡으셨다는 소식을 듣고 찾아왔소.'],
+    ['장료','지난번에는 서로 힘을 빌려 싸웠지만, 이번에는 아예 뜻을 함께하는 것이 어떻겠소?'],
+    ['장패','우리 태산의 군사들도 언제까지 각자의 힘으로 살아갈 수는 없겠지요.'],
+    ['장패','여포 장군께서 우리 태산군을 존중해 주신다면, 나 역시 그분과 함께할 뜻이 있소.'],
+    ['장료','든든한 아군을 얻었으니 여포 장군께서도 기뻐하시겠군!'],
+    ['장패','오돈, 손관, 윤례도 이 근처에 있소. 그들에게도 직접 뜻을 물어보시오.'],
+  ),
+  report: bogyangLines(
+    ['장료','장패 장군이 우리와 뜻을 함께하기로 했습니다. 태산의 다른 장수들도 소패 근처에 머물고 있다고 합니다.'],
+    ['여포','하하하! 장패가 함께한다면 천군만마를 얻은 셈이군!'],
+    ['여포','태산의 군사들은 앞으로도 장패가 이끌도록 하게. 믿을 만한 장수에게는 그만한 대우를 해주어야지.'],
+    ['전령','장군! 유비 님께서 황제의 명을 받아 정식으로 서주목에 임명되셨다고 합니다.'],
+    ['여포','오, 잘된 일이군! 우리가 신세를 지고 있으니 직접 찾아가 축하해 주어야겠지.'],
+    ['내레이션','유비와 여포가 힘을 합치는 것을 경계한 조조는 순욱의 계책을 받아들여 두 사람의 사이를 갈라놓으려 하였다.',HABI_LETTER_ILLUST],
+    ['내레이션','유비를 정식으로 서주목에 임명하는 한편, 여포를 제거하라는 밀서를 보냈다.',HABI_LETTER_ILLUST],
+    ['장비','여포 네 이놈! 마침 잘 왔다!',HABI_LETTER_ILLUST],
+    ['유비','장비야! 무슨 짓이냐! 어서 칼을 거두어라!',HABI_LETTER_ILLUST],
+    ['여포','아니, 축하하러 온 사람에게 이게 무슨 짓이오?',HABI_LETTER_ILLUST],
+    ['유비','여포 장군, 이 서신을 한번 보시오.',HABI_LETTER_ILLUST],
+    ['유비','조조가 내게 장군을 죽이라는 밀서를 보내왔소.',HABI_LETTER_ILLUST],
+    ['여포','뭐라?! 조조가 또 이런 흉계를 꾸몄단 말이오!',HABI_LETTER_ILLUST],
+    ['유비','어려움에 처해 나를 찾아온 사람을 어찌 해치겠소? 안심하시오.',HABI_LETTER_ILLUST],
+    ['여포','유비 장군의 은혜를 결코 잊지 않겠소.',HABI_LETTER_ILLUST],
+    ['장료','유비 장군께서 밀서까지 보여주셨다니, 참으로 의로운 분이십니다.'],
+    ['여포','그렇지. 하지만 조조가 이대로 물러설 리는 없을 것이야.'],
+    ['여포','언제 다시 전쟁이 일어날지 모르니 우리도 힘을 길러야 한다.'],
+    ['여포','장료, 소패에 머물고 있는 인재들을 찾아 우리 군에 합류하도록 설득해 보게.'],
+  ),
+  dispatch: bogyangLines(
+    ['전령','급보입니다! 유비와 관우가 황제의 명을 받아 원술을 토벌하러 떠났습니다!'],
+    ['여포','원술을 친다고? 그럼 하비는 누가 지키고 있느냐?'],
+    ['전령','장비 장군이 남아 성을 지키고 있다고 합니다.'],
+    ['진궁','아무래도 조조의 또 다른 계책인 듯합니다. 지난번에는 우리를 죽이려 하더니, 이번에는 유비와 원술을 싸우게 만드는군요.'],
+    ['전령','그리고 남문 밖에 하비에서 온 사람이 기다리고 있습니다. 조표 장군께서 보낸 사람이라고 합니다.'],
+    ['여포','조표가? 내게 무슨 일이지?'],
+    ['여포','장료, 가서 무슨 일인지 알아보게.'],
+  ),
+  courier: bogyangLines(
+    ['조표의 전령','장료 장군! 조표 장군께서 급히 전해 달라는 서신이 있습니다.'],
+    ['장료','하비에 무슨 일이라도 생긴 것이오?'],
+    ['조표의 전령','장비 장군이 술자리를 열어 모든 장수에게 술을 마시도록 강요하였습니다.'],
+    ['조표의 전령','조표 장군께서 술을 거절하고 사위인 여포 장군의 이름을 꺼내자, 오히려 크게 화를 내며 매질을 하였습니다.'],
+    ['장료','장비가 또 술 때문에 사고를 쳤군. 그래서 이 서신을 보낸 것이오?'],
+    ['조표의 전령','그렇습니다. 오늘 밤 여포 장군께서 군사를 이끌고 오시면 몰래 성문을 열어드리겠다고 하셨습니다.'],
+    ['장료','하비의 성문을 열겠다고? 알겠소. 서신을 주시오.'],
+  ),
+  council: bogyangLines(
+    ['장료','주공, 조표 장군이 보낸 밀서입니다. 오늘 밤 군사를 이끌고 하비로 오면 성문을 열겠다고 합니다.'],
+    ['여포','하비의 성문을 열어주겠다고?'],
+    ['진궁','유비와 관우는 원술을 치러 떠났고, 장비는 술에 취해 있습니다. 하늘이 주신 기회입니다!'],
+    ['장료','하지만 유비 장군은 우리를 받아주고 조조의 밀서까지 보여주지 않았습니까?'],
+    ['진궁','유비가 우리에게 은혜를 베푼 것은 사실이오. 하지만 작은 소패성에서 언제까지 남의 도움만 받으며 살아갈 수 있겠소?'],
+    ['여포','음… 어렵게 얻은 기회를 놓칠 수는 없지. 하비를 차지한다!'],
+    ['여포','다만 유비에게 받은 은혜도 있으니 그의 가족만큼은 절대 해치지 마라.'],
+    ['여포','내가 기병 오백을 이끌고 먼저 가겠다. 진궁과 장료는 군사를 이끌고 뒤따르도록!'],
+  ),
+  entry: bogyangLines(
+    ['내레이션','그날 밤, 조표가 약속대로 하비의 성문을 열었다. 여포의 군사들은 어둠을 틈타 성 안으로 들이닥쳤다.',HABI_ENTRY_ILLUST],
+  ),
+  retreat: bogyangLines(
+    ['수비병','장비 장군! 큰일 났습니다! 여포군이 성 안으로 들어왔습니다!'],
+    ['장비','뭐라?! 거둬준 은혜를 이렇게 갚아?!'],
+    ['호위 기병','장군! 우선 동문으로 탈출하십시오! 저희가 길을 열겠습니다!'],
+    ['장비','제기랄! 형님을 무슨 낯으로 뵌단 말이냐!'],
+  ),
+  occupied: bogyangLines(
+    ['여포','장료, 유비의 가족이 머무는 곳에 병사를 배치하게. 누구도 함부로 접근하지 못하도록 하라.'],
+    ['장료','명을 받들겠습니다.'],
+    ['내레이션','이렇게 여포는 유비가 자리를 비운 사이 하비성을 차지하고 서주의 새로운 주인이 되었다.'],
+  ),
+};
+
+const HABI_SPEAKER_IDS = {'여포':'yeopo','진궁':'jingung','장료':'jangryo'};
+const focusHabiSpeakers = lines => lines.map(line => ({...line,focus:HABI_SPEAKER_IDS[line.speaker]}));
+
+function jangryoSopaePhase() {
+  return GameState.flags.jangryoSopaePhase || 'welcome';
+}
+
+function jangryoSopaeRecruitCount() {
+  const prior = GameState.flags.jangryoSopaePriorRecruits;
+  return [...SOPAE_SCHOLARS, ...SOPAE_WARRIORS].filter(id =>
+    GameState.recruited.includes(id) && !prior?.includes(id)).length;
+}
+
+function jangryoSopaeObjective() {
+  return {
+    welcome:'여포와 이야기하라',
+    search:'소패 성 밖에서 장패를 찾아라',
+    report:'여포에게 장패의 합류 소식을 전하라',
+    recruit:`소패에서 재야장수 ${SOPAE_RECRUIT_GOAL}명을 등용하라 (${jangryoSopaeRecruitCount()}/${SOPAE_RECRUIT_GOAL})`,
+    courier:'소패 남문 밖에서 조표의 전령을 찾아라',
+    council:'조표의 밀서를 여포에게 전하라',
+    ready:'하비성으로 이동하라',
+  }[jangryoSopaePhase()];
+}
+
 function loadJangryoSopae() {
+  const flags = GameState.flags;
+  // 새 소패 입장 기록에는 복양에서 얻은 장수를 제외한다. 이전 저장의 허사는
+  // 소패에서만 등용 가능했으므로 이미 영입했다면 이곳의 실적으로 인정한다.
+  flags.jangryoSopaePriorRecruits ??= GameState.recruited.filter(id => id === 'wanghae');
+  flags.jangryoSopaeScholars = true;
+  const phase = jangryoSopaePhase();
+  const recruitOpen = ['recruit','courier','council','ready'].includes(phase);
   MapView.load('sopae',{
-    npcFilter:npc => npc.id === 'sangin',
-    onInteract:id => {
-      if (isScriptedScenePlaying() || warUiBusy()) return;
-      if (id === 'sangin') openMerchantShop(id);
-      else if (id === 'yeopo') offerYeopoTraining();
-      else if (id === 'jingung') interactRecruitedGeneral(id);
+    npcFilter:npc => npc.id === 'sangin' ||
+      (recruitOpen && SOPAE_SCHOLARS.includes(npc.id) && !GameState.recruited.includes(npc.id)),
+    onInteract:interactJangryoSopae,
+    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
+  });
+  const officerRow = ['council','ready'].includes(phase) ? 10 : 14;
+  addHabiStoryPerson('yeopo',17,officerRow);
+  addHabiStoryPerson('jingung',21,officerRow);
+  if (phase === 'search') {
+    addHabiStoryPerson('sopae_gate_resident',17,18);
+    addHabiStoryPerson('jangpae',4,8);
+  }
+  if (recruitOpen) {
+    for (const id of SOPAE_WARRIORS) {
+      if (!GameState.recruited.includes(id)) MapView.addNpc(id);
+    }
+  }
+  if (phase === 'courier') addHabiStoryPerson('sopae_courier',21,20);
+  MapView.lockMovement(false);
+}
+
+function addHabiStoryPerson(id,x,y) {
+  MapView.addNpc(id,{x,y,label:ROSTER[id].name,personOnly:true,fixed:true});
+}
+
+function setJangryoSopaePhase(phase) {
+  const {x,y,dir} = MapView.playerPos;
+  GameState.flags.jangryoSopaePhase = phase;
+  loadJangryoSopae();
+  MapView.setPlayerPos(x,y,dir);
+  updateHUD();
+}
+
+function interactJangryoSopae(id,context) {
+  if (isScriptedScenePlaying() || warUiBusy() || Dialogue.isActive()) return;
+  const phase = jangryoSopaePhase();
+  if (id === 'yeopo') {
+    if (phase === 'welcome') Dialogue.show(JANGRYO_SOPAE_STORY.search,() => setJangryoSopaePhase('search'));
+    else if (phase === 'report') Dialogue.show(JANGRYO_SOPAE_STORY.report,() => setJangryoSopaePhase('recruit'));
+    else if (phase === 'council') {
+      MapView.setPlayerPos(19,10,'left');
+      showFocusedMapDialogue(focusHabiSpeakers(JANGRYO_SOPAE_STORY.council),() => setJangryoSopaePhase('ready'));
+    } else offerYeopoTraining();
+  } else if (id === 'sopae_gate_resident') {
+    Dialogue.show(JANGRYO_SOPAE_STORY.resident);
+  } else if (id === 'jangpae' && phase === 'search') {
+    Dialogue.show(JANGRYO_SOPAE_STORY.jangpae,() => {
+      if (!GameState.recruited.includes(id)) {
+        GameState.recruit(id,2000);
+        centerAlert('장패가 합류했습니다! 병사 +2,000명');
+      }
+      setJangryoSopaePhase('report');
+    });
+  } else if (id === 'sopae_courier' && phase === 'courier') {
+    Dialogue.show(JANGRYO_SOPAE_STORY.courier,() => setJangryoSopaePhase('council'));
+  } else if (id === 'sangin') openMerchantShop(id);
+  else if (id === 'jingung') interactRecruitedGeneral(id);
+  else if (SOPAE_SCHOLARS.includes(id)) visitScholar(id,context);
+  else if (SOPAE_WARRIORS.includes(id)) {
+    if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
+    else challengeWarrior(id,context);
+  }
+}
+
+function checkJangryoSopaeRecruitment() {
+  if (jangryoSopaePhase() !== 'recruit' || Dialogue.isActive() ||
+      jangryoSopaeRecruitCount() < SOPAE_RECRUIT_GOAL) return;
+  GameState.addFame(30);
+  // 완료 단계는 보상과 함께 한 번만 전환한다. 다음 안내에서 전령을 찾게 된다.
+  GameState.flags.jangryoSopaePhase = 'courier';
+  Dialogue.show(bogyangLines(['내레이션','[미션 완료] 재야장수 3명 등용 · 명성 +30']),() => {
+    Dialogue.show(JANGRYO_SOPAE_STORY.dispatch,() => setJangryoSopaePhase('courier'));
+  });
+}
+
+function loadJangryoHabiCity() {
+  MapView.load('habi_river_city',{
+    onInteract:(id,context) => {
+      if (isScriptedScenePlaying() || Dialogue.isActive()) return;
+      if (id === 'yeopo') offerYeopoTraining();
+      else if (id === 'jingung' || id === 'jangpae' ||
+        (SOPAE_WARRIORS.includes(id) && GameState.recruited.includes(id))) interactRecruitedGeneral(id);
+      else if (SOPAE_WARRIORS.includes(id)) {
+        if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
+        else challengeWarrior(id,context);
+      }
     },
     onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
   });
-  MapView.addNpc('yeopo',{x:17,y:14,label:'여포',personOnly:true,fixed:true});
-  MapView.addNpc('jingung',{x:21,y:14,label:'진궁',personOnly:true,fixed:true});
+  addHabiStoryPerson('yeopo',25,6);
+  addHabiStoryPerson('jingung',29,6);
+  if (stage === 'jangryo_habi_taken') placeHabiTaishan();
   MapView.lockMovement(false);
+}
+
+function placeHabiTaishan() {
+  if (GameState.recruited.includes('jangpae')) addHabiStoryPerson('jangpae',5,9);
+  for (const [id,x,y] of [['odon',6,8],['songgwan',4,10]]) {
+    const recruited = GameState.recruited.includes(id);
+    if (!recruited && ['dead','fled','resolved'].includes(GameState.npcStatus[id])) continue;
+    MapView.addNpc(id,{x,y,personOnly:true,fixed:true,discoverable:!recruited,
+      discoveryRange:2,label:recruited ? ROSTER[id].name : '',
+      discoveryText:'서쪽 수문 근처에서 태산 출신의 장수가 물길을 살피고 있다.',
+    });
+  }
+}
+
+async function departJangryoSopae() {
+  if (stage !== 'jangryo_sopae' || jangryoSopaePhase() !== 'ready' ||
+      isScriptedScenePlaying() || Dialogue.isActive() || warUiBusy()) return;
+  stage = 'jangryo_habi_entry';
+  MapView.lockMovement(true);
+  updateHUD();
+  await bogyangTalk(JANGRYO_SOPAE_STORY.entry);
+  const explore = document.getElementById('screen-explore');
+  explore.classList.add('sopae-night');
+  loadJangryoHabiCity();
+  MapView.setPlayerPos(27,6,'up');
+  MapView.lockMovement(true);
+  const avenueRow = 7;
+  addHabiStoryPerson('jangbi',20,avenueRow);
+  addHabiStoryPerson('habi_defender',19,9);
+  addHabiStoryPerson('habi_escort',21,avenueRow);
+  addHabiStoryPerson('changan_soldier',20,18);
+  await bogyangPan(20,15);
+  await new Promise(resolve => MapView.walkNpcPath('changan_soldier',
+    Array.from({length:9},(_,i) => ({x:20,y:17-i})),220,resolve,true));
+  MapView.showAttackBump('changan_soldier');
+  MapView.showAttackBump('habi_defender');
+  await new Promise(resolve => setTimeout(resolve,250));
+  await new Promise(resolve => MapView.walkNpcPath('habi_defender',[
+    {x:19,y:8},{x:18,y:8},
+  ],220,resolve));
+  await bogyangTalk(JANGRYO_SOPAE_STORY.retreat);
+  const escapePath = from => [
+    ...Array.from({length:33-from},(_,i) => ({x:from+i,y:avenueRow})),
+    {x:32,y:8},{x:32,y:9},{x:33,y:9},{x:34,y:9},{x:35,y:9},
+  ];
+  MapView.walkNpcPath('habi_escort',escapePath(22),115,() => MapView.removeNpc('habi_escort'));
+  await new Promise(resolve => MapView.walkNpcPath('jangbi',escapePath(21),130,resolve,true));
+  for (const id of ['jangbi','habi_defender','changan_soldier']) MapView.removeNpc(id);
+  await bogyangPan(27,6);
+  await bogyangTalk(JANGRYO_SOPAE_STORY.occupied);
+  MapView.clearCameraFocus();
+  explore.classList.remove('sopae-night');
+  stage = 'jangryo_habi_taken';
+  placeHabiTaishan();
+  MapView.lockMovement(false);
+  updateHUD();
 }

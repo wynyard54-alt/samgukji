@@ -27,6 +27,10 @@ const SPRITE_MERCHANT = { key:'npc_merchant', fw:96, fh:96, sx:.67, sy:.70 };
 const SPRITE_ELDER = { key:'npc_elder', fw:96, fh:96, sx:.67, sy:.70 };
 
 const ROSTER = {
+  sopae_gate_resident: { id:'sopae_gate_resident', name:'주민', kind:'flavor', sprite:SPRITE_ELDER },
+  sopae_courier: { id:'sopae_courier', name:'조표의 전령', kind:'flavor', sprite:SPRITE_COALITION },
+  habi_defender: { id:'habi_defender', name:'수비병', kind:'flavor', sprite:SPRITE_COALITION },
+  habi_escort: { id:'habi_escort', name:'호위 기병', kind:'flavor', sprite:SPRITE_COALITION },
   changan_merchant: { id:'changan_merchant', name:'낙양에서 온 상인', kind:'resource', sprite:SPRITE_MERCHANT },
   changan_refugee: { id:'changan_refugee', name:'피란민', kind:'resource',
     sprite:{ key:'npc_woman', fw:96, fh:96, sx:.67, sy:.70 } },
@@ -503,10 +507,10 @@ const ROSTER = {
     stats:{atk:20, def:22, spd:18, int:75, cha:62, lead:25}, bio:'후한의 대신으로, 초선을 이용한 연환계를 꾸며 여포가 동탁을 죽이게 만들었다.', intro:'사도 왕윤이오. 한실이 이 지경이 된 게 통탄스러울 따름이오.' },
   yangsong: { id:'yangsong', name:'양송', birth:170, deathReal:215, deathVirtual:260, kind:'flavor', affiliation:'장로군',
     stats:{atk:18, def:18, spd:16, int:60, cha:38, lead:18}, bio:'장로의 책사로, 뇌물을 밝히다 결국 장로가 조조에게 항복하는 빌미를 만들었다.', intro:'장로 어른을 섬기는 양송이오.' },
-  wanghae: { id:'wanghae', name:'왕해', birth:165, deathReal:220, deathVirtual:255, kind:'flavor', affiliation:'서주',
-    stats:{atk:18, def:18, spd:16, int:61, cha:50, lead:18}, bio:'서주 지역에서 도겸을 섬긴 신하로 전해진다.', intro:'서주의 왕해라 하오.' },
-  heosa: { id:'heosa', name:'허사', birth:168, deathReal:218, deathVirtual:258, kind:'flavor', affiliation:'서주',
-    stats:{atk:18, def:18, spd:16, int:62, cha:52, lead:18}, bio:'서주 지역의 인물로, 도겸 휘하에서 지방을 다스렸다고 전해진다.', intro:'서주의 허사라 하오.' },
+  wanghae: { id:'wanghae', name:'왕해', birth:165, deathReal:220, deathVirtual:255, kind:'recruit', affiliation:'여포군',
+    stats:{atk:18, def:18, spd:16, int:61, cha:50, lead:18}, bio:'장초·진궁·허사와 함께 조조에게 반기를 들고 여포를 맞아 연주목으로 추대했다.', intro:'왕해라 하오. 진궁과 뜻을 모아 온후를 연주로 모셨소.' },
+  heosa: { id:'heosa', name:'허사', birth:168, deathReal:218, deathVirtual:258, kind:'recruit', affiliation:'여포군',
+    stats:{atk:18, def:18, spd:16, int:62, cha:52, lead:18}, bio:'조조의 종사중랑이었으며, 194년 왕해 등과 함께 조조에게 반기를 들고 여포를 맞았다.', intro:'허사라 하오. 연주에서 왕해와 함께 온후를 맞이했소.' },
   hwanbeom: { id:'hwanbeom', name:'환범', birth:180, deathReal:249, deathVirtual:270, kind:'flavor', affiliation:'조조군',
     stats:{atk:20, def:20, spd:18, int:75, cha:56, lead:25}, bio:'조위의 신하로, 사마의가 정변을 일으켰을 때 조상에게 맞설 것을 권했으나 받아들여지지 않았다.', intro:'환범이라 하오.' },
   wangrang: { id:'wangrang', name:'왕랑', birth:150, deathReal:228, deathVirtual:240, kind:'flavor', affiliation:'조조군',

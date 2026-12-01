@@ -10,7 +10,7 @@
     'assets/illust/dowon_market.jpg', 'assets/illust/dowon_oath.jpg', 'assets/illust/pyeongwon_urgent.jpg',
     'assets/illust/anhee_dokwoo.jpg', 'assets/illust/sasugwan_pledge.jpg', 'assets/illust/sasugwan_victory.jpg',
     'assets/illust/hogwan_yeopo_retreat.jpg', 'assets/illust/worldmap.jpg',
-    BOGYANG_ILLUST, BOGYANG_GATE_ILLUST, BOGYANG_DEPARTURE_ILLUST,
+    BOGYANG_ILLUST, BOGYANG_GATE_ILLUST, BOGYANG_DEPARTURE_ILLUST, HABI_ENTRY_ILLUST, HABI_LETTER_ILLUST,
     ...new Set([...STORY.changan_coup, ...STORY.hanae_intro, ...STORY.hanae_family].map((line) => line.scene).filter(Boolean)),
     'assets/ui/portrait_gwanwoo.png', 'assets/battle/duel_generic_officer_v2.png',
     ...new Set(Object.values(ROSTER).map((officer) => officer.battleArt?.src).filter(Boolean)),
@@ -195,6 +195,7 @@ function currentTerritoryIds() {
   if (stage === 'changan') return GameState.flags.changanAlarm ? [] : ['jangan'];
   if (stage === 'hanae') return GameState.flags.hanaeRecruitOpen ? ['hanae'] : [];
   if (stage === 'jangryo_sopae') return ['sopae'];
+  if (stage === 'jangryo_habi_taken') return ['habi'];
   if (stage === 'jangryo_habi') return [];
   if (stage === 'bogyang') return GameState.flags.bogyangOccupied ? ['bogyang'] : [];
   if (GameState.flags.sopaeLost) return [];
@@ -259,6 +260,7 @@ const LOCATION_NAMES = {
   seoju_siege: '서주성 (대치)',
   seoju: '서주성',
   habi: '하비성 관청',
+  habi_river_city: '하비성',
   hoenam: '회남 벌판',
   hoesu: '회수평야',
   sopae: '소패성',
@@ -276,8 +278,10 @@ function getObjectives() {
     if (gs.flags.bogyangPhase === 'rescue') list.push('전위·하후돈·이전 중 한 부대를 격파','여포 본대가 전멸하면 패배');
   } else if (stage === 'jangryo_habi') {
     list.push('하비 관청 · 유비를 만나다');
-  } else if (stage === 'jangryo_sopae' && !Dialogue.isActive()) {
-    list.push('소패성을 둘러보자');
+  } else if (stage === 'jangryo_sopae') {
+    list.push(jangryoSopaeObjective());
+  } else if (stage === 'jangryo_habi_taken') {
+    list.push('하비를 장악했다');
   } else if (stage === 'changan') {
     const objectives = {
       rumors:`장안 탐색 · 주민들의 이야기를 들어보자 ${CHANGAN_RESIDENTS.length - unheardChanganResidents().length}/${CHANGAN_RESIDENTS.length}`,
@@ -454,6 +458,16 @@ function renderMinimap() {
     ctx.fill();
   }
 
+  if (stage === 'jangryo_sopae' && jangryoSopaePhase() === 'courier') {
+    const courier = MapView.npcPos('sopae_courier');
+    if (courier) {
+      ctx.fillStyle = '#5bbaf5';
+      ctx.beginPath();
+      ctx.arc(courier.x / size.w * w, courier.y / size.h * h, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   if (mapId === 'changan') {
     const phase = GameState.flags.changanPhase;
     const ids = {
@@ -549,6 +563,7 @@ function updateHUD() {
   // 대신 등용 뒤 항상 불리는 updateHUD 한 곳에서만 확인한다(idempotent -
   // checkSopaeInvasionTrigger 자체가 이미 시작됐으면 곧바로 반환한다).
   if (stage === 'sopae_free') checkSopaeInvasionTrigger();
+  if (stage === 'jangryo_sopae') checkJangryoSopaeRecruitment();
   document.getElementById('hud-date').textContent = gs.dateLabel();
   // 전쟁 지도의 속도순 전투에서 유비군 차례일 때는 관우군과 별개인 allyAp를 보여준다.
   const showAllyAp = !!MapView.controlledUnitId;
@@ -635,6 +650,10 @@ function updateHUD() {
     progressBtn.textContent = phase === 'ready' ? '복양으로 이동' : '군세 편성';
     progressBtn.onclick = phase === 'ready' ? departHanae : () => prepareHanaeArmies();
     checkHanaeRecruitment();
+  } else if (stage === 'jangryo_sopae') {
+    progressBtn.classList.toggle('hidden', jangryoSopaePhase() !== 'ready');
+    progressBtn.textContent = '하비성으로 이동';
+    progressBtn.onclick = departJangryoSopae;
   } else if (stage === 'warmap' && MapView.currentMapId === 'hoesu') {
     if (gs.flags.hoesuCleared) {
       progressBtn.classList.remove('hidden');
@@ -650,7 +669,7 @@ function updateHUD() {
 
 // ---------------- NPC interaction ----------------
 function isScriptedScenePlaying() {
-  return (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
+  return (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
     (stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && !GameState.flags.sopaeInvasionResolved);
 }
 
@@ -4201,7 +4220,7 @@ function showFocusedMapDialogue(lines, onDone) {
       return;
     }
     const showLine = () => Dialogue.show([line], () => showShot(index + 1));
-    const point = MapView.npcPos(line.focus);
+    const point = line.focus === GameState.mainHero ? MapView.playerPos : MapView.npcPos(line.focus);
     if (point) MapView.panCameraTo(point.x, point.y, 480, showLine);
     else showLine();
   }
@@ -5136,7 +5155,7 @@ window.addEventListener('keydown', (ev) => {
 // 대사, 장순의 난 행군(군세 이동모드) 중에는 되돌릴 상태가 애매해 제외한다.
 const SAVE_KEY = 'samgukji_saves_v1';
 const SAVE_SLOT_COUNT = 10;
-const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae'];
+const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken'];
 // seoju_free는 도겸이 소환한 서주 대치(seoju_siege) 또는 그 뒤의 서주 자유탐방(seoju)
 // 둘 중 하나라 고정 매핑이 안 된다 - buildSaveSnapshot에서 MapView.currentMapId로 대신 구한다.
 const STAGE_MAP_ID = { takhyeon_free: 'takhyeon', pyeongwon_free: 'pyeongwon', camp: 'camp', warmap: 'warmap', habi_camp: 'habi' };
@@ -5224,6 +5243,8 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     return;
   } else if (targetStage === 'jangryo_sopae') {
     loadJangryoSopae();
+  } else if (targetStage === 'jangryo_habi_taken') {
+    loadJangryoHabiCity();
   } else if (targetStage === 'bogyang') {
     loadBogyang();
   } else if (targetStage === 'hanae') {
@@ -5245,12 +5266,17 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
   } else if (targetStage === 'habi_camp') {
     MapView.load('habi', { ...opts, onAmbientInteract: runAmbientEvent });
   } else if (targetStage === 'seoju_free') {
-    MapView.load(mapId === 'seoju' ? 'seoju' : 'seoju_siege', { ...opts, onAmbientInteract: runAmbientEvent });
+    // v273에서 저장한 관우 편 성내 기록은 서주성의 시작 위치로 되돌린다.
+    const wasRiverCity = mapId === 'habi_river_city';
+    MapView.load(mapId === 'seoju' || wasRiverCity ? 'seoju' : 'seoju_siege', { ...opts, onAmbientInteract:runAmbientEvent });
+    if (wasRiverCity) playerPos = null;
   } else if (targetStage === 'sopae_free') {
     MapView.load('sopae', { ...opts, onAmbientInteract: runAmbientEvent, onStep: () => { renderMinimap(); checkJegalgeunEscort(); } });
   }
   // 이전 장안 지도에서 저장했다면 새 길 위의 유효한 좌표만 복원한다.
-  if (playerPos && (targetStage !== 'changan' || (
+  const habiTile = MAPS.habi_river_city.tiles[playerPos?.y]?.[playerPos?.x];
+  if (playerPos && (MapView.currentMapId !== 'habi_river_city' ||
+      (mapId === 'habi_river_city' && (habiTile === 0 || habiTile === 1))) && (targetStage !== 'changan' || (
     MAPS.changan.tiles[playerPos.y]?.[playerPos.x] === 1 &&
     (GameState.flags.changanPhase === 'escape' || playerPos.x < MAPS.changan.sceneGates.east.tiles[0])
   ))) MapView.setPlayerPos(playerPos.x, playerPos.y);
@@ -6020,7 +6046,7 @@ function runAmbientEvent(kind) {
 // activateWarUnit이 라운드 끝에서 직접 호출한다.
 function monthAdvanceClick() {
   if (isScriptedScenePlaying()) return;
-  if (['changan', 'hanae', 'bogyang', 'jangryo_habi', 'jangryo_sopae'].includes(stage) && (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden'))) return;
+  if (['changan', 'hanae', 'bogyang', 'jangryo_habi', 'jangryo_sopae', 'jangryo_habi_taken'].includes(stage) && (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden'))) return;
   const triggerBogyangRescue = stage === 'bogyang' && GameState.flags.bogyangPhase === 'supplies' && GameState.resources.rice >= BOGYANG_FOOD_TRIGGER;
   GameState.nextMonth();
   GameState.merchantBought = { rice: 0, bow: 0, horse: 0 }; // 상인의 월간 판매 한도 초기화
@@ -6126,7 +6152,7 @@ function monthAdvanceClick() {
     }
     else MapView.rollAmbientEvent(availableAmbientKinds());
     finishTurn();
-  } else if (['hanae','jangryo_sopae'].includes(stage)) {
+  } else if (['hanae','jangryo_sopae','jangryo_habi_taken'].includes(stage)) {
     MapView.rollAmbientEvent(availableAmbientKinds());
     finishTurn();
   } else if (inTown) {

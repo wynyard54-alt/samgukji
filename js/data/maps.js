@@ -466,6 +466,61 @@ const SEOJU_AREA_LABELS = [
   };
 })();
 
+// 하비성 외부. 사수에서 갈라진 성내 수로는 서쪽 수문과 돌다리를 지난다.
+{
+  const {width,height} = MAPS.seoju;
+  const tiles = makeGrid(width,height,0);
+  rectFill(tiles,0,0,width-1,0,4);
+  rectFill(tiles,0,height-1,width-1,height-1,4);
+  rectFill(tiles,0,0,0,height-1,4);
+  rectFill(tiles,35,0,35,8,4);
+  rectFill(tiles,33,10,34,15,4);
+  rectFill(tiles,7,0,7,15,4);
+  rectFill(tiles,7,15,34,16,4);
+
+  const riverBanks = [
+    [0,1],[0,1],[0,2],[0,2],[0,3],[0,4],[0,2],[0,1],[0,1],
+    [0,1],[0,1],[0,1],[0,1],[1,3],[2,5],[3,8],[4,11],[6,12],
+  ];
+  riverBanks.forEach(([left,right],index) => rectFill(tiles,left,7+index,right,7+index,3));
+  rectFill(tiles,3,11,6,11,3);
+  tiles[10][6] = 3;
+  rectFill(tiles,5,11,6,11,1); // 수문 바깥의 남북 통로
+  rectFill(tiles,7,10,17,10,3);
+  rectFill(tiles,17,11,17,14,3);
+
+  for (const [x1,y1,x2,y2] of [
+    [1,1,6,5], [2,6,5,7],
+    [10,2,16,5], [23,1,31,4],
+    [11,11,15,13], [23,11,27,13],
+    [22,8,28,9], [29,8,31,9],
+  ]) rectFill(tiles,x1,y1,x2,y2,2);
+
+  rectFill(tiles,8,7,32,8,1);
+  rectFill(tiles,19,2,20,height-2,1);
+  rectFill(tiles,26,5,28,7,1);
+  rectFill(tiles,31,8,32,9,1);
+  rectFill(tiles,32,9,width-1,9,1);
+  rectFill(tiles,16,12,18,12,1);
+  MAPS.habi_river_city = {
+    name:'하비성', width, height, tiles, backgroundKey:'habi_city_overview',
+    playerStart:{x:27,y:6}, camera:{viewportW:800,viewportH:480},
+    npcs:[],
+    ambient:[
+      ['merchant',23,10], ['woman',11,7], ['farmer',20,21],
+      ['elder',31,6], ['porter',17,8], ['guard',22,6],
+    ].map(([archetype,x,y])=>({archetype,x,y,wander:1,roadOnly:true})),
+    decor:[
+      {type:'mapLabel',x:27,y:4.5,label:'하비 관청'},
+      {type:'mapLabel',x:26,y:9.5,label:'저잣거리'},
+      {type:'mapLabel',x:20,y:15,label:'남문'},
+      {type:'mapLabel',x:34,y:7,label:'동문'},
+      {type:'mapLabel',x:6,y:10,label:'서쪽 수문'},
+      {type:'mapLabel',x:4,y:22,label:'사수'},
+    ],
+  };
+}
+
 // ---------------- 챕터2 (관우) : 소패성 ----------------
 // 사용자가 제공한 배경 그림(sopae_map_v1.jpg, 1295x906 ≈ 40x28 비율)에 맞춘 배치.
 // 탁현과 같은 40x28 규모. 그림 속 성벽 담장 안에 4채의 건물(서북쪽 민가,
@@ -548,6 +603,10 @@ const SEOJU_AREA_LABELS = [
       { id:'michuk', x:28, y:15, label:'미축', fixed:true },
       // 상인 - 저잣거리 천막 북쪽 개활지에 좌판을 벌였다.
       { id:'sangin', x:30, y:12, label:'상인', fixed:true },
+      { id:'wanghae', x:13, y:16, label:'', fixed:true, discoverable:true, discoveryRange:2, storyGate:'jangryoSopaeScholars',
+        discoveryText:'주막 근처에 복양에서 온 선비가 머물고 있다.' },
+      { id:'heosa', x:28, y:11, label:'', fixed:true, discoverable:true, discoveryRange:2, storyGate:'jangryoSopaeScholars',
+        discoveryText:'저잣거리 북쪽에서 한 선비가 연주에서 건너온 사람들과 이야기를 나누고 있다.' },
       // 창희 - 태산군 일당의 일원. 탐색 없이 처음부터 노출되어 있고,
       // 다른 넷(장패·오돈·손관·윤례)과 마찬가지로 성 밖 숲 쪽에서 시비조로
       // 말을 건다.
