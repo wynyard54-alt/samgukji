@@ -56,14 +56,38 @@ const MapView = (function () {
     if (effectFrame || !document.getElementById('screen-explore').classList.contains('active')) return;
     effectFrame = requestAnimationFrame(() => {
       effectFrame = 0;
-      if (document.getElementById('screen-explore').classList.contains('active')) render();
+      if (!document.getElementById('screen-explore').classList.contains('active')) return;
+      if (!advanceMovementInput()) render();
     });
   }
   const closedSceneGates = new Set();
   let crowd = [];
   let crowdTimer = null;
-  let animFrame = 0;
-  const walkTimers = new WeakMap();
+  let walks = new WeakMap();
+  let frameTime = 0;
+  let walkingOnScreen = false;
+  const FOOT_STEP_MS = 140;
+  const ARMY_STEP_MS = { infantry:190, archer:165, cavalry:115 };
+
+  // 논리 좌표는 정수 타일로 유지하고, 화면에서만 발 위치를 보간한다.
+  function visualActor(actor, appearance = actor) {
+    const walk = walks.get(actor);
+    if (!walk || walk.toX !== appearance.x || walk.toY !== appearance.y) return appearance;
+    const progress = clamp((frameTime - walk.start) / walk.duration, 0, 1);
+    if (progress === 1) {
+      walks.delete(actor);
+      return appearance;
+    }
+    walkingOnScreen = true;
+    if (reducedMotion.matches) return appearance;
+    return {
+      ...appearance,
+      tileX:appearance.x, tileY:appearance.y,
+      x:walk.fromX + (walk.toX - walk.fromX) * progress,
+      y:walk.fromY + (walk.toY - walk.fromY) * progress,
+      _walkFrame:progress < .72 ? walk.stride : 0,
+    };
+  }
   let ambientEvents = []; // [{ index, kind }] - 지나가던 백성 중 최대 2명에게 지금 걸린 말풍선 이벤트
   const AMBIENT_EVENT_CHANCE = 0.8;
   const AMBIENT_EVENT_MAX = 2;
@@ -189,6 +213,8 @@ const MapView = (function () {
     if (stirTimer) { clearInterval(stirTimer); stirTimer = null; }
     stirHomes = null;
     cameraFocus = null;
+    walks = new WeakMap();
+    clearMovementInput();
     mapId = id;
     map = MAPS[id];
     TILE = map.tileSize || DEFAULT_TILE;
@@ -260,17 +286,16 @@ const MapView = (function () {
     if (crowdTimer) clearInterval(crowdTimer);
     if (!crowd.length) return;
     crowdTimer = setInterval(() => {
-      animFrame++;
       for (const p of crowd) {
         if (Math.random() > 0.58) continue;
-        const dirs = [[0,-1,'up'],[0,1,'down'],[-1,0,'left'],[1,0,'right']];
-        const [dx,dy,dir] = dirs[Math.floor(Math.random()*dirs.length)];
+        const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+        const [dx,dy] = dirs[Math.floor(Math.random()*dirs.length)];
         const nx = p.x + dx, ny = p.y + dy;
         const radius = p.wander == null ? 2 : p.wander;
         if (Math.abs(nx-p._homeX) > radius || Math.abs(ny-p._homeY) > radius) continue;
         if (!isNpcWalkable(p, nx, ny)) continue;
         if (Math.round(nx) === player.x && Math.round(ny) === player.y) continue;
-        p.x = nx; p.y = ny; p._dir = dir;
+        moveFieldActor(p, nx, ny, 230);
       }
       render();
     }, 720);
@@ -299,6 +324,7 @@ const MapView = (function () {
   // 회남 벌판의 속도순 전투 전용 - 조작 대상을 player 대신 다른 npc(유비 등)로
   // 바꾼다. id가 null/미지정이면 다시 player로 되돌아온다.
   function setControlledUnit(id) {
+    clearMovementInput();
     controlledId = id || null;
     updateCamera(true);
     render();
@@ -310,11 +336,10 @@ const MapView = (function () {
   let cameraFocus = null;
   function updateCamera(snap) {
     if (!map) return;
-    const mover = activeMover() || player;
-    const fx = cameraFocus ? cameraFocus.x : mover.x;
-    const fy = cameraFocus ? cameraFocus.y : mover.y;
-    const targetX = fx*TILE + TILE/2 - camera.w/2;
-    const targetY = fy*TILE + TILE/2 - camera.h/2;
+    const focus = cameraFocus?.actor ? visualActor(cameraFocus.actor)
+      : cameraFocus || visualActor(activeMover() || player);
+    const targetX = focus.x*TILE + TILE/2 - camera.w/2;
+    const targetY = focus.y*TILE + TILE/2 - camera.h/2;
     const maxX = Math.max(0, map.width*TILE - camera.w);
     const maxY = Math.max(0, map.height*TILE - camera.h);
     camera.x = clamp(targetX, 0, maxX);
@@ -382,7 +407,7 @@ const MapView = (function () {
         if (Math.abs(nx-home.x) > radius || Math.abs(ny-home.y) > radius) continue;
         if (!isWalkable(nx,ny)) continue;
         if (nx === player.x && ny === player.y) continue;
-        moveFieldActor(n, n.id, nx, ny);
+        moveFieldActor(n, nx, ny, npcStepDuration(n, 170));
       }
       render();
     }, intervalMs);
@@ -393,7 +418,7 @@ const MapView = (function () {
     if (stirHomes) {
       for (const id in stirHomes) {
         const n = liveNpcs.find((x) => x.id === id);
-        if (n) { n.x = stirHomes[id].x; n.y = stirHomes[id].y; }
+        if (n) { walks.delete(n); n.x = stirHomes[id].x; n.y = stirHomes[id].y; }
       }
       stirHomes = null;
     }
@@ -473,6 +498,9 @@ const MapView = (function () {
 
   function render() {
     if (!map) return;
+    frameTime = performance.now();
+    walkingOnScreen = false;
+    if (!cameraPanTimer) updateCamera();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (map.backgroundKey) drawMapBackground();
     else {
@@ -491,14 +519,20 @@ const MapView = (function () {
     drawAttackRangeOverlay();
 
     const actors = [];
-    crowd.forEach((p, idx) => actors.push({ type:'ambient', y:p.y, data:p, idx }));
+    crowd.forEach((actor, idx) => {
+      const p = visualActor(actor);
+      actors.push({ type:'ambient', y:p.y, data:p, idx });
+    });
     sceneExtras.forEach((p) => actors.push({ type:'ambient', y:p.y, data:p }));
     for (const n0 of liveNpcs) {
       if (!npcOnField(n0)) continue;
-      const n = effectiveNpc(n0);
+      const n = visualActor(n0, effectiveNpc(n0));
       actors.push({ type:'npc', y:n.y, data:n });
     }
-    if (mainHeroOnField()) actors.push({ type:'player', y:player.y, data:player });
+    if (mainHeroOnField()) {
+      const hero = visualActor(player);
+      actors.push({ type:'player', y:hero.y, data:hero });
+    }
     for (const crop of map.foregroundCrops || []) {
       actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
     }
@@ -508,14 +542,14 @@ const MapView = (function () {
       if (a.type === 'ambient') drawAmbient(a.data, ambientEvents.some((e) => e.index === a.idx));
       else if (a.type === 'npc') drawNpc(a.data);
       else if (a.type === 'foreground') drawMapForegroundCrops([a.data]);
-      else drawHero();
+      else drawHero(a.data);
     }
 
     if (!map.backgroundKey) drawFrontDecor();
     drawArmyStatuses(actors);
     if (sceneOverlay) { sceneOverlay(ctx,camera); scheduleEffectFrame(); }
     drawLocationRibbon();
-    if (!reducedMotion.matches && (statusMotions.size || StatusEffects.fireTilesForMap(mapId).length)) scheduleEffectFrame();
+    if (walkingOnScreen || (!reducedMotion.matches && (statusMotions.size || StatusEffects.fireTilesForMap(mapId).length))) scheduleEffectFrame();
     updateHudFade();
   }
 
@@ -547,9 +581,9 @@ const MapView = (function () {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const rotated = isRotatedPresentation();
-    const boxes = mainHeroOnField() ? [actorFadeBox(rect, player, rotated)] : [];
+    const boxes = mainHeroOnField() ? [actorFadeBox(rect, visualActor(player), rotated)] : [];
     const controlled = controlledId && activeMover();
-    if (controlled) boxes.push(actorFadeBox(rect, controlled, rotated));
+    if (controlled) boxes.push(actorFadeBox(rect, visualActor(controlled), rotated));
     for (const id of HUD_FADE_PANEL_IDS) {
       const el = document.getElementById(id);
       if (!el || el.classList.contains('hidden')) continue;
@@ -758,7 +792,7 @@ const MapView = (function () {
         .sort((a,b) => (statusPriority.indexOf(a.type)+1 || 99) - (statusPriority.indexOf(b.type)+1 || 99));
       const labels = statuses.map(armyStatusText);
       if (StatusEffects.chainedWith(id).length) labels.push('연환');
-      if (fires.some(fire => fire.x === data.x && fire.y === data.y)) labels.unshift('화염 위');
+      if (fires.some(fire => fire.x === (data.tileX ?? data.x) && fire.y === (data.tileY ?? data.y))) labels.unshift('화염 위');
       const x = worldX(data.x) + TILE/2;
       let y = worldY(data.y) - (type === 'player' ? 59 : 42);
       for (let i = 0; i < labels.length; i += 2) {
@@ -893,7 +927,7 @@ const MapView = (function () {
     const x=worldX(p.x)+TILE/2, y=worldY(p.y)+TILE*.88;
     const role = ['merchant','farmer','woman','elder','guard','child','porter'].includes(p.archetype) ? p.archetype : 'farmer';
     const key=`npc_${role}`;
-    if (!FieldAssets.sprite(ctx,key,x,y,p._dir||'down',animFrame,96,96,.67,3,.70)) {
+    if (!FieldAssets.sprite(ctx,key,x,y,p._dir||'down',p._walkFrame || 0,96,96,.67,3,.70)) {
       drawPersonSprite(x,y,{ palette:PALETTES[p.palette]||PALETTES.ash, archetype:p.archetype, scale:.9, dir:p._dir });
     }
     // 가끔 지나가는 백성 중 한 명에게 짧은 대화거리가 생기면, 말 걸 수 있다는 표시로 말풍선을 띄운다.
@@ -914,8 +948,8 @@ const MapView = (function () {
     // 미발견 인물은 군중처럼 보이고, 발견 뒤에는 ROSTER에 붙어있는 전용/세력별
     // HD 시트로 바뀐다 (스프라이트 스펙 자체는 js/data/roster.js에 정의됨).
     const spec = (!hidden && rd.sprite) ? rd.sprite : { key:`npc_${role}`, fw:96, fh:96, sx:.67, sy:.70 };
-    const dir = spec.directional ? (n._dir || 'down') : 'down';
-    const frame = spec.directional ? (n._walkFrame || 0) : animFrame;
+    const dir = n._dir || n.dir || 'down';
+    const frame = n._walkFrame || 0;
     const drawn=FieldAssets.sprite(ctx,spec.key,x,y,dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy);
     if (!drawn) {
       const palette=hidden
@@ -966,23 +1000,23 @@ const MapView = (function () {
     }
   }
 
-  function drawHero() {
+  function drawHero(hero) {
     const id=GameState.mainHero;
-    const x=worldX(player.x)+TILE/2, y=worldY(player.y)+TILE*.94;
+    const x=worldX(hero.x)+TILE/2, y=worldY(hero.y)+TILE*.94;
     const spriteY=y-attackBumpOffset(id);
     const key=id==='gwanwoo' ? 'hero_gwanwoo' : 'hero_jangbi';
-    const frame=animFrame%3;
+    const frame=hero._walkFrame || 0;
     const spec = ROSTER[id]?.sprite;
     const drawn = spec?.directional
-      ? FieldAssets.sprite(ctx,spec.key,x,spriteY,player.dir,player._walkFrame || 0,spec.fw,spec.fh,spec.sx,3,spec.sy)
+      ? FieldAssets.sprite(ctx,spec.key,x,spriteY,hero.dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy)
       : id === 'gwanwoo'
-      ? FieldAssets.sprite(ctx,key,x,spriteY,player.dir,frame,136,144,.43,3,.445)
-      : FieldAssets.sprite(ctx,key,x,spriteY,player.dir,frame,362,362,.18,3,.18);
+      ? FieldAssets.sprite(ctx,key,x,spriteY,hero.dir,frame,136,144,.43,3,.445)
+      : FieldAssets.sprite(ctx,key,x,spriteY,hero.dir,frame,362,362,.18,3,.18);
     if (!drawn) {
       const palette=id==='gwanwoo'
         ? {robe:'#356547',dark:'#253e31',trim:'#a88749',skin:'#b56d54'}
         : {robe:'#7b4035',dark:'#4d2b27',trim:'#b58c4f',skin:'#bd795e'};
-      drawPersonSprite(x,spriteY,{palette,archetype:'hero',scale:1.17,dir:player.dir,heroId:id});
+      drawPersonSprite(x,spriteY,{palette,archetype:'hero',scale:1.17,dir:hero.dir,heroId:id});
     }
     // Named hero marker stays subtle: unique color/weapon should do most of the work.
     // 출정 중(군세 편성 완료)에는 적 군세와 같은 형식으로 [병력/무력/지력]을 함께 표기한다.
@@ -1095,12 +1129,17 @@ const MapView = (function () {
   let footTileCount = 0;
 
   let movementLocked = false;
-  function lockMovement(v) { movementLocked = !!v; }
+  function lockMovement(v) {
+    movementLocked = !!v;
+    if (movementLocked) clearMovementInput();
+  }
 
   // 저장 불러오기 등으로 임의의 좌표에 플레이어를 옮겨 세운다 (걸어서 이동하는 게
   // 아니므로 행동력 소모나 NPC 상호작용 판정 없이 위치와 카메라만 갱신한다).
   function setPlayerPos(x, y, dir = player.dir) {
     if (!map) return;
+    walks.delete(player);
+    clearMovementInput();
     player.x = x; player.y = y; player.dir = dir;
     updateCamera(true);
     render();
@@ -1120,7 +1159,7 @@ const MapView = (function () {
       return;
     }
     const nx=mover.x+dx, ny=mover.y+dy;
-    mover.dir = dx<0?'left':dx>0?'right':dy<0?'up':'down';
+    mover.dir = mover._dir = dx<0?'left':dx>0?'right':dy<0?'up':'down';
     if (!isWalkable(nx,ny)) { render(); return; }
     // 지금 조작 대상이 player가 아니라면(유비 차례) player가 서 있는 칸으로는
     // 겹쳐 들어갈 수 없다 - player를 조작할 때 다른 npc 칸으로 못 들어가는 것과
@@ -1153,11 +1192,12 @@ const MapView = (function () {
     } else if (!map.freeFootMovement) {
       footTileCount++;
     }
-    moveFieldActor(mover, controlledId || GameState.mainHero, nx, ny);
-    updateCamera();
+    const duration = activeArmy ? (ARMY_STEP_MS[unitTypeOf(activeArmy)] ?? ARMY_STEP_MS.infantry) : FOOT_STEP_MS;
+    moveFieldActor(mover, nx, ny, duration);
     render();
     if (onStep) onStep();
     checkProximityDiscovery();
+    return true;
   }
 
   function checkProximityDiscovery() {
@@ -1237,25 +1277,27 @@ const MapView = (function () {
     render();
   }
 
-  function moveFieldActor(actor, id, x, y) {
-    const dx = x - actor.x;
-    const dy = y - actor.y;
+  function moveFieldActor(actor, x, y, duration) {
+    const fromX = actor.x;
+    const fromY = actor.y;
+    if (x === fromX && y === fromY) return;
     actor.x = x;
     actor.y = y;
-    if ((!dx && !dy) || !ROSTER[id]?.sprite?.directional) return;
-
+    const dx = x - fromX, dy = y - fromY;
     actor._dir = Math.abs(dx) > Math.abs(dy)
       ? (dx < 0 ? 'left' : 'right')
       : (dy < 0 ? 'up' : 'down');
     actor._stride = actor._stride === 1 ? 2 : 1;
-    actor._walkFrame = actor._stride;
-    clearTimeout(walkTimers.get(actor));
-    const currentMap = map;
-    walkTimers.set(actor, setTimeout(() => {
-      walkTimers.delete(actor);
-      actor._walkFrame = 0;
-      if (map === currentMap && (actor === player || liveNpcs.includes(actor))) render();
-    }, 220));
+    walks.set(actor, {
+      fromX, fromY, toX:x, toY:y, duration,
+      start:performance.now(), stride:actor._stride,
+    });
+  }
+
+  function npcStepDuration(npc, interval) {
+    const ally = GameState.allyArmy;
+    const unitType = ally?.commanderId === npc.id ? ally.unitType : ROSTER[npc.id]?.unitType;
+    return Math.min(interval, ARMY_STEP_MS[unitType] || interval);
   }
 
   function setSceneGateClosed(id, closed) {
@@ -1307,17 +1349,21 @@ const MapView = (function () {
   function walkNpcPath(id, path, stepMs, callback, follow = false) {
     const npc = liveNpcs.find((n) => n.id === id);
     if (!npc || !path || !path.length) { if (callback) callback(); return; }
+    const currentPlayer = player;
+    const duration = npcStepDuration(npc, stepMs);
     let step = 0;
     const tick = () => {
-      moveFieldActor(npc, id, path[step].x, path[step].y);
-      if (follow) {
-        cameraFocus = {x:npc.x,y:npc.y};
-        updateCamera();
-      }
+      if (player !== currentPlayer || !liveNpcs.includes(npc)) return;
+      moveFieldActor(npc, path[step].x, path[step].y, duration);
+      if (follow) cameraFocus = {actor:npc};
       render();
       step++;
       if (step < path.length) setTimeout(tick, stepMs);
-      else if (callback) callback();
+      else setTimeout(() => {
+        if (player !== currentPlayer) return;
+        if (cameraFocus?.actor === npc) cameraFocus = { x:npc.x, y:npc.y };
+        if (callback) callback();
+      }, duration);
     };
     tick();
   }
@@ -1624,7 +1670,7 @@ const MapView = (function () {
     let step = 0;
     const tick = () => {
       for (const { n0, path } of plans) {
-        if (step < path.length) moveFieldActor(n0, n0.id, path[step].x, path[step].y);
+        if (step < path.length) moveFieldActor(n0, path[step].x, path[step].y, npcStepDuration(n0, AI_STEP_MS));
       }
       render();
       step++;
@@ -1673,7 +1719,7 @@ const MapView = (function () {
     let step = 0;
     const tick = () => {
       for (const { allyNpc, path } of plans) {
-        if (step < path.length) moveFieldActor(allyNpc, allyNpc.id, path[step].x, path[step].y);
+        if (step < path.length) moveFieldActor(allyNpc, path[step].x, path[step].y, npcStepDuration(allyNpc, AI_STEP_MS));
       }
       render();
       step++;
@@ -1683,24 +1729,67 @@ const MapView = (function () {
     tick();
   }
 
-  window.addEventListener('keydown',(ev)=>{
-    if (Dialogue.isActive()) return;
-    if (!document.getElementById('choice-box').classList.contains('hidden')) return;
-    if (!document.getElementById('roster-box').classList.contains('hidden')) return;
-    if (!document.getElementById('army-box').classList.contains('hidden')) return;
-    if (!document.getElementById('bag-box').classList.contains('hidden')) return;
-    if (!document.getElementById('battle-screen').classList.contains('hidden')) return;
-    if (!document.getElementById('screen-explore').classList.contains('active')) return;
-    let handled=true;
-    switch(ev.key){
-      case 'ArrowUp':case 'w':case 'W':tryMove(0,-1);break;
-      case 'ArrowDown':case 's':case 'S':tryMove(0,1);break;
-      case 'ArrowLeft':case 'a':case 'A':tryMove(-1,0);break;
-      case 'ArrowRight':case 'd':case 'D':tryMove(1,0);break;
-      case 'Enter':case ' ':interactFacing();break;
-      default:handled=false;
+  const movementKeys = {
+    arrowup:[0,-1], w:[0,-1], arrowdown:[0,1], s:[0,1],
+    arrowleft:[-1,0], a:[-1,0], arrowright:[1,0], d:[1,0],
+  };
+  const heldMovementKeys = new Set();
+  let bufferedKey = null;
+  let stickDirection = null;
+
+  function clearMovementInput() {
+    heldMovementKeys.clear();
+    bufferedKey = null;
+    stickDirection = null;
+  }
+
+  function advanceMovementInput() {
+    const key = bufferedKey || [...heldMovementKeys].at(-1);
+    const direction = stickDirection || movementKeys[key];
+    if (!direction) return false;
+    if (movementLocked || fieldControlsBlocked()) {
+      clearMovementInput();
+      return false;
     }
-    if(handled)ev.preventDefault();
+    const mover = activeMover();
+    if (!mover) return false;
+    const walk = walks.get(mover);
+    if (walk && performance.now() - walk.start < walk.duration) return false;
+    bufferedKey = null;
+    if (tryMove(...direction, { interactOnContact:!stickDirection })) return true;
+    clearMovementInput();
+    return false;
+  }
+
+  function setStickDirection(direction) {
+    if (stickDirection?.[0] === direction?.[0] && stickDirection?.[1] === direction?.[1]) return;
+    stickDirection = direction;
+    if (direction) {
+      bufferedKey = null;
+      advanceMovementInput();
+    }
+  }
+
+  window.addEventListener('keydown', (ev) => {
+    const key = ev.key.toLowerCase();
+    const isMovementKey = Object.hasOwn(movementKeys, key);
+    if (!isMovementKey && key !== 'enter' && key !== ' ') return;
+    if (fieldControlsBlocked()) return;
+    ev.preventDefault();
+    if (ev.repeat) return;
+    if (!isMovementKey) {
+      clearMovementInput();
+      interactFacing();
+      return;
+    }
+    heldMovementKeys.add(key);
+    bufferedKey = key;
+    advanceMovementInput();
+  });
+  window.addEventListener('keyup', (ev) => heldMovementKeys.delete(ev.key.toLowerCase()));
+  window.addEventListener('blur', clearMovementInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearMovementInput();
   });
 
   // drawNpc가 그리는 이름표(전투력 정보) 문구를 클릭 판정에서도 그대로
@@ -1737,7 +1826,8 @@ const MapView = (function () {
       const rd = ROSTER[n.id]; if (!rd) continue;
       const text = clickableLabelFor(n, rd);
       if (!text) continue;
-      const x = n.x * TILE + TILE / 2, y = n.y * TILE - 7;
+      const shown = visualActor(n0, n);
+      const x = shown.x * TILE + TILE / 2, y = shown.y * TILE - 20;
       ctx.font = '11px "Noto Sans KR",sans-serif';
       const w = Math.max(50, ctx.measureText(text).width + 14);
       if (wx >= x - w / 2 && wx <= x + w / 2 && wy >= y - 15 && wy <= y + 3) return n;
@@ -1750,7 +1840,7 @@ const MapView = (function () {
       // 그려진 영역 전체를 클릭 판정에 포함시킨다.
       const hidden = n.discoverable && !GameState.npcStatus[n.id];
       const spec = (!hidden && rd.sprite) ? rd.sprite : { fw:96, fh:96, sx:.67, sy:.70 };
-      const footY = n.y * TILE + TILE * 0.9;
+      const footY = shown.y * TILE + TILE * 0.9;
       const dw = Math.round(spec.fw * (spec.sx || 1));
       const dh = Math.round(spec.fh * (spec.sy == null ? (spec.sx || 1) : spec.sy));
       if (wx >= x - dw / 2 && wx <= x + dw / 2 && wy >= footY - dh && wy <= footY) return n;
@@ -1834,7 +1924,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
+    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,
     get currentMapId(){return mapId;},
     get camera(){return {...camera};},

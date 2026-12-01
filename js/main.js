@@ -6290,10 +6290,8 @@ document.getElementById('btn-ending-chapters').onclick = () => showScreen('scree
 const movementStick = document.getElementById('tp-stick');
 const movementOverlays = [...document.querySelectorAll('[id$="-box"], #battle-screen, #timing-minigame')];
 let stickPointer = null;
-let stickDirection = null;
-let stickRepeat = null;
 
-function touchControlsBlocked() {
+function fieldControlsBlocked() {
   return !document.getElementById('screen-explore').classList.contains('active')
     || isScriptedScenePlaying() || Dialogue.isActive()
     || movementOverlays.some((overlay) => !overlay.classList.contains('hidden'));
@@ -6302,22 +6300,12 @@ function touchControlsBlocked() {
 function stopJoystick() {
   const pointer = stickPointer;
   stickPointer = null;
-  stickDirection = null;
-  clearInterval(stickRepeat);
-  stickRepeat = null;
+  MapView.setStickDirection(null);
   movementStick.style.removeProperty('--stick-x');
   movementStick.style.removeProperty('--stick-y');
   if (pointer !== null && movementStick.hasPointerCapture(pointer)) {
     movementStick.releasePointerCapture(pointer);
   }
-}
-
-function stepJoystick() {
-  if (touchControlsBlocked()) {
-    stopJoystick();
-    return;
-  }
-  if (stickDirection) MapView.tryMove(...stickDirection, { interactOnContact:false });
 }
 
 function aimJoystick(event) {
@@ -6335,21 +6323,14 @@ function aimJoystick(event) {
   movementStick.style.setProperty('--stick-x', `${x * scale}px`);
   movementStick.style.setProperty('--stick-y', `${y * scale}px`);
 
-  const wasMoving = !!stickDirection;
-  // 대각선 입력은 현재 그리드에서 가장 크게 기운 축으로 해석한다.
-  stickDirection = distance < activationRadius ? null
+  // 대각선 입력은 그리드에서 가장 크게 기운 축으로 해석한다.
+  const direction = distance < activationRadius ? null
     : Math.abs(x) >= Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
-  if (!stickDirection) {
-    clearInterval(stickRepeat);
-    stickRepeat = null;
-  } else if (!wasMoving) {
-    stickRepeat = setInterval(stepJoystick, 160);
-    stepJoystick();
-  }
+  MapView.setStickDirection(direction);
 }
 
 movementStick.addEventListener('pointerdown', (event) => {
-  if (stickPointer !== null || event.button !== 0 || touchControlsBlocked()) return;
+  if (stickPointer !== null || event.button !== 0 || fieldControlsBlocked()) return;
   stickPointer = event.pointerId;
   movementStick.setPointerCapture(event.pointerId);
   aimJoystick(event);
@@ -6367,5 +6348,5 @@ document.addEventListener('visibilitychange', () => {
 });
 document.getElementById('tp-action').onclick = () => {
   stopJoystick();
-  if (!touchControlsBlocked()) MapView.interactFacing();
+  if (!fieldControlsBlocked()) MapView.interactFacing();
 };
