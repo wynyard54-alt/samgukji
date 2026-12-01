@@ -500,7 +500,7 @@ const MapView = (function () {
     }
     if (mainHeroOnField()) actors.push({ type:'player', y:player.y, data:player });
     for (const crop of map.foregroundCrops || []) {
-      if (crop.depthY != null) actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
+      actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
     }
     actors.sort((a,b) => a.y - b.y);
 
@@ -511,10 +511,7 @@ const MapView = (function () {
       else drawHero();
     }
 
-    if (map.backgroundKey) {
-      drawMapForegroundCrops((map.foregroundCrops || []).filter(c => c.depthY == null));
-    }
-    else drawFrontDecor();
+    if (!map.backgroundKey) drawFrontDecor();
     drawArmyStatuses(actors);
     if (sceneOverlay) { sceneOverlay(ctx,camera); scheduleEffectFrame(); }
     drawLocationRibbon();

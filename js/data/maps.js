@@ -972,7 +972,8 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
     camera:{ viewportW:1280, viewportH:720 },
     exit:{ x:97, top:35, bottom:37 },
     sceneGates:{ east:{ tiles:[92, 95, 35, 37], drawDoor:false } },
-    foregroundCrops:[{ x:.922, y:.451, w:.038, h:.119 }],
+    foregroundCrops:[{ x:.922, y:.451, w:.038, h:.119, depthY:.563,
+      outline:[[.9220,.4629],[.9391,.4510],[.9414,.4510],[.9513,.4700],[.9600,.4772],[.9577,.4903],[.9570,.5450],[.9600,.5581],[.9573,.5664],[.9421,.5557],[.9235,.5700],[.9220,.5629],[.9247,.5498],[.9250,.4748]] }],
     decor:[
       { type:'mapLabel', x:14, y:19.5, label:'궁성' },
       { type:'mapLabel', x:81, y:19.5, label:'병영' },
@@ -1040,7 +1041,8 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
   MAPS.hanae = {
     name:'하내성', width:w, height:h, tiles:grid, backgroundKey:'hanae_overview',
     playerStart:{ x:17, y:22 }, camera:{ viewportW:800, viewportH:480 },
-    foregroundCrops:[{ x:.452, y:.647, w:.105, h:.081 }],
+    foregroundCrops:[{ x:.452, y:.647, w:.105, h:.081, depthY:.71,
+      outline:[[.4541,.6608],[.4667,.6689],[.4741,.6592],[.4741,.6486],[.5234,.6486],[.5276,.6608],[.5413,.6664],[.5507,.6575],[.5528,.6689],[.5570,.7029],[.5486,.7126],[.4646,.7134],[.4520,.7069],[.4541,.6899]] }],
     decor:[
       { type:'mapLabel', x:15, y:4, label:'관청' },
       { type:'mapLabel', x:27, y:5, label:'병영' },

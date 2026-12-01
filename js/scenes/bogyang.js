@@ -46,7 +46,9 @@ for (const baseId of new Set([...Object.keys(BOGYANG_GARRISON), ...Object.keys(B
     onConfusedMove:id => centerAlert(bogyangConfusionNotice(id)),
     playerStart:{x:3,y:16}, camera:{viewportW:800,viewportH:480}, aiPathfinding:'shortest',
     sceneGates:{south:{tiles:[21,23,16,16],x:21.9,y:15.88,w:1.27,h:1.28,sprite:'bogyang_gate'}},
-    foregroundCrops:[{x:.186,y:.225,w:.045,h:.119},{x:.584,y:.566,w:.094,h:.066}],
+    foregroundCrops:[{ x:.186, y:.225, w:.045, h:.119, depthY:.337,
+      outline:[[.1923,.2369],[.2036,.2333],[.2125,.2250],[.2162,.2250],[.2225,.2369],[.2310,.2393],[.2310,.3416],[.2243,.3392],[.2162,.3309],[.2072,.3333],[.1981,.3440],[.1914,.3440],[.1918,.3226],[.1923,.2512],[.1905,.2429]] },{ x:.584, y:.566, w:.094, h:.066, depthY:.619,
+      outline:[[.5868,.5792],[.5990,.5851],[.6037,.5766],[.6037,.5660],[.6489,.5660],[.6517,.5746],[.6648,.5832],[.6724,.5779],[.6742,.6010],[.6780,.6135],[.6714,.6201],[.5934,.6201],[.5840,.6135],[.5868,.6016]] }],
     npcs:[
       {id:'jingung',x:22,y:5,label:'진궁',fixed:true,storyGate:'bogyangTown'},
       {id:'yeopo',x:21,y:5,label:'여포',fixed:true,storyGate:'bogyangTown', personOnly:true },
