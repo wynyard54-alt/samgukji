@@ -508,36 +508,37 @@ const MapView = (function () {
     updateHudFade();
   }
 
-  // 관우가 미션 배너/미니맵/스탯 패널 뒤로 지나가면 그 밑에 가려 안 보이는
-  // 문제가 있었다 - 패널 영역과 캐릭터의 화면상 실제 위치(캔버스 CSS 표시
-  // 크기 기준으로 환산)가 겹치는 동안만 반투명하게 만들어 인물이 비쳐 보이게 한다.
-  // 발밑 한 점만 검사하면(예전 방식) 캐릭터 몸통/머리가 이미 패널에 걸쳐
-  // 있어도 발이 패널 바깥이면 안 걸린 걸로 판정돼 실제로는 반쯤 가려진 채
-  // 안 뜨는 경우가 있었다 - drawHero()의 스프라이트 앵커(발밑)를 기준으로
-  // 캐릭터가 차지하는 대략적인 사각형(좌우 TILE, 위로 2TILE 정도) 전체가
-  // 패널과 겹치는지를 본다.
-  //
-  // player 객체는 항상 관우 한 명만 가리킨다 - 회수평야처럼 유비군을 따로
-  // 조작하는 지도에서는 그 turn 동안 실제로 움직이는 쪽이 liveNpcs 안의
-  // 'yubi' 항목이라, player만 보면 유비가 패널 뒤로 들어가도 전혀 안 잡혔다.
-  // 그래서 관우(player)뿐 아니라 지도에 유비가 있으면 그 위치도 함께 본다.
+  // 패널의 브라우저 좌표와 비교하려면 캔버스 안의 인물 영역도 표시 방향으로 변환한다.
   const HUD_FADE_PANEL_IDS = ['location-banner', 'minimap-panel', 'player-panel'];
-  function actorFadeBox(rect, scaleX, scaleY, tx, ty) {
-    const anchorX = worldX(tx) + TILE / 2, anchorY = worldY(ty) + TILE * 0.94;
+  function actorFadeBox(rect, actor, rotated) {
+    const x = worldX(actor.x) + TILE / 2;
+    const y = worldY(actor.y) + TILE * 0.94;
+    const left = (x - TILE * 0.6) / camera.w;
+    const right = (x + TILE * 0.6) / camera.w;
+    const top = (y - TILE * 2) / camera.h;
+    const bottom = (y + TILE * 0.3) / camera.h;
+    if (rotated) {
+      return {
+        left: rect.right - bottom * rect.width,
+        right: rect.right - top * rect.width,
+        top: rect.top + left * rect.height,
+        bottom: rect.top + right * rect.height,
+      };
+    }
     return {
-      left: rect.left + (anchorX - TILE * 0.6) * scaleX,
-      right: rect.left + (anchorX + TILE * 0.6) * scaleX,
-      top: rect.top + (anchorY - TILE * 2) * scaleY,
-      bottom: rect.top + (anchorY + TILE * 0.3) * scaleY,
+      left: rect.left + left * rect.width,
+      right: rect.left + right * rect.width,
+      top: rect.top + top * rect.height,
+      bottom: rect.top + bottom * rect.height,
     };
   }
   function updateHudFade() {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const scaleX = rect.width / camera.w, scaleY = rect.height / camera.h;
-    const boxes = [actorFadeBox(rect, scaleX, scaleY, player.x, player.y)];
-    const yubi = liveNpcs.find((n) => n.id === 'yubi');
-    if (yubi) boxes.push(actorFadeBox(rect, scaleX, scaleY, yubi.x, yubi.y));
+    const rotated = isRotatedPresentation();
+    const boxes = [actorFadeBox(rect, player, rotated)];
+    const controlled = controlledId && liveNpcs.find(n => n.id === controlledId);
+    if (controlled) boxes.push(actorFadeBox(rect, controlled, rotated));
     for (const id of HUD_FADE_PANEL_IDS) {
       const el = document.getElementById(id);
       if (!el || el.classList.contains('hidden')) continue;
