@@ -1,0 +1,251 @@
+:root {
+  --ui-dark: #211a15;
+  --ui-paper: #f3e8d0;
+  --ui-ink: #2b2119;
+  --ui-gold: #9e793e;
+  --ui-green: #344124;
+  --ui-green-hover: #465532;
+  --ui-height: 100vh;
+}
+@media (orientation:portrait) and (max-width:1024px) {
+  :root { --ui-height: 100vw; }
+}
+
+#screen-title {
+  justify-content: flex-start;
+  background: #251b14 url("../assets/ui/renewal/title.webp") center / cover no-repeat;
+}
+.title-wrap {
+  width: 53%;
+  padding: clamp(18px, 5%, 100px);
+  text-align: left;
+  color: #f8ebd0;
+}
+.title-wrap h1 {
+  font-size: clamp(48px, calc(var(--ui-height) * .17), 120px);
+  line-height: .98;
+  margin-bottom: clamp(18px, calc(var(--ui-height) * .075), 42px);
+  white-space: nowrap;
+  text-shadow: 0 3px 12px #130d07;
+}
+.title-wrap h1 span {
+  display: block;
+  margin-bottom: .5em;
+  font-size: .25em;
+  letter-spacing: .12em;
+}
+.title-actions {
+  align-items: flex-start;
+  gap: 9px;
+}
+.title-actions .big-btn {
+  width: min(250px, 100%);
+  padding-block: clamp(9px, calc(var(--ui-height) * .03), 15px);
+  font-size: clamp(15px, calc(var(--ui-height) * .042), 24px);
+}
+
+:is(#screen-chapter, #screen-select, #screen-select-2) {
+  background: radial-gradient(ellipse at 50% 20%, #3c2e22, var(--ui-dark) 73%);
+  color: var(--ui-paper);
+  align-items: flex-start;
+}
+:is(#screen-chapter, #screen-select, #screen-select-2) :is(.pick-wrap,.select-wrap) {
+  max-width: 1020px;
+  margin-block: auto;
+  padding: 14px 20px;
+}
+.pick-grid, .hero-cards { gap: 8px; }
+#screen-chapter .pick-grid {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+}
+#screen-chapter .pick-card {
+  width: 100%;
+  overflow: hidden;
+  padding: 8px;
+}
+#screen-chapter .pick-card:has(.chapter-art) {
+  grid-column: span 2;
+}
+.chapter-art, .hero-art {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-bottom: 7px;
+}
+.chapter-art { height: clamp(60px,calc(var(--ui-height) * .28),220px); }
+.hero-art {
+  height: clamp(76px,calc(var(--ui-height) * .38),240px);
+  object-position: center 28%;
+}
+.hero-cards { grid-template-columns: repeat(5,minmax(0,1fr)); align-items: stretch; }
+#screen-select-2 .hero-cards { grid-template-columns: repeat(4,minmax(0,1fr)); }
+#screen-select-2 .hero-card:has(.hero-art) {
+  grid-column: span 2;
+  width: min(220px,100%);
+  justify-self: start;
+}
+#screen-select-2 .hero-card:first-child { justify-self: end; }
+#screen-select-2 .hero-card.disabled .hero-swatch { display: none; }
+#screen-select-2 .hero-card.disabled { padding-top: 25px; }
+.hero-card:has(.hero-art) { padding: 6px 6px 9px; }
+.hero-name { font-size: clamp(14px,calc(var(--ui-height) * .042),23px); }
+.hero-sub { font-size: 11px; }
+:is(#screen-chapter,#screen-select,#screen-select-2) :is(.hero-card,.pick-card):not(.disabled) {
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-gold);
+}
+:is(#screen-chapter,#screen-select,#screen-select-2) :is(.hero-card,.pick-card).disabled {
+  background: #302820;
+  border-color: #796347;
+  color: var(--ui-paper);
+  opacity: .75;
+}
+:is(#screen-chapter,#screen-select,#screen-select-2) .disabled :is(p,.hero-sub) { color: #e1cda9; }
+:is(#screen-chapter,#screen-select,#screen-select-2) .btn-secondary {
+  border-color: var(--ui-gold);
+  color: var(--ui-paper);
+}
+:is(#screen-factions,#screen-factions-2) {
+  --paper: var(--ui-paper);
+  --panel: #fbf1dc;
+  --panel-border: #c5ae87;
+  color: var(--ui-ink);
+}
+
+:is(.title-actions,.step-nav,#army-box,#merchant-box,#bag-box,#roster-box,#settings-box,#worldmap-box,#save-box,#log-box) .big-btn,
+#choice-buttons button {
+  background: var(--ui-green);
+  color: #fff1d5;
+  border: 1px solid var(--ui-gold);
+  box-shadow: none;
+}
+.title-actions #btn-continue {
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+}
+.title-actions #btn-continue:hover { background: #dbc8a4; }
+:is(.title-actions,.step-nav,#army-box,#merchant-box,#bag-box,#roster-box,#settings-box,#worldmap-box,#save-box,#log-box) .big-btn:hover,
+#choice-buttons button:hover { background: var(--ui-green-hover); color: #fff1d5; }
+:is(.big-btn,.hero-card,.pick-card,.btn-secondary,#bottom-menu button,#choice-buttons button):focus-visible {
+  outline: 2px solid #d9ad63;
+  outline-offset: 2px;
+}
+
+:is(#dialogue-box,#choice-box,#army-box,#merchant-box,#bag-box,#roster-box,#hero-detail-box,#settings-box,#worldmap-box,#citycard-box,#save-box,#log-box) {
+  --panel: var(--ui-paper);
+  --panel-border: #b89a65;
+  --ink: var(--ui-ink);
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-gold);
+  color: var(--ui-ink);
+  box-shadow: 0 10px 36px #1d130a66;
+}
+:is(#army-title,#merchant-title,#bag-title,#roster-title,#hero-detail-name,#settings-title,#worldmap-title,#save-title,#log-title) {
+  font-family: "Song Myung", serif;
+  color: var(--ui-ink);
+}
+.renewal-portrait {
+  object-fit: cover;
+  object-position: center 23%;
+  border: 1px solid var(--ui-gold);
+  border-radius: 6px;
+}
+#dialogue-box {
+  --speaker-width: clamp(46px,calc(var(--ui-height) * .185),98px);
+  width: min(760px,92vw);
+  bottom: 16px;
+  padding: 10px 16px;
+}
+#dialogue-box.with-portrait {
+  padding-inline-start: calc(var(--speaker-width) + 24px);
+  min-height: calc(var(--speaker-width) + 14px);
+}
+#dialogue-portrait {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  width: var(--speaker-width);
+  height: calc(100% - 14px);
+}
+#dialogue-name[data-kind="speech"] {
+  display: inline-block;
+  padding: 2px 10px;
+  color: #fff1d5;
+  border-radius: 4px;
+  background: var(--ui-green);
+}
+#dialogue-text { font-size: clamp(15px,calc(var(--ui-height) * .042),21px); overflow-wrap: anywhere; }
+#dialogue-next { margin-top: 4px; }
+#army-box,#merchant-box { width: min(550px,92vw); }
+#army-portrait,#hero-detail-portrait {
+  float: left;
+  width: 48px;
+  height: 54px;
+  margin: 0 10px 5px 0;
+}
+#army-box > .army-field,
+#army-prior { clear: both; }
+#army-confirm {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  z-index: 1;
+}
+#merchant-box .merchant-row {
+  background: #fff6e4;
+  border: 1px solid #cbb28a;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+#merchant-box label img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.roster-row.with-portrait {
+  position: relative;
+  min-height: 63px;
+  padding-inline-start: 62px;
+}
+.roster-row .renewal-portrait {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 42px;
+  height: 46px;
+}
+#bottom-menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-color: #8a7148;
+}
+#bottom-menu img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  pointer-events: none;
+}
+@media (orientation:portrait) and (max-width:1024px) {
+  #dialogue-box { width: min(760px,88vh); bottom: 9px; }
+  #army-box,#merchant-box { width: min(550px,84vh); }
+}
+@media (max-height:480px), (orientation:portrait) and (max-width:480px) {
+  .hero-sub { font-size: 10px; }
+  #army-box,#merchant-box { padding: 12px 16px; }
+}
+
+.renewal-portrait.hidden { display: none; }
+
+#settings-save {
+  background: var(--ui-green);
+  color: #fff1d5;
+}
+#settings-save:hover { background: var(--ui-green-hover); }

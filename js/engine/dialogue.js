@@ -1,5 +1,21 @@
+const RenewalPortraits = (() => {
+  const ids = {관우:'gwanwoo',장비:'jangbi',장료:'jangryo',유비:'yubi',여포:'yeopo',고순:'gosun',진궁:'jingung',이숙:'isuk'};
+  function url(id) {
+    return Object.values(ids).includes(id) ? `assets/ui/renewal/portraits/${id}.webp` : '';
+  }
+  function set(img, id) {
+    const src = url(id);
+    img.classList.toggle('hidden', !src);
+    if (src && img.getAttribute('src') !== src) img.src = src;
+    if (!src) img.removeAttribute('src');
+    return !!src;
+  }
+  return {url,set,forSpeaker:(img,name) => set(img,ids[name])};
+})();
+
 const Dialogue = (function () {
   const box = document.getElementById('dialogue-box');
+  const portrait = document.getElementById('dialogue-portrait');
   const nameEl = document.getElementById('dialogue-name');
   const textEl = document.getElementById('dialogue-text');
   const nextHint = document.getElementById('dialogue-next');
@@ -82,6 +98,8 @@ const Dialogue = (function () {
 
   function render() {
     const line = queue[idx];
+    const pictured = RenewalPortraits.forSpeaker(portrait,line.speaker);
+    box.classList.toggle('with-portrait',pictured);
     nameEl.textContent = line.speaker;
     nameEl.dataset.kind = line.speaker === '내레이션' ? 'narration' : 'speech';
     textEl.textContent = line.text;

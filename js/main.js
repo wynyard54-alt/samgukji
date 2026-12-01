@@ -10,6 +10,7 @@
     'assets/illust/dowon_market.jpg', 'assets/illust/dowon_oath.jpg', 'assets/illust/pyeongwon_urgent.jpg',
     'assets/illust/anhee_dokwoo.jpg', 'assets/illust/sasugwan_pledge.jpg', 'assets/illust/sasugwan_victory.jpg',
     'assets/illust/hogwan_yeopo_retreat.jpg', 'assets/illust/worldmap.jpg',
+    'assets/ui/renewal/title.webp',
     BOGYANG_ILLUST, BOGYANG_GATE_ILLUST, BOGYANG_DEPARTURE_ILLUST, HABI_ENTRY_ILLUST, HABI_LETTER_ILLUST,
     ...new Set([...STORY.changan_coup, ...STORY.hanae_intro, ...STORY.hanae_family].map((line) => line.scene).filter(Boolean)),
     'assets/ui/portrait_gwanwoo.png', 'assets/battle/duel_generic_officer_v2.png',
@@ -4813,6 +4814,13 @@ function renderRosterPanel() {
       ? `<div class="roster-strategy">필살기: ${rd.skills.map((sid) => (SKILL_POOL[sid] ? SKILL_POOL[sid].name : sid)).join(', ')}</div>`
       : '';
     div.innerHTML = `<div class="roster-row-main"><span class="roster-role${scholar ? ' scholar' : ''}">${label}</span><span class="roster-name">${rd.name}</span></div>${statsLine}${strategyLine}${skillLine}`;
+    const portrait = document.createElement('img');
+    portrait.alt = '';
+    portrait.className = 'renewal-portrait';
+    if (RenewalPortraits.set(portrait,id)) {
+      div.classList.add('with-portrait');
+      div.prepend(portrait);
+    }
     div.onclick = () => openHeroDetail(id, label);
     wrap.appendChild(div);
   });
@@ -4824,6 +4832,7 @@ function renderRosterPanel() {
 function openHeroDetail(id, label) {
   const rd = GameState.officerData(id);
   if (!rd) return;
+  RenewalPortraits.set(document.getElementById('hero-detail-portrait'),id);
   document.getElementById('hero-detail-name').textContent = rd.name;
   document.getElementById('hero-detail-role').textContent = label;
   document.getElementById('hero-detail-bio').textContent = rd.bio || '아직 소개 문구가 준비되지 않았습니다.';
@@ -5052,6 +5061,7 @@ function openArmyBox(onConfirm, opts) {
   armyComposingCtx = { commanderId, excludeIds };
   const commanderRd = GameState.officerData(commanderId);
 
+  RenewalPortraits.set(document.getElementById('army-portrait'),commanderId);
   document.getElementById('army-title').textContent = `${commanderRd.name}군 편성`;
   document.getElementById('army-desc').textContent = opts.desc
     || `${commanderRd.name}${subjectParticle(commanderRd.name)} 이끌 군세를 꾸리세요.`;
