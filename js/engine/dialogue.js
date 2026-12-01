@@ -7,7 +7,7 @@ const RenewalPortraits = (() => {
     미축:'michuk', 동탁:'dongtak', 허저:'heojeo',
   };
   function url(id) {
-    const revision = id === 'yeopo' || id === 'jangryo' ? '?v=2' : '';
+    const revision = id === 'yeopo' || id === 'jangryo' ? '?v=3' : '';
     return Object.values(ids).includes(id) ? `assets/ui/renewal/portraits/${id}.webp${revision}` : '';
   }
   function set(img, id) {
