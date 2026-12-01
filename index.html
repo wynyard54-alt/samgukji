@@ -6,7 +6,7 @@
 <title>어린이 삼국지 — 챕터1: 도원결의</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css?v=20261130-262">
-<link rel="stylesheet" href="css/renewal.css?v=20261201-280">
+<link rel="stylesheet" href="css/renewal.css?v=20261201-281">
 </head>
 <body>
 
@@ -122,27 +122,34 @@
   <div class="pick-wrap factions-wrap">
     <h2>184년, 천하의 정세</h2>
     <p class="subtitle">천하의 대세는 나뉜 지 오래면 반드시 합쳐지고, 합쳐진 지 오래면 반드시 나뉜다 — 《삼국지연의》 첫머리</p>
-    <div class="faction-scroll">
-      <div class="faction-row">
-        <div class="fname">후한 조정<div class="floc">낙양</div></div>
-        <div class="fdetail">황제 영제는 어리석고, 십상시라 불리는 환관들이 나랏일을 좌지우지한다. 대장군 하진이 겨우 조정을 지탱하고 있을 뿐이다.</div>
+    <div class="faction-reader">
+      <div class="faction-scroll" role="group" aria-label="세력 목록">
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">후한 조정</span><span class="floc">낙양</span>
+          <span class="fdetail" hidden>황제 영제는 어리석고, 십상시라 불리는 환관들이 나랏일을 좌지우지한다. 대장군 하진이 겨우 조정을 지탱하고 있을 뿐이다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">황건적</span><span class="floc">기주·영천 등 8개 주</span>
+          <span class="fdetail" hidden>"푸른 하늘은 죽었으니 누런 하늘이 서리라!" 태평도 교주 장각이 아우 장보·장량과 함께 여덟 개 주에서 동시에 봉기했다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">토벌군</span><span class="floc">관군</span>
+          <span class="fdetail" hidden>조정은 노식·황보숭·주준 세 장군을 보내 황건적을 치게 했다. 조조는 기도위로, 손견은 주준의 막료로 이 싸움에서 처음 이름을 알린다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">서량 반란군</span><span class="floc">량주 일대</span>
+          <span class="fdetail" hidden>마등과 한수가 조정에 반기를 들었다. 중앙이 황건적에 정신이 팔린 틈을 타, 서량 땅도 전란에 휩싸이고 있다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">지방 세력</span><span class="floc">각지</span>
+          <span class="fdetail" hidden>형주의 유표, 익주의 유언처럼 명망 높은 이들이 있는가 하면, 동탁처럼 야심을 감춘 자도 있다. 훗날 이들 모두가 난세의 주인공이 된다.</span>
+        </button>
       </div>
-      <div class="faction-row">
-        <div class="fname">황건적<div class="floc">기주·영천 등 8개 주</div></div>
-        <div class="fdetail">"푸른 하늘은 죽었으니 누런 하늘이 서리라!" 태평도 교주 장각이 아우 장보·장량과 함께 여덟 개 주에서 동시에 봉기했다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">토벌군<div class="floc">관군</div></div>
-        <div class="fdetail">조정은 노식·황보숭·주준 세 장군을 보내 황건적을 치게 했다. 조조는 기도위로, 손견은 주준의 막료로 이 싸움에서 처음 이름을 알린다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">서량 반란군<div class="floc">량주 일대</div></div>
-        <div class="fdetail">마등과 한수가 조정에 반기를 들었다. 중앙이 황건적에 정신이 팔린 틈을 타, 서량 땅도 전란에 휩싸이고 있다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">지방 세력<div class="floc">각지</div></div>
-        <div class="fdetail">형주의 유표, 익주의 유언처럼 명망 높은 이들이 있는가 하면, 동탁처럼 야심을 감춘 자도 있다. 훗날 이들 모두가 난세의 주인공이 된다.</div>
-      </div>
+      <article class="faction-reading" aria-live="polite">
+        <p class="faction-reading-place"></p>
+        <h3 class="faction-reading-name"></h3>
+        <p class="faction-reading-text"></p>
+      </article>
     </div>
     <div class="note-box">이 시점 유비·관우·장비는 어느 세력에도 속하지 않은 완전한 의용군이다.</div>
     <div class="step-nav">
@@ -199,35 +206,42 @@
   <div class="pick-wrap factions-wrap">
     <h2>194년, 관우 편의 천하 정세</h2>
     <p class="subtitle">동탁은 죽었으나 난세는 끝나지 않았다 — 군웅들이 저마다 패권을 다투는 시대가 열린다</p>
-    <div class="faction-scroll">
-      <div class="faction-row">
-        <div class="fname">장안 조정<div class="floc">장안</div></div>
-        <div class="fdetail">동탁은 왕윤과 여포의 계략으로 죽었으나, 그 잔당인 이각과 곽사가 장안을 차지하고 황제를 손아귀에 넣은 채 서로 다투고 있다.</div>
+    <div class="faction-reader">
+      <div class="faction-scroll" role="group" aria-label="세력 목록">
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">장안 조정</span><span class="floc">장안</span>
+          <span class="fdetail" hidden>동탁은 왕윤과 여포의 계략으로 죽었으나, 그 잔당인 이각과 곽사가 장안을 차지하고 황제를 손아귀에 넣은 채 서로 다투고 있다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">조조</span><span class="floc">연주</span>
+          <span class="fdetail" hidden>아버지 조숭의 죽음을 구실 삼아 서주의 도겸을 침공했으나, 그 틈에 근거지 연주를 여포에게 빼앗겨 위기에 몰렸다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">여포</span><span class="floc">정처 없이 떠도는 신세</span>
+          <span class="fdetail" hidden>진궁 등의 꾐에 연주를 얻었으나 조조에게 다시 밀려났다. 마땅히 몸 둘 곳을 찾지 못해, 서주의 유비에게 의탁하려 한다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">도겸과 유비</span><span class="floc">서주</span>
+          <span class="fdetail" hidden>늙은 도겸은 조조의 침공을 유비의 도움으로 겨우 막아냈다. 이제 서주의 앞날을 유비에게 맡기려 한다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">원술과 손책</span><span class="floc">회남</span>
+          <span class="fdetail" hidden>원술은 회남(수춘)에 자리를 잡았다. 아버지 손견을 잃고 그 밑에 의탁한 손책은 따르는 자들과 함께 후일을 도모하고 있다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">공손찬과 원소</span><span class="floc">유주·기주</span>
+          <span class="fdetail" hidden>한 하늘 아래 패권을 다투는 두 사람이다. 공손찬은 유주를, 원소는 기주를 차지한 채 하북의 주인 자리를 놓고 치열하게 맞서고 있다.</span>
+        </button>
+        <button type="button" class="faction-row" aria-pressed="false">
+          <span class="fname">유표</span><span class="floc">형주</span>
+          <span class="fdetail" hidden>손견과 원술을 형주 밖으로 몰아내고, 마침내 형주 땅을 온전히 손에 넣었다.</span>
+        </button>
       </div>
-      <div class="faction-row">
-        <div class="fname">조조<div class="floc">연주</div></div>
-        <div class="fdetail">아버지 조숭의 죽음을 구실 삼아 서주의 도겸을 침공했으나, 그 틈에 근거지 연주를 여포에게 빼앗겨 위기에 몰렸다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">여포<div class="floc">정처 없이 떠도는 신세</div></div>
-        <div class="fdetail">진궁 등의 꾐에 연주를 얻었으나 조조에게 다시 밀려났다. 마땅히 몸 둘 곳을 찾지 못해, 서주의 유비에게 의탁하려 한다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">도겸과 유비<div class="floc">서주</div></div>
-        <div class="fdetail">늙은 도겸은 조조의 침공을 유비의 도움으로 겨우 막아냈다. 이제 서주의 앞날을 유비에게 맡기려 한다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">원술과 손책<div class="floc">회남</div></div>
-        <div class="fdetail">원술은 회남(수춘)에 자리를 잡았다. 아버지 손견을 잃고 그 밑에 의탁한 손책은 따르는 자들과 함께 후일을 도모하고 있다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">공손찬과 원소<div class="floc">유주·기주</div></div>
-        <div class="fdetail">한 하늘 아래 패권을 다투는 두 사람이다. 공손찬은 유주를, 원소는 기주를 차지한 채 하북의 주인 자리를 놓고 치열하게 맞서고 있다.</div>
-      </div>
-      <div class="faction-row">
-        <div class="fname">유표<div class="floc">형주</div></div>
-        <div class="fdetail">손견과 원술을 형주 밖으로 몰아내고, 마침내 형주 땅을 온전히 손에 넣었다.</div>
-      </div>
+      <article class="faction-reading" aria-live="polite">
+        <p class="faction-reading-place"></p>
+        <h3 class="faction-reading-name"></h3>
+        <p class="faction-reading-text"></p>
+      </article>
     </div>
     <div class="note-box">관우는 194년 서주로 향합니다. 장료를 선택하면 192년 장안에서 시작합니다.</div>
     <div class="step-nav">
@@ -610,7 +624,7 @@
 <script src="js/engine/field-assets.js?v=20261201-274"></script>
 <script src="js/engine/mapview.js?v=20261201-275"></script>
 <script src="js/scenes/bogyang.js?v=20261201-277"></script>
-<script src="js/main.js?v=20261201-280"></script>
+<script src="js/main.js?v=20261201-281"></script>
 <!-- 지금 브라우저가 실제로 어느 버전을 불러왔는지 눈으로 바로 확인하기
      위한 배지 - 캐시나 인앱 브라우저가 옛날 파일을 물고 있는지를 "아마
      그럴 것"이라고 추측하는 대신 직접 확인할 수 있게 한다. 이 시점에는

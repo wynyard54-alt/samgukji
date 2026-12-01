@@ -4063,6 +4063,22 @@ document.querySelectorAll('#screen-chapter .pick-card[data-ready="false"]').forE
   btn.onclick = () => toast('준비 중인 챕터입니다.');
 });
 
+for (const reader of document.querySelectorAll('.faction-reader')) {
+  const buttons = [...reader.querySelectorAll('.faction-row')];
+  const fields = ['.fname','.floc','.fdetail'];
+  const output = ['.faction-reading-name','.faction-reading-place','.faction-reading-text']
+    .map(selector => reader.querySelector(selector));
+  const showFaction = button => {
+    for (const item of buttons) item.setAttribute('aria-pressed',String(item === button));
+    fields.forEach((selector,i) => {
+      output[i].textContent = button.querySelector(selector).textContent;
+    });
+    reader.querySelector('.faction-reading').scrollTop = 0;
+  };
+  for (const button of buttons) button.onclick = () => showFaction(button);
+  showFaction(buttons[0]);
+}
+
 document.getElementById('btn-faction-back').onclick = () => showScreen('screen-chapter');
 document.getElementById('btn-faction-next').onclick = () => showScreen('screen-select');
 document.getElementById('btn-faction2-back').onclick = () => showScreen('screen-chapter');
