@@ -1,5 +1,11 @@
 const RenewalPortraits = (() => {
-  const ids = {관우:'gwanwoo',장비:'jangbi',장료:'jangryo',유비:'yubi',여포:'yeopo',고순:'gosun',진궁:'jingung',이숙:'isuk'};
+  const ids = {
+    관우:'gwanwoo', 장비:'jangbi', 장료:'jangryo', 유비:'yubi',
+    여포:'yeopo', 고순:'gosun', 진궁:'jingung', 이숙:'isuk',
+    공손찬:'gongsonchan', 원소:'wonso', 손견:'songyeon',
+    조조:'jojo', 화웅:'hwaung', 도겸:'dogyeom',
+    미축:'michuk', 동탁:'dongtak', 허저:'heojeo',
+  };
   function url(id) {
     return Object.values(ids).includes(id) ? `assets/ui/renewal/portraits/${id}.webp` : '';
   }
