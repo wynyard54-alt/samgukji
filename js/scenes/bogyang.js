@@ -1077,6 +1077,7 @@ async function departJangryoSopae() {
   addHabiStoryPerson('habi_defender',19,9);
   addHabiStoryPerson('habi_escort',21,avenueRow);
   addHabiStoryPerson('changan_soldier',20,18);
+  updateHUD();
   await bogyangPan(20,15);
   await new Promise(resolve => MapView.walkNpcPath('changan_soldier',
     Array.from({length:9},(_,i) => ({x:20,y:17-i})),220,resolve,true));
