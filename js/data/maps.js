@@ -266,7 +266,12 @@ if (false) (function () {
     backgroundKey:'pyeongwon_city_overview',
     playerStart:{ x:18, y:17 },
     camera:{ viewportW:800, viewportH:480 },
-    foregroundCrops:[{ x:.39, y:.425, w:.13, h:.12 }],
+    // 남문 기와 윤곽만 전경에 두고 문 아래 길은 덮지 않는다.
+    foregroundCrops:[{
+      x:.404, y:.434, w:.106, h:.085, depthY:.52,
+      outline:[[.409,.443],[.422,.439],[.492,.439],[.503,.447],
+        [.502,.478],[.509,.505],[.501,.511],[.411,.511],[.404,.505],[.411,.479]],
+    }],
     decor:[
       { type:'mapLabel', x:8.0, y:3.55, label:'민가', residenceIds:['jeonju'], revealedLabel:'전주의 집' },
       { type:'mapLabel', x:33.0, y:3.55, label:'민가', residenceIds:['choeyeom'], revealedLabel:'최염의 집' },

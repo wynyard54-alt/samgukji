@@ -499,19 +499,20 @@ const MapView = (function () {
       actors.push({ type:'npc', y:n.y, data:n });
     }
     if (mainHeroOnField()) actors.push({ type:'player', y:player.y, data:player });
+    for (const crop of map.foregroundCrops || []) {
+      if (crop.depthY != null) actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
+    }
     actors.sort((a,b) => a.y - b.y);
 
     for (const a of actors) {
       if (a.type === 'ambient') drawAmbient(a.data, ambientEvents.some((e) => e.index === a.idx));
       else if (a.type === 'npc') drawNpc(a.data);
+      else if (a.type === 'foreground') drawMapForegroundCrops([a.data]);
       else drawHero();
     }
 
     if (map.backgroundKey) {
-      ctx.save();
-      if (map.battleShade) ctx.filter = 'brightness(.78)';
-      drawMapForegroundCrops();
-      ctx.restore();
+      drawMapForegroundCrops((map.foregroundCrops || []).filter(c => c.depthY == null));
     }
     else drawFrontDecor();
     drawArmyStatuses(actors);
@@ -605,14 +606,28 @@ const MapView = (function () {
   }
 
   // 남문 지붕처럼 인물보다 앞에 와야 하는 배경 부분만 같은 좌표에 다시 그린다.
-  function drawMapForegroundCrops() {
+  function drawMapForegroundCrops(crops) {
+    if (!crops.length) return;
     const img=FieldAssets.get(map.backgroundKey);
     if (!FieldAssets.ready(img)) return;
     const worldW=map.width*TILE, worldH=map.height*TILE;
-    for (const c of (map.foregroundCrops || [])) {
+    for (const c of crops) {
+      ctx.save();
+      if (map.battleShade) ctx.filter = 'brightness(.78)';
+      if (c.outline) {
+        ctx.beginPath();
+        c.outline.forEach(([x,y],i) => {
+          const px = worldX(x*map.width), py = worldY(y*map.height);
+          if (i === 0) ctx.moveTo(px,py);
+          else ctx.lineTo(px,py);
+        });
+        ctx.closePath();
+        ctx.clip();
+      }
       FieldAssets.draw(ctx,map.backgroundKey,
         worldX(c.x*map.width),worldY(c.y*map.height),c.w*worldW,c.h*worldH,
         c.x*img.naturalWidth,c.y*img.naturalHeight,c.w*img.naturalWidth,c.h*img.naturalHeight,true);
+      ctx.restore();
     }
   }
 
@@ -735,7 +750,7 @@ const MapView = (function () {
     }
     const fires = StatusEffects.fireTilesForMap(mapId);
     for (const {type,data} of actors) {
-      if (type === 'ambient') continue;
+      if (type === 'ambient' || type === 'foreground') continue;
       const id = type === 'player' ? GameState.mainHero : data.id;
       const army = type === 'player' ? GameState.army : data.personOnly ? null
         : id === GameState.allyArmy?.commanderId ? GameState.allyArmy : ROSTER[id];
