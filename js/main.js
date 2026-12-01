@@ -4764,7 +4764,7 @@ function interactRecruitedGeneral(id) {
 
 // 등용 완료 시 호출 - 마을(탁현/평원/서주)에서는 그 자리에 남아 훈련/모병역을 맡고, 그 외(전장 등)에서는 기존처럼 퇴장한다.
 function stationRecruitOrRemove(id) {
-  if (stage === 'takhyeon_free' || stage === 'pyeongwon_free' || stage === 'seoju_free' || stage === 'sopae_free' || stage === 'bogyang') { MapView.render(); return; }
+  if (['takhyeon_free','pyeongwon_free','seoju_free','sopae_free','jangryo_sopae','bogyang'].includes(stage)) { MapView.render(); return; }
   MapView.removeNpc(id);
 }
 

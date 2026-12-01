@@ -954,7 +954,7 @@ function loadJangryoSopae() {
   const recruitOpen = ['recruit','courier','council','ready'].includes(phase);
   MapView.load('sopae',{
     npcFilter:npc => npc.id === 'sangin' ||
-      (recruitOpen && SOPAE_SCHOLARS.includes(npc.id) && !GameState.recruited.includes(npc.id)),
+      (recruitOpen && SOPAE_SCHOLARS.includes(npc.id) && !flags.jangryoSopaePriorRecruits.includes(npc.id)),
     onInteract:interactJangryoSopae,
     onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
   });
@@ -963,11 +963,11 @@ function loadJangryoSopae() {
   addHabiStoryPerson('jingung',21,officerRow);
   if (phase === 'search') {
     addHabiStoryPerson('sopae_gate_resident',17,18);
-    addHabiStoryPerson('jangpae',4,8);
   }
+  if (phase === 'search' || GameState.recruited.includes('jangpae')) addHabiStoryPerson('jangpae',4,8);
   if (recruitOpen) {
     for (const id of SOPAE_WARRIORS) {
-      if (!GameState.recruited.includes(id)) MapView.addNpc(id);
+      if (!['dead','fled','resolved'].includes(GameState.npcStatus[id])) MapView.addNpc(id);
     }
   }
   if (phase === 'courier') addHabiStoryPerson('sopae_courier',21,20);
@@ -1009,7 +1009,7 @@ function interactJangryoSopae(id,context) {
   } else if (id === 'sopae_courier' && phase === 'courier') {
     Dialogue.show(JANGRYO_SOPAE_STORY.courier,() => setJangryoSopaePhase('council'));
   } else if (id === 'sangin') openMerchantShop(id);
-  else if (id === 'jingung') interactRecruitedGeneral(id);
+  else if (id === 'jingung' || GameState.recruited.includes(id)) interactRecruitedGeneral(id);
   else if (SOPAE_SCHOLARS.includes(id)) visitScholar(id,context);
   else if (SOPAE_WARRIORS.includes(id)) {
     if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
