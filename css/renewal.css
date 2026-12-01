@@ -193,31 +193,73 @@
   border-radius: 6px;
 }
 #dialogue-box {
-  --speaker-width: clamp(46px,calc(var(--ui-height) * .185),98px);
+  --speaker-width: clamp(66px,calc(var(--ui-height) * .20),108px);
   width: min(760px,92vw);
   bottom: 16px;
-  padding: 10px 16px;
+  padding: 10px 18px 9px;
+  border: 1px solid #ac854d;
+  border-radius: 19px 19px 10px 10px;
+  background:
+    radial-gradient(ellipse at 34% 0%, #fff4dc, transparent 74%),
+    linear-gradient(120deg,#e1c79c,#f3e8cf 22%,#f3e8cf 78%,#e1c79c);
+  box-shadow: inset 0 0 0 3px #f5e3c4, 0 4px 0 #37291d, 0 10px 30px #18100785;
 }
 #dialogue-box.with-portrait {
-  padding-inline-start: calc(var(--speaker-width) + 24px);
+  padding-inline-start: calc(var(--speaker-width) + 26px);
   min-height: calc(var(--speaker-width) + 14px);
 }
 #dialogue-portrait {
   position: absolute;
-  left: 7px;
-  bottom: 7px;
+  inset-inline-start: 9px;
+  bottom: 9px;
   width: var(--speaker-width);
-  height: calc(100% - 14px);
+  height: var(--speaker-width);
+  border: 2px solid #a88851;
+  border-radius: 45% 45% 11px 11px;
+  background: #3b2e24;
+  box-shadow: 0 2px 5px #2c21174d;
+  object-position: center 26%;
 }
 #dialogue-name[data-kind="speech"] {
   display: inline-block;
-  padding: 2px 10px;
+  padding: 2px 12px;
+  margin-bottom: 5px;
   color: #fff1d5;
-  border-radius: 4px;
+  border: 1px solid #82734d;
+  border-radius: 12px 12px 12px 3px;
   background: var(--ui-green);
 }
-#dialogue-text { font-size: clamp(15px,calc(var(--ui-height) * .042),21px); overflow-wrap: anywhere; }
-#dialogue-next { margin-top: 4px; }
+#dialogue-name[data-kind="narration"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #6d5028;
+  font-style: normal;
+}
+#dialogue-name[data-kind="narration"]::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right,#bfa274,transparent);
+}
+#dialogue-text {
+  font-size: clamp(15px,calc(var(--ui-height) * .042),21px);
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#dialogue-next {
+  margin-top: 3px;
+  color: #655030;
+  font-weight: 700;
+}
+#dialogue-next:not(:empty)::after {
+  content: "›";
+  margin-inline-start: 5px;
+  font-size: 1.4em;
+  line-height: .8;
+  vertical-align: -.04em;
+}
 #army-box,#merchant-box { width: min(550px,92vw); }
 #army-portrait,#hero-detail-portrait {
   float: left;

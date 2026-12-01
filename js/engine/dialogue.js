@@ -127,7 +127,7 @@ const Dialogue = (function () {
       }, waitMs);
     } else {
       autoLocked = false;
-      nextHint.textContent = idx < queue.length - 1 ? '▼ 클릭 또는 Enter로 계속' : '▼ 클릭 또는 Enter로 닫기';
+      nextHint.textContent = idx < queue.length - 1 ? '계속' : '닫기';
     }
   }
 
