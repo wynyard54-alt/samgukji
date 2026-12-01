@@ -4852,13 +4852,6 @@ function renderRosterPanel() {
       ? `<div class="roster-strategy">필살기: ${rd.skills.map((sid) => (SKILL_POOL[sid] ? SKILL_POOL[sid].name : sid)).join(', ')}</div>`
       : '';
     div.innerHTML = `<div class="roster-row-main"><span class="roster-role${scholar ? ' scholar' : ''}">${label}</span><span class="roster-name">${rd.name}</span></div>${statsLine}${strategyLine}${skillLine}`;
-    const portrait = document.createElement('img');
-    portrait.alt = '';
-    portrait.className = 'renewal-portrait';
-    if (RenewalPortraits.set(portrait,id)) {
-      div.classList.add('with-portrait');
-      div.prepend(portrait);
-    }
     div.onclick = () => openHeroDetail(id, label);
     wrap.appendChild(div);
   });
@@ -4870,7 +4863,6 @@ function renderRosterPanel() {
 function openHeroDetail(id, label) {
   const rd = GameState.officerData(id);
   if (!rd) return;
-  RenewalPortraits.set(document.getElementById('hero-detail-portrait'),id);
   document.getElementById('hero-detail-name').textContent = rd.name;
   document.getElementById('hero-detail-role').textContent = label;
   document.getElementById('hero-detail-bio').textContent = rd.bio || '아직 소개 문구가 준비되지 않았습니다.';
