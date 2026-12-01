@@ -280,8 +280,20 @@ const MapView = (function () {
   // 지금까지처럼 player 그대로다. 회남 벌판에서 유비군 차례가 되면 이 함수가
   // liveNpcs 안의 'yubi' npc를 대신 반환해, 이동/카메라 로직이 손대지 않고도
   // 자연스럽게 그쪽을 따라가게 한다.
+  function mainHeroOnField() {
+    return !(mapId === 'hoesu' && GameState.flags.hoesuGwanwooDown) &&
+      (!GameState.army || GameState.army.troop > 0);
+  }
+
+  function npcOnField(npc) {
+    return npc.id !== GameState.allyArmy?.commanderId || GameState.allyArmy.troop > 0;
+  }
+
   function activeMover() {
-    return controlledId ? liveNpcs.find((n) => n.id === controlledId) : player;
+    if (controlledId) {
+      return GameState.allyArmy?.troop > 0 ? liveNpcs.find(n => n.id === controlledId) : null;
+    }
+    return mainHeroOnField() ? player : null;
   }
 
   // 회남 벌판의 속도순 전투 전용 - 조작 대상을 player 대신 다른 npc(유비 등)로
@@ -399,7 +411,7 @@ const MapView = (function () {
   }
 
   function npcAt(x, y) {
-    return liveNpcs.map(effectiveNpc).find((n) => n.x === x && n.y === y);
+    return liveNpcs.filter(npcOnField).map(effectiveNpc).find((n) => n.x === x && n.y === y);
   }
 
   function isWalkable(x, y) {
@@ -482,10 +494,11 @@ const MapView = (function () {
     crowd.forEach((p, idx) => actors.push({ type:'ambient', y:p.y, data:p, idx }));
     sceneExtras.forEach((p) => actors.push({ type:'ambient', y:p.y, data:p }));
     for (const n0 of liveNpcs) {
+      if (!npcOnField(n0)) continue;
       const n = effectiveNpc(n0);
       actors.push({ type:'npc', y:n.y, data:n });
     }
-    actors.push({ type:'player', y:player.y, data:player });
+    if (mainHeroOnField()) actors.push({ type:'player', y:player.y, data:player });
     actors.sort((a,b) => a.y - b.y);
 
     for (const a of actors) {
@@ -536,8 +549,8 @@ const MapView = (function () {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const rotated = isRotatedPresentation();
-    const boxes = [actorFadeBox(rect, player, rotated)];
-    const controlled = controlledId && liveNpcs.find(n => n.id === controlledId);
+    const boxes = mainHeroOnField() ? [actorFadeBox(rect, player, rotated)] : [];
+    const controlled = controlledId && activeMover();
     if (controlled) boxes.push(actorFadeBox(rect, controlled, rotated));
     for (const id of HUD_FADE_PANEL_IDS) {
       const el = document.getElementById(id);
@@ -1100,7 +1113,7 @@ const MapView = (function () {
     // 지금 조작 대상이 player가 아니라면(유비 차례) player가 서 있는 칸으로는
     // 겹쳐 들어갈 수 없다 - player를 조작할 때 다른 npc 칸으로 못 들어가는 것과
     // 대칭이다(그쪽은 아래 npcAt 검사가 이미 막는다).
-    if (mover !== player && nx === player.x && ny === player.y) { render(); return; }
+    if (mover !== player && mainHeroOnField() && nx === player.x && ny === player.y) { render(); return; }
     const npc=npcAt(nx,ny);
     if (npc) {
       // 조이스틱은 통행만 막고, 대화 버튼으로 직접 상호작용한다.
@@ -1388,8 +1401,8 @@ const MapView = (function () {
   // 전환할지 - 보병/기병은 1(인접), 궁병은 2(main.js armyAttackRange가 정함).
   // 생략하면 기존처럼 인접(1)까지 다가간다.
   function shortestAiRoute(start, target, range) {
-    const occupied = new Set(liveNpcs.filter((npc) => npc !== start).map(({ x, y }) => y * map.width + x));
-    if (mapId === 'bogyang') occupied.add(player.y * map.width + player.x);
+    const occupied = new Set(liveNpcs.filter(npc => npc !== start && npcOnField(npc)).map(({ x, y }) => y * map.width + x));
+    if (mapId === 'bogyang' && mainHeroOnField()) occupied.add(player.y * map.width + player.x);
     const startKey = start.y * map.width + start.x;
     const best = new Map([[startKey, 0]]);
     const buckets = [[{ x:start.x, y:start.y, previous:null }]];
@@ -1483,11 +1496,11 @@ const MapView = (function () {
     // 회수평야에서 관우가 미끼로 쓰이다 군세가 무너지면(main.js
     // handleHoesuArmyDown), 관우는 더는 유효한 목표가 아니다 - 안 그러면
     // 적 AI가 이미 병력이 0인 관우에게 계속 몰려들어 유비군을 놓아준다.
-    const gwanwooDown = !!GameState.flags.hoesuGwanwooDown;
+    const heroPresent = mainHeroOnField();
     const armies = (typeof playerArmies === 'function') ? playerArmies() : [];
     for (const army of armies) {
       const cid = army.commanderId;
-      if (cid === GameState.mainHero && gwanwooDown) continue;
+      if (army.troop <= 0 || (cid === GameState.mainHero && !heroPresent)) continue;
       const pos = (cid === GameState.mainHero) ? { x: player.x, y: player.y } : liveNpcs.find((n) => n.id === cid);
       if (pos) targets.push({ id: cid, x: pos.x, y: pos.y, troop: army.troop });
     }
@@ -1495,7 +1508,7 @@ const MapView = (function () {
     // 문자 그대로의 조작 캐릭터는 항상 최소한의 목표로 남아있어야 한다
     // (예전부터 항상 그래왔던 동작을 그대로 보장) - 단, 관우가 이미
     // 탈락한 상태라면 이 기본값으로도 되살아나면 안 된다.
-    if (!gwanwooDown && !targets.some((t) => t.id === GameState.mainHero)) {
+    if (heroPresent && !targets.some((t) => t.id === GameState.mainHero)) {
       targets.push({ id: GameState.mainHero, x: player.x, y: player.y, troop: Infinity });
     }
     return targets;
@@ -1707,6 +1720,7 @@ const MapView = (function () {
     // 좌표(=npcAt이 타일로 나누는 것과 같은 좌표계)다 - worldX/worldY는
     // 반대로 카메라를 뺀 "캔버스 그리기용" 좌표라 여기서 그대로 쓰면 안 된다.
     for (const n0 of liveNpcs) {
+      if (!npcOnField(n0)) continue;
       const n = effectiveNpc(n0);
       const rd = ROSTER[n.id]; if (!rd) continue;
       const text = clickableLabelFor(n, rd);
@@ -1812,6 +1826,7 @@ const MapView = (function () {
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,
     get currentMapId(){return mapId;},
     get camera(){return {...camera};},
+    get mainHeroVisible(){return mainHeroOnField();},
     get playerPos(){return {x:player.x,y:player.y,dir:player.dir};},
     get mapSize(){return map ? {w:map.width,h:map.height} : {w:1,h:1};},
     get liveNpcIds(){return liveNpcs.map((n) => n.id);},

@@ -515,12 +515,15 @@ function renderMinimap() {
     }
   }
 
-  const px = (pos.x / Math.max(1, size.w)) * w;
-  const py = (pos.y / Math.max(1, size.h)) * h;
-  ctx.fillStyle = '#f2c94c';
-  ctx.beginPath();
-  ctx.arc(px, py, 3.5, 0, Math.PI * 2);
-  ctx.fill();
+  const marker = MapView.mainHeroVisible ? pos : MapView.npcPos(MapView.controlledUnitId);
+  if (marker) {
+    const px = (marker.x / Math.max(1, size.w)) * w;
+    const py = (marker.y / Math.max(1, size.h)) * h;
+    ctx.fillStyle = '#f2c94c';
+    ctx.beginPath();
+    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.strokeStyle = 'rgba(255,255,255,.25)';
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
@@ -586,7 +589,7 @@ function updateHUD() {
   }
 
   const armyEl = document.getElementById('hud-army');
-  if (gs.army) {
+  if (gs.army?.troop > 0) {
     const deputy = gs.army.deputy ? ROSTER[gs.army.deputy] : null;
     const jiryeokGrade = gradeFor(deputy ? deputy.stats.int : 0, JIRYEOK_GRADES);
     armyEl.textContent = `아군 군세 — 병력 ${gs.army.troop} · 무력 ${playerArmyGrade()} · 지력 ${jiryeokGrade}`;
@@ -3838,9 +3841,14 @@ function handleHoesuArmyDown(wasGwanwooArmy) {
   const yubiAlive = GameState.allyArmy && GameState.allyArmy.troop > 0;
   if (wasGwanwooArmy && yubiAlive) {
     GameState.flags.hoesuGwanwooDown = true;
+    StatusEffects.clearArmyStatus(GameState.mainHero);
+    StatusEffects.unlinkChain(GameState.mainHero);
+    updateHUD();
+    MapView.render();
     toast('관우군이 무너졌다! 하지만 유비군은 아직 무사하다 - 유비군만이라도 관문까지 이끌자.');
     return;
   }
+  if (!yubiAlive) MapView.removeNpc('yubi');
   handleHoesuDefeat();
 }
 
@@ -4860,16 +4868,39 @@ function renderRosterPanel() {
 // 장수 상세보기 - [장수] 목록에서 인물 하나를 탭하면 뜨는 간략 정보 카드.
 // "이 사람이 누구야?"에 바로 답할 수 있는 정도로만(소속/한 줄 업적/결말),
 // 장황한 설명은 넣지 않는다.
+const playerPanel = document.getElementById('player-panel');
+playerPanel.onclick = () => {
+  if (isScriptedScenePlaying() || warUiBusy()) return;
+  openHeroDetail(GameState.mainHero,'플레이 장수');
+};
+playerPanel.onkeydown = event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  event.stopPropagation();
+  playerPanel.click();
+};
+
 function openHeroDetail(id, label) {
   const rd = GameState.officerData(id);
   if (!rd) return;
   document.getElementById('hero-detail-name').textContent = rd.name;
   document.getElementById('hero-detail-role').textContent = label;
+  const growth = document.getElementById('hero-detail-growth');
+  const isPlayer = id === GameState.mainHero;
+  growth.classList.toggle('hidden',!isPlayer);
+  if (isPlayer) {
+    growth.innerHTML = `<dl>${[
+      ['체력',`${heroCurrentHp()} / ${heroMaxHp()}`],
+      ...Object.entries(STAT_LABELS).map(([key,name])=>[name,rd.stats[key] ?? 0]),
+      ['수련 노력치',`${GameState.trainingEv ?? 0} / 100`],
+    ].map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+  }
   document.getElementById('hero-detail-bio').textContent = rd.bio || '아직 소개 문구가 준비되지 않았습니다.';
   const skillLines = [];
   if (rd.skills && rd.skills.length) {
     skillLines.push(...rd.skills.map((sid) => SKILL_POOL[sid]).filter(Boolean).map((s) => `필살기: ${s.name} - ${s.desc}`));
   }
+  if (isPlayer && !skillLines.length) skillLines.push('아직 배운 필살기가 없습니다.');
   const sids = strategiesFor(id);
   skillLines.push(...sids.map((sid) => `책략: ${STRATEGIES[sid].name}(${STRATEGIES[sid].grade}급) - ${STRATEGIES[sid].desc}`));
   const skillsEl = document.getElementById('hero-detail-skills');
@@ -5109,19 +5140,41 @@ function openArmyBox(onConfirm, opts) {
   }
 
   const select = document.getElementById('army-deputy');
-  select.innerHTML = '<option value="">없음</option>';
-  // 부장 후보와 마찬가지로, 책사 후보에서도 이 군세의 지휘관 본인은 제외한다.
-  availableOfficerIds().forEach((id) => {
+  const toggle = document.getElementById('army-deputy-toggle');
+  const list = document.getElementById('army-deputy-list');
+  const setDeputyListOpen = open => {
+    list.hidden = !open;
+    toggle.setAttribute('aria-expanded',String(open));
+    if (open) list.scrollIntoView({block:'nearest'});
+  };
+  select.value = '';
+  toggle.textContent = '없음';
+  setDeputyListOpen(false);
+  toggle.onclick = () => setDeputyListOpen(list.hidden);
+  list.replaceChildren();
+  const addDeputy = (id,label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-pressed',String(!id));
+    button.onclick = () => {
+      select.value = id;
+      toggle.textContent = label;
+      for (const item of list.children) item.setAttribute('aria-pressed',String(item === button));
+      setDeputyListOpen(false);
+      toggle.focus({preventScroll:true});
+      updateArmyPower();
+    };
+    list.appendChild(button);
+  };
+  addDeputy('','없음');
+  for (const id of availableOfficerIds()) {
     const rd = ROSTER[id];
-    if (!rd || !isScholarType(rd) || id === commanderId || excludeIds.includes(id)) return;
-    const opt = document.createElement('option');
-    opt.value = id;
+    if (!rd || !isScholarType(rd) || id === commanderId || excludeIds.includes(id)) continue;
     const topStrategy = strategiesFor(id)[0];
     const strategyLabel = topStrategy ? ` · 책략: ${STRATEGIES[topStrategy].name}` : '';
-    opt.textContent = `${rd.name} (지력 ${rd.stats.int}${strategyLabel})`;
-    select.appendChild(opt);
-  });
-  select.onchange = updateArmyPower;
+    addDeputy(id,`${rd.name} (지력 ${rd.stats.int}${strategyLabel})`);
+  }
 
   armySelectedGenerals = [];
   renderArmyGenerals();
@@ -5565,17 +5618,14 @@ document.querySelectorAll('.wm-mode-btn').forEach((btn) => {
 // window.innerWidth/innerHeight로 직접 계산한 픽셀 값을 강제 적용한다.
 function applyWorldMapMobileSize() {
   const box = document.getElementById('worldmap-box');
-  const img = document.getElementById('worldmap-img');
   const isRotated = window.innerWidth > 0 && window.innerHeight > 0 &&
     window.innerWidth < window.innerHeight && window.innerWidth <= 1024;
   if (isRotated) {
     box.style.width = Math.min(1100, Math.round(window.innerHeight * 0.86)) + 'px';
     box.style.maxHeight = Math.min(760, Math.round(window.innerWidth * 0.92)) + 'px';
-    img.style.maxHeight = Math.min(600, Math.round(window.innerWidth * 0.70)) + 'px';
   } else {
     box.style.width = '';
     box.style.maxHeight = '';
-    img.style.maxHeight = '';
   }
 }
 
@@ -5586,7 +5636,9 @@ window.addEventListener('resize', () => {
 function openWorldMapBox() {
   setWorldMapMode('faction');
   applyWorldMapMobileSize();
-  document.getElementById('worldmap-box').classList.remove('hidden');
+  const box = document.getElementById('worldmap-box');
+  box.classList.remove('hidden');
+  box.scrollTop = 0;
 }
 
 function closeWorldMapBox() {

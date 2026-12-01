@@ -334,11 +334,11 @@
 #army-formation-fields .qty-slider { min-width: 0; }
 #army-formation-fields .qty-slider-value { min-width: 53px; padding: 3px 5px; font-size: 13px; }
 #army-formation-fields .army-field-hint { margin: 0; font-size: 10px; }
-#army-deputy {
+#army-deputy-toggle {
   min-width: 0;
   align-self: center;
-  width: calc(100% - 8px);
-  margin: 2px 4px;
+  width: 100%;
+  margin: 0;
   padding: 4px 5px;
   font-size: 12px;
   border-radius: 4px;
@@ -432,7 +432,6 @@
 .factions-wrap {
   --faction-font: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --faction-body-size: clamp(13px,calc(var(--ui-height) * .04),17px);
-  --faction-title-size: clamp(20px,calc(var(--ui-height) * .061),30px);
   font-family: var(--faction-font);
   max-width: 960px;
   margin: auto;
@@ -440,8 +439,7 @@
   text-align: left;
 }
 .factions-wrap h2 {
-  font: 700 var(--faction-title-size) var(--faction-font);
-  line-height: 1.15;
+  font: 700 19px/1.15 "Song Myung", serif;
 }
 .factions-wrap .subtitle {
   color: #e2cda5;
@@ -499,7 +497,7 @@
   font-size: var(--faction-body-size);
 }
 .faction-reading-name {
-  font: 700 var(--faction-title-size) var(--faction-font);
+  font: 700 19px/1.25 "Song Myung", serif;
   margin: 0 0 8px;
   padding-bottom: 7px;
   border-bottom: 1px solid #ceb28a;
@@ -536,3 +534,50 @@
   #army-formation-fields { gap: 3px; }
   #army-formation-footer { padding-top: 3px; }
 }
+
+#army-deputy-toggle, #army-deputy-list button {
+  background: #fff8ea;
+  border: 1px solid var(--panel-border);
+  color: var(--ui-ink);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+#army-deputy-toggle::after { content: "▾"; float: right; margin-left: 8px; }
+#army-deputy-toggle[aria-expanded="true"]::after { content: "▴"; }
+#army-deputy-list:not([hidden]) {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+  max-height: min(156px,32vh);
+  overflow-y: auto;
+}
+#army-deputy-list button { padding: 6px 8px; border-radius: 5px; font-size: 12px; }
+#army-deputy-list button[aria-pressed="true"] { background: var(--ui-green); color: #fff1d5; }
+
+#worldmap-body { display: block; }
+#worldmap-frame {
+  display: block;
+  width: 100%;
+  border: 1px solid #a4804f;
+  border-radius: 9px;
+  box-shadow: 0 3px 12px #39271866;
+  overflow: hidden;
+}
+#worldmap-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px #f2d8a16b, inset 0 0 18px #42290d70;
+  border-radius: inherit;
+}
+#worldmap-img { width: 100%; max-height: none; height: auto; border-radius: 0; }
+#worldmap-legend { width: 100%; max-height: none; margin-top: 10px; }
+#worldmap-legend .wm-legend-row { display: inline-flex; margin-right: 12px; }
+#player-panel[role="button"] { pointer-events: auto; cursor: pointer; }
+#player-panel:focus-visible { outline: 2px solid #e7ba70; outline-offset: 2px; }
+#hero-detail-growth.hidden { display: none; }
+#hero-detail-growth dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 10px; margin-block: 8px; }
+#hero-detail-growth dl div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px solid #bd9f7169; padding: 3px 0; }
+#hero-detail-growth dd { margin: 0; font-weight: 700; }

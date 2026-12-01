@@ -6,7 +6,7 @@
 <title>어린이 삼국지 — 챕터1: 도원결의</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css?v=20261130-262">
-<link rel="stylesheet" href="css/renewal.css?v=20261201-290">
+<link rel="stylesheet" href="css/renewal.css?v=20261201-291">
 </head>
 <body>
 
@@ -172,7 +172,7 @@
         <img class="hero-art" src="assets/ui/renewal/portraits/jangryo.webp?v=3" alt="">
         <div class="hero-name">장료</div>
         <div class="hero-sub">여포 휘하의 종사, 훗날 조조의 맹장이 됨</div>
-        <span class="ready-badge">준비중</span>
+        <span class="ready-badge chapter-open">챕터2 오픈</span>
       </button>
       <button class="hero-card disabled" data-ready="false">
         <img class="hero-art" src="assets/ui/renewal/portraits/janghap.webp?v=2" alt="">
@@ -263,7 +263,7 @@
       <button class="hero-card" data-hero="jangryo" data-chapter="2">
         <img class="hero-art" src="assets/ui/renewal/portraits/jangryo.webp?v=3" alt="">
         <div class="hero-name">장료</div>
-        <div class="hero-sub">192년 · 동탁 사후의 장안</div>
+        <div class="hero-sub">여포와 함께 장안을 탈출하는 기병 장수</div>
       </button>
       <button class="hero-card disabled" data-ready="false">
         <img class="hero-art" src="assets/ui/renewal/portraits/janghap.webp?v=2" alt="">
@@ -332,7 +332,7 @@
       <div id="tp-stick" role="group" aria-label="이동 조이스틱">
         <span id="tp-knob" aria-hidden="true"></span>
       </div>
-      <div id="player-panel" class="hud-panel">
+      <div id="player-panel" class="hud-panel" role="button" tabindex="0" aria-label="플레이 장수 정보">
         <div id="player-portrait">
           <img id="player-portrait-img" src="" alt="" class="hidden">
           <div id="player-portrait-fallback"></div>
@@ -418,6 +418,7 @@
   <button id="hero-detail-close" aria-label="닫기">✕</button>
   <div id="hero-detail-role" class="roster-role"></div>
   <div id="hero-detail-name"></div>
+  <div id="hero-detail-growth" class="hidden"></div>
   <p id="hero-detail-bio"></p>
   <div id="hero-detail-skills"></div>
 </div>
@@ -453,8 +454,12 @@
         <div id="army-generals-list"></div>
       </div>
       <div class="army-field army-formation-row">
-        <label for="army-deputy">책사</label>
-        <select id="army-deputy"><option value="">없음</option></select>
+        <label for="army-deputy-toggle">책사</label>
+        <div class="army-formation-control">
+          <input type="hidden" id="army-deputy">
+          <button type="button" id="army-deputy-toggle" aria-controls="army-deputy-list" aria-expanded="false">없음</button>
+          <div id="army-deputy-list" aria-label="책사 후보" hidden></div>
+        </div>
       </div>
       <div class="army-field army-formation-row">
         <label for="army-rice-slider">군량</label>
@@ -633,9 +638,9 @@
 <script src="js/engine/battle.js?v=20261127-255"></script>
 <script src="js/engine/battle-vfx.js?v=20261123-218"></script>
 <script src="js/engine/field-assets.js?v=20261201-274"></script>
-<script src="js/engine/mapview.js?v=20261201-275"></script>
+<script src="js/engine/mapview.js?v=20261201-291"></script>
 <script src="js/scenes/bogyang.js?v=20261201-277"></script>
-<script src="js/main.js?v=20261201-290"></script>
+<script src="js/main.js?v=20261201-291"></script>
 <!-- 지금 브라우저가 실제로 어느 버전을 불러왔는지 눈으로 바로 확인하기
      위한 배지 - 캐시나 인앱 브라우저가 옛날 파일을 물고 있는지를 "아마
      그럴 것"이라고 추측하는 대신 직접 확인할 수 있게 한다. 이 시점에는
