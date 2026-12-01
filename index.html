@@ -6,7 +6,7 @@
 <title>어린이 삼국지 — 챕터1: 도원결의</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css?v=20261130-262">
-<link rel="stylesheet" href="css/renewal.css?v=20261201-289">
+<link rel="stylesheet" href="css/renewal.css?v=20261201-290">
 </head>
 <body>
 
@@ -425,43 +425,55 @@
 <!-- 군세 편성 -->
 <div id="army-box" class="hidden">
   <button id="army-close" aria-label="닫기">✕</button>
-  <img id="army-portrait" class="renewal-portrait hidden" alt="">
   <div id="army-title">유비군 군세 편성</div>
   <p id="army-desc">반동탁연합에 참전할 관우의 군세를 꾸리세요.</p>
   <div id="army-prior" class="hidden">
     <span id="army-prior-label"></span>
     <button id="army-prior-cancel" aria-label="이미 편성한 군세 취소">✕</button>
   </div>
-  <div class="army-field">
-    <label for="army-deputy">책사</label>
-    <select id="army-deputy"><option value="">없음</option></select>
-  </div>
-  <div class="army-field">
-    <label>부장 (무력형, 최대 3명)</label>
-    <div id="army-generals-list"></div>
-  </div>
-  <div class="army-field">
-    <label>병종</label>
-    <div id="army-unittype-list"></div>
-  </div>
-  <div class="army-field">
-    <label>병사 수 (보유 <span id="army-troop-max"></span>명, 최소 500)</label>
-    <div class="qty-slider-row">
-      <input type="range" class="qty-slider" id="army-troop-slider" min="0" max="0" step="1" value="0">
-      <div class="qty-slider-value" id="army-troop-value">0</div>
+  <div id="army-formation-body">
+    <img id="army-portrait" class="renewal-portrait hidden" alt="">
+    <div id="army-formation-fields">
+      <div class="army-field army-formation-row">
+        <label for="army-troop-slider">병력</label>
+        <div class="army-formation-control">
+          <div class="qty-slider-row">
+            <input type="range" class="qty-slider" id="army-troop-slider" min="0" max="0" step="1" value="0">
+            <div class="qty-slider-value" id="army-troop-value">0</div>
+          </div>
+          <small>편성 가능 <span id="army-troop-max"></span>명 · 최소 500명</small>
+        </div>
+      </div>
+      <div class="army-field army-formation-row">
+        <label>병종</label>
+        <div id="army-unittype-list"></div>
+      </div>
+      <div class="army-field army-formation-row">
+        <label>부장</label>
+        <div id="army-generals-list"></div>
+      </div>
+      <div class="army-field army-formation-row">
+        <label for="army-deputy">책사</label>
+        <select id="army-deputy"><option value="">없음</option></select>
+      </div>
+      <div class="army-field army-formation-row">
+        <label for="army-rice-slider">군량</label>
+        <div class="army-formation-control">
+          <div class="qty-slider-row">
+            <input type="range" class="qty-slider" id="army-rice-slider" min="0" max="0" step="1" value="0">
+            <div class="qty-slider-value" id="army-rice-value">0</div>
+          </div>
+          <div class="army-field-hint" id="army-rice-hint"></div>
+          <small>보유 <span id="army-rice-max"></span>가마</small>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="army-field">
-    <label>군량 · 쌀 (보유 <span id="army-rice-max"></span>가마)</label>
-    <div class="qty-slider-row">
-      <input type="range" class="qty-slider" id="army-rice-slider" min="0" max="0" step="1" value="0">
-      <div class="qty-slider-value" id="army-rice-value">0</div>
-    </div>
-    <div class="army-field-hint" id="army-rice-hint"></div>
+  <div id="army-formation-footer">
+    <div id="army-power">군세 능력치 — 무력 0 · 지력 0</div>
+    <div id="army-hint"></div>
+    <button id="army-confirm" class="big-btn">편성 완료</button>
   </div>
-  <div id="army-power">군세 능력치 — 무력 0 · 지력 0</div>
-  <div id="army-hint"></div>
-  <button id="army-confirm" class="big-btn">출정 준비 완료</button>
 </div>
 
 <!-- 상인의 물품(도시맵 상점) -->
@@ -623,7 +635,7 @@
 <script src="js/engine/field-assets.js?v=20261201-274"></script>
 <script src="js/engine/mapview.js?v=20261201-275"></script>
 <script src="js/scenes/bogyang.js?v=20261201-277"></script>
-<script src="js/main.js?v=20261201-289"></script>
+<script src="js/main.js?v=20261201-290"></script>
 <!-- 지금 브라우저가 실제로 어느 버전을 불러왔는지 눈으로 바로 확인하기
      위한 배지 - 캐시나 인앱 브라우저가 옛날 파일을 물고 있는지를 "아마
      그럴 것"이라고 추측하는 대신 직접 확인할 수 있게 한다. 이 시점에는

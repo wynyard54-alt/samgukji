@@ -276,21 +276,91 @@
   line-height: .8;
   vertical-align: -.04em;
 }
-#army-box,#merchant-box { width: min(550px,92vw); }
+#merchant-box { width: min(550px,92vw); }
+#army-box {
+  width: min(630px,92vw);
+  max-height: min(calc(var(--ui-height) - 22px),600px);
+  padding: 13px 16px;
+  overflow: hidden;
+}
+#army-box:not(.hidden) { display: flex; flex-direction: column; }
+#army-title {
+  text-align: center;
+  padding-inline: 32px;
+  font-size: clamp(20px,calc(var(--ui-height) * .055),30px);
+  margin-bottom: 2px;
+}
+#army-desc { text-align: center; margin: 0 30px 8px; font-size: 12px; }
+#army-prior { margin: 0 0 7px; padding: 4px 8px; }
+#army-formation-body {
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px 4px 3px 1px;
+}
 #army-portrait {
-  float: left;
-  width: 48px;
-  height: 54px;
-  margin: 0 10px 5px 0;
-}
-#army-box > .army-field,
-#army-prior { clear: both; }
-#army-confirm {
   position: sticky;
-  bottom: 0;
-  width: 100%;
-  z-index: 1;
+  top: 2px;
+  flex: none;
+  width: clamp(66px,calc(var(--ui-height) * .25),132px);
+  aspect-ratio: 3 / 4;
 }
+#army-formation-fields { flex: 1; min-width: 0; display: grid; gap: 4px; }
+#army-formation-fields .army-formation-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0,1fr);
+  align-items: stretch;
+  min-height: 33px;
+  border: 1px solid #c1a574;
+  border-radius: 6px;
+  background: #fff6e6b8;
+  margin: 0;
+}
+.army-formation-row > label {
+  display: grid;
+  align-content: center;
+  font-weight: 700;
+  margin: 0;
+  padding: 4px 6px;
+  color: var(--ui-ink);
+  background: #d3b98a5c;
+  border-radius: 5px 0 0 5px;
+}
+.army-formation-control { min-width: 0; padding: 3px 6px; }
+.army-formation-control small { display: block; font-size: 10px; color: #665137; }
+#army-formation-fields .qty-slider-row { gap: 6px; }
+#army-formation-fields .qty-slider { min-width: 0; }
+#army-formation-fields .qty-slider-value { min-width: 53px; padding: 3px 5px; font-size: 13px; }
+#army-formation-fields .army-field-hint { margin: 0; font-size: 10px; }
+#army-deputy {
+  min-width: 0;
+  align-self: center;
+  width: calc(100% - 8px);
+  margin: 2px 4px;
+  padding: 4px 5px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+#army-formation-fields :is(#army-generals-list,#army-unittype-list) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+  padding: 3px 4px;
+}
+#army-formation-fields .army-general-chip { padding: 4px 6px; font-size: 11px; border-radius: 6px; }
+#army-formation-fields .army-general-chip.selected { background: var(--ui-green); }
+#army-formation-footer {
+  flex: none;
+  text-align: center;
+  padding-top: 5px;
+}
+#army-power { margin: 0 0 4px; font-size: 11px; }
+#army-hint { min-height: 0; margin: 2px 0; }
+#army-hint:empty { display: none; }
+#army-confirm { min-width: 52%; padding: 8px 20px; }
 #merchant-box .merchant-row {
   background: #fff6e4;
   border: 1px solid #cbb28a;
@@ -320,7 +390,8 @@
 }
 @media (orientation:portrait) and (max-width:1024px) {
   #dialogue-box { width: min(760px,88vh); bottom: 9px; }
-  #army-box,#merchant-box { width: min(550px,84vh); }
+  #army-box { width: min(630px,88vh); }
+  #merchant-box { width: min(550px,84vh); }
 }
 @media (max-height:480px), (orientation:portrait) and (max-width:480px) {
   .hero-sub { font-size: 10px; }
@@ -457,4 +528,11 @@
   .factions-wrap { padding: 10px 14px; }
   .factions-wrap .subtitle { margin: 4px 0 7px; }
   .factions-wrap .step-nav { margin-top: 6px; }
+}
+
+@media (max-height:440px), (orientation:portrait) and (max-width:440px) {
+  #army-box { max-height: calc(var(--ui-height) - 14px); padding-block: 9px; }
+  #army-desc { margin-bottom: 4px; }
+  #army-formation-fields { gap: 3px; }
+  #army-formation-footer { padding-top: 3px; }
 }

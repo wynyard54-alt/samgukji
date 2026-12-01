@@ -5152,6 +5152,7 @@ function openArmyBox(onConfirm, opts) {
   updateArmyPower();
 
   document.getElementById('army-box').classList.remove('hidden');
+  document.getElementById('army-formation-body').scrollTop = 0;
 
   document.getElementById('army-close').onclick = () => {
     document.getElementById('army-box').classList.add('hidden');
