@@ -5906,6 +5906,9 @@ function buyFromMerchant(deal) {
   GameState.resources.gold -= cost;
   GameState.addResource({ [deal.key]: qty });
   GameState.merchantBought[deal.key] += qty;
+  if (deal.key === 'bow' && stage === 'jangryo_habi_taken' && habiPhase() === 'muster') {
+    GameState.flags.jangryoHabiBows = (GameState.flags.jangryoHabiBows || 0) + qty;
+  }
   hintEl.textContent = '';
   toast(`${deal.label} ${qty.toLocaleString()}을(를) 구매했다. (금 ${cost} 소비, 보유 ${deal.label} ${GameState.resources[deal.key].toLocaleString()})`);
   updateHUD();

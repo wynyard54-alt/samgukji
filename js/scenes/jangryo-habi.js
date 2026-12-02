@@ -30,7 +30,7 @@ function habiRecruitCount() {
 
 function habiReady() {
   return (GameState.flags.jangryoHabiMuster || 0) >= 3000 &&
-    (GameState.resources.bow || 0) >= 3000 && habiRecruitCount() >= 2;
+    (GameState.flags.jangryoHabiBows || 0) >= 3000 && habiRecruitCount() >= 2;
 }
 
 function habiObjectives() {
@@ -38,9 +38,9 @@ function habiObjectives() {
     case 'muster': return [
       '하비성의 군세를 정비하라',
       `신규 모병 · ${(GameState.flags.jangryoHabiMuster || 0).toLocaleString()} / 3,000명`,
-      `군비 확보 · 활 ${(GameState.resources.bow || 0).toLocaleString()} / 3,000`,
+      `군비 확보 · 활 ${(GameState.flags.jangryoHabiBows || 0).toLocaleString()} / 3,000`,
       `재야장수 등용 · ${habiRecruitCount()} / 2`,
-      habiReady() ? '여포에게 보고하라' : '저잣거리 상인에게 활을 사고, 관청 앞 병사에게 모병을 부탁하라',
+      habiReady() ? '여포에게 보고하라' : '저잣거리 상인에게 활을 사고, 진궁 등 책사에게 모병을 부탁하라',
     ];
     case 'wonmun': return ['원술군과 여포군의 대치'];
     case 'marriage': return ['하비 관청 · 원술의 혼인 제안'];
@@ -137,7 +137,6 @@ function placeHabiChenFamily() {
 
 function placeHabiMusterNpcs() {
   addHabiStoryPerson('sangin',25,10);
-  addHabiStoryPerson('habi_muster_guard',27,8);
   addHabiStoryPerson('habi_resident',23,8);
   placeHabiChenFamily();
   placeReturningHabiOfficer('songheon',26,7);
@@ -165,13 +164,6 @@ function interactHabiEpisode(id, context) {
   }
   if (HABI_RETURNING_OFFICERS.includes(id) && (phase === 'muster' || GameState.recruited.includes(id))) {
     offerReturningHabiOfficer(id,context);
-    return;
-  }
-  if (id === 'habi_muster_guard') {
-    showChoice('하비성 모병', [
-      {label:'모병을 부탁한다 (AP2, 금30)',cb:() => conscriptViaGeneral(id)},
-      {label:'닫기',cb:() => {}},
-    ]);
     return;
   }
   if (id === 'habi_resident') {
@@ -206,6 +198,7 @@ async function startHabiMuster() {
   addHabiStoryPerson('habi_muster_guard',27,8);
   await habiFocused(HABI_EPISODE.order);
   MapView.lockMovement(true);
+  MapView.removeNpc('habi_muster_guard');
   MapView.removeNpc('habi_hanyun');
   await habiWalk('gosun',[
     ...[23,22,21,20].map(x => ({x,y:7})),
@@ -214,7 +207,7 @@ async function startHabiMuster() {
   MapView.removeNpc('gosun');
   if (GameState.year < 196) { GameState.year = 196; GameState.month = 1; }
   Object.assign(GameState.flags,{
-    jangryoHabiPhase:'muster',jangryoHabiMuster:0,
+    jangryoHabiPhase:'muster',jangryoHabiMuster:0,jangryoHabiBows:0,
     jangryoHabiPriorRecruits:[...GameState.recruited],
   });
   placeHabiMusterNpcs();
