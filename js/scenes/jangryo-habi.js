@@ -46,7 +46,10 @@ function habiObjectives() {
     case 'marriage': return ['하비 관청 · 원술의 혼인 제안'];
     case 'chase': return ['혼인 행렬을 따라잡아라', `이동 · ${GameState.flags.habiChaseSteps || 0} / 40걸음`];
     case 'return': return ['혼인 행렬을 데리고 남문 안으로 복귀하라'];
-    case 'done': return ['혼인 행렬을 하비로 데려왔다'];
+    case 'done': return ['혼인 행렬을 하비로 데려왔다','여포를 만나러 관청으로 가라'];
+    case 'sopae_muster': return ['출정 군세를 편성하고 여포에게 보고하라'];
+    case 'sopae_ready': return ['소패성으로 이동하라'];
+    case 'sopae_complete': return ['소패를 차지했다'];
     default: return ['여포를 찾아가 대화하라'];
   }
 }
@@ -117,7 +120,7 @@ const habiWalk = (id,path,stepMs = 140,follow = false) =>
   new Promise(resolve => MapView.walkNpcPath(id,path,stepMs,resolve,follow));
 const habiSpeaker = {
   '여포':'yeopo','장료':'jangryo','진궁':'jingung','고순':'gosun',
-  '진규':'jingyu','한윤':'habi_hanyun','병사':'habi_muster_guard','송헌':'songheon',
+  '위속':'wisok','진규':'jingyu','한윤':'habi_hanyun','병사':'habi_muster_guard','송헌':'songheon',
   '전령':'habi_muster_guard','사신':'habi_hanyun','송헌·위속':'songheon',
 };
 const habiFocused = lines => new Promise(resolve => showFocusedMapDialogue(
@@ -423,5 +426,165 @@ async function checkHabiReturn() {
   loadJangryoHabiCity();
   MapView.setPlayerPos(x,y,'up');
   centerAlert('혼인 행렬 저지 미션 성공 · 명성 +20');
+  endHabiScene();
+}
+
+const HABI_SOPAE_COUNCIL = [
+  ['yeopo',15,7], ['jingung',14,9], ['gosun',12,9],
+  ['jangpae',18,9], ['songheon',14,11], ['wisok',18,11],
+];
+
+function habiSopaeProgressAction() {
+  if (habiPhase() === 'sopae_muster' && GameState.army?.commanderId === 'jangryo') return null;
+  return ({
+    done:['관청으로',startHabiSopaeCouncil],
+    sopae_muster:['군세 편성',prepareHabiSopaeArmy],
+    sopae_ready:['소패성으로 이동',departHabiSopaeSiege],
+  })[habiPhase()];
+}
+
+function loadHabiSopaeCouncil() {
+  MapView.load('habi',{
+    npcFilter:() => false,
+    onInteract:id => {
+      if (habiSceneBusy || warUiBusy()) return;
+      if (id === 'yeopo') {
+        if (habiPhase() === 'sopae_muster' && GameState.army?.commanderId === 'jangryo') {
+          reportHabiSopaeArmy();
+        } else if (habiPhase() === 'sopae_muster') {
+          prepareHabiSopaeArmy();
+        } else if (habiPhase() === 'sopae_ready') {
+          toast('소패성으로 이동할 준비가 끝났소.');
+        }
+      } else if (id === 'jingung' || GameState.recruited.includes(id)) interactRecruitedGeneral(id);
+    },
+    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
+  });
+  for (const [id,x,y] of HABI_SOPAE_COUNCIL) addHabiStoryPerson(id,x,y);
+}
+
+async function startHabiSopaeCouncil() {
+  if (stage !== 'jangryo_habi_taken' || habiPhase() !== 'done' || habiSceneBusy || warUiBusy()) return;
+  habiSceneBusy = true;
+  MapView.lockMovement(true);
+  loadHabiSopaeCouncil();
+  MapView.setPlayerPos(16,17,'up');
+  updateHUD();
+  await new Promise(resolve => MapView.walkPlayerPath(
+    Array.from({length:8},(_,i)=>({x:16,y:16-i})),125,resolve));
+  await habiFocused(STORY.habi_sopae_horse_report);
+  GameState.flags.jangryoHabiPhase = 'sopae_muster';
+  endHabiScene();
+}
+
+function remindHabiSopaeCouncil() {
+  if (habiPhase() !== 'done') return;
+  const flags = GameState.flags;
+  flags.habiSopaeCouncilRests = (flags.habiSopaeCouncilRests || 0) + 1;
+  if (flags.habiSopaeCouncilRests !== 2) return;
+  Dialogue.show([{speaker:'전령',text:'장료 장군, 여포 장군께서 관청에서 찾으십니다.'}]);
+}
+
+function prepareHabiSopaeArmy() {
+  if (habiPhase() !== 'sopae_muster' || habiSceneBusy || warUiBusy()) return;
+  if (GameState.army?.commanderId === 'jangryo' && GameState.army.troop > 0) {
+    toast('여포에게 군세 편성을 보고하시오.');
+    return;
+  }
+  openArmyBox(updateHUD,{excludeIds:['yeopo','gosun','jangpae','songheon','wisok']});
+}
+
+function reportHabiSopaeArmy() {
+  Dialogue.show(bogyangLines(
+    ['장료','주공, 출정할 군세를 편성했습니다.'],
+    ['여포','좋소. 전군, 소패로 출진한다!'],
+  ),() => {
+    GameState.flags.jangryoHabiPhase = 'sopae_ready';
+    updateHUD();
+  });
+}
+
+function loadJangryoSopaeSiege() {
+  const waitingAtNorth = GameState.flags.jangryoSopaeSiege === 'north';
+  MapView.load('sopae',{
+    npcFilter:() => false,
+    onInteract:id => {
+      if (waitingAtNorth && id === 'gwanwoo') startJangryoSopaeNorthDuel();
+    },
+    onStep:() => {
+      renderMinimap();
+      if (!waitingAtNorth) return;
+      const pos = MapView.playerPos;
+      if (Math.abs(pos.x-8)+Math.abs(pos.y-6) <= 1) startJangryoSopaeNorthDuel();
+    },
+    freeFootMovement:() => true,
+  });
+  document.getElementById('screen-explore').classList.toggle('sopae-night',waitingAtNorth);
+  if (waitingAtNorth) placeSopaeNorthGate(true);
+  if (GameState.flags.jangryoSopaeSiege === 'won') placeSopaeSiegeArmies(true);
+  MapView.lockMovement(!waitingAtNorth);
+}
+
+async function departHabiSopaeSiege() {
+  if (habiPhase() !== 'sopae_ready' || habiSceneBusy || warUiBusy() || !(GameState.army?.troop > 0)) return;
+  habiSceneBusy = true;
+  GameState.flags.jangryoSopaeSiege = 'approach';
+  stage = 'jangryo_sopae_siege';
+  loadJangryoSopaeSiege();
+  MapView.lockMovement(true);
+  MapView.setPlayerPos(21,26,'up');
+  updateHUD();
+  await bogyangTalk(STORY.sopae_horse_seizure);
+  placeSopaeSiegeArmies(true,true);
+  await bogyangPan(19,22);
+  await Promise.all(SOPAE_SIEGE_FORMATION.filter(army=>army.id !== 'jangryo').map(army =>
+    habiWalk(army.id,Array.from({length:army.startY-army.y},(_,i) => ({x:army.x,y:army.startY-i-1})),200))
+    .concat(new Promise(resolve => MapView.walkPlayerPath(
+      [{x:21,y:25},{x:21,y:24},{x:21,y:23},{x:21,y:22},{x:21,y:21}],200,resolve))));
+  await bogyangTalk(STORY.sopae_siege_standoff);
+  await new Promise(resolve => playSopaeExhibition(resolve));
+  MapView.setSceneGateClosed('south',true);
+  MapView.setSceneGateClosed('north',true);
+  await bogyangTalk(STORY.sopae_siege_aftermath);
+  GameState.flags.jangryoSopaeSiege = 'north';
+  loadJangryoSopaeSiege();
+  MapView.setPlayerPos(8,9,'up');
+  endHabiScene();
+}
+
+async function startJangryoSopaeNorthDuel() {
+  if (stage !== 'jangryo_sopae_siege' || GameState.flags.jangryoSopaeSiege !== 'north' ||
+      habiSceneBusy || warUiBusy()) return;
+  habiSceneBusy = true;
+  MapView.lockMovement(true);
+  MapView.setPlayerPos(8,7,'up');
+  await bogyangTalk(STORY.sopae_north_gate);
+  startSopaeGateDuel();
+}
+
+async function finishJangryoSopaeSiege() {
+  const explore = document.getElementById('screen-explore');
+  explore.classList.remove('sopae-night');
+  GameState.flags.jangryoSopaeSiege = 'victory';
+  loadJangryoSopaeSiege();
+  MapView.setPlayerPos(21,21,'up');
+  placeSopaeSiegeArmies(true);
+  await bogyangPan(19,19);
+  await bogyangTalk(STORY.habi_sopae_victory);
+  GameState.flags.habiYubiInSopae = false;
+  GameState.flags.habiSopaeCaptured = true;
+  GameState.flags.jangryoSopaeSiege = 'won';
+  GameState.flags.jangryoHabiPhase = 'sopae_complete';
+  centerAlert('소패성이 여포군의 영토가 되었습니다.');
+  habiSceneBusy = false;
+  updateHUD();
+}
+
+function returnFromJangryoSopaeSiege() {
+  if (stage !== 'jangryo_sopae_siege' || GameState.flags.jangryoSopaeSiege !== 'won' || habiSceneBusy || warUiBusy()) return;
+  dissolveArmy('army');
+  stage = 'jangryo_habi_taken';
+  loadJangryoHabiCity();
+  MapView.setPlayerPos(27,6,'up');
   endHabiScene();
 }

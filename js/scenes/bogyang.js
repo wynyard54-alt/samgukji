@@ -1061,7 +1061,7 @@ function loadJangryoHabiCity() {
       addHabiStoryPerson('yeopo',21,14);
       addHabiStoryPerson('jingyu',18,14);
     }
-    if (habiPhase() === 'done') {
+    if (['done','sopae_complete'].includes(habiPhase())) {
       placeHabiChenFamily();
       if (GameState.recruited.includes('songheon')) addHabiStoryPerson('songheon',26,7);
       if (GameState.recruited.includes('wisok')) addHabiStoryPerson('wisok',28,7);

@@ -171,12 +171,13 @@ function worldMapTimeline(stage, mapId, flags) {
     return { factions, labels, notes, flag:'jangan' };
   }
 
-  if (stage === 'jangryo_habi_taken') {
+  if (stage === 'jangryo_habi_taken' || stage === 'jangryo_sopae_siege') {
     const timeline = worldMapTimeline('habi_camp', 'habi', {dogyeomDied:true,habiStep:2,wonsulRetreated:true});
     timeline.factions.sopae = flags.habiYubiInSopae ? 'yubi' : 'yeopo';
     if (flags.habiYubiInSopae) timeline.notes.sopae = '유비가 소패로 돌아옴';
     timeline.notes.habi = '여포가 하비를 차지함';
-    timeline.flag = 'habi';
+    if (flags.habiSopaeCaptured) timeline.notes.sopae = '고순이 소패를 지킴';
+    timeline.flag = stage === 'jangryo_sopae_siege' ? 'sopae' : 'habi';
     return timeline;
   }
 

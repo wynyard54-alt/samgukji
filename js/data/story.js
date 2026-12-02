@@ -434,6 +434,15 @@ const STORY = {
     { speaker: '유비', text: '장군, 큰 은혜를 입었습니다.', scene: 'assets/illust/sopae_wonmun_hit.jpg' },
   ],
 
+  habi_sopae_horse_report: [
+    {speaker:'송헌',text:'주공! 군마 300여 필을 구해 돌아오던 중 절반을 빼앗겼습니다!'},
+    {speaker:'여포',text:'어떤 놈들이 감히 내 말을 빼앗았느냐!'},
+    {speaker:'위속',text:'소패의 장비가 산적으로 위장하여 저지른 일이라고 합니다.'},
+    {speaker:'여포',text:'또 그놈이냐! 장료, 군사를 준비하라! 소패로 간다!'},
+  ],
+  habi_sopae_victory: [
+    {speaker:'여포',text:'고순은 소패를 지키도록 하라! 나머지는 하비로 돌아간다!'},
+  ],
   sopae_horse_seizure: [
     { speaker:'내레이션', text:'며칠 뒤, 여포의 부장 송헌과 위속이 사들인 말 삼백여 필을 이끌고 소패 밖을 지나고 있었다.', scene:'assets/illust/sopae_horse_seizure.jpg' },
     { speaker:'송헌', text:'장비 장군, 여포 장군께 가져가는 말입니다. 고삐를 놓아주십시오.', scene:'assets/illust/sopae_horse_seizure.jpg' },

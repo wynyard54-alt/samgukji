@@ -196,7 +196,9 @@ function currentTerritoryIds() {
   if (stage === 'changan') return GameState.flags.changanAlarm ? [] : ['jangan'];
   if (stage === 'hanae') return GameState.flags.hanaeRecruitOpen ? ['hanae'] : [];
   if (stage === 'jangryo_sopae') return ['sopae'];
-  if (stage === 'jangryo_habi_taken') return ['habi'];
+  if (stage === 'jangryo_habi_taken' || stage === 'jangryo_sopae_siege') {
+    return GameState.flags.habiSopaeCaptured ? ['habi','sopae'] : ['habi'];
+  }
   if (stage === 'jangryo_habi') return [];
   if (stage === 'bogyang') return GameState.flags.bogyangOccupied ? ['bogyang'] : [];
   if (GameState.flags.sopaeLost) return [];
@@ -283,6 +285,10 @@ function getObjectives() {
     list.push(jangryoSopaeObjective());
   } else if (stage === 'jangryo_habi_taken') {
     list.push(...habiObjectives());
+  } else if (stage === 'jangryo_sopae_siege') {
+    const phase = gs.flags.jangryoSopaeSiege;
+    list.push(phase === 'north' ? '소패 북문에서 관우를 찾아라'
+      : phase === 'won' ? '소패를 차지했다' : '여포군의 소패 포위');
   } else if (stage === 'changan') {
     const objectives = {
       rumors:`장안 탐색 · 주민들의 이야기를 들어보자 ${CHANGAN_RESIDENTS.length - unheardChanganResidents().length}/${CHANGAN_RESIDENTS.length}`,
@@ -669,6 +675,14 @@ function updateHUD() {
     progressBtn.classList.toggle('hidden', jangryoSopaePhase() !== 'ready');
     progressBtn.textContent = '하비성으로 이동';
     progressBtn.onclick = departJangryoSopae;
+  } else if (stage === 'jangryo_habi_taken') {
+    const action = habiSopaeProgressAction();
+    progressBtn.classList.toggle('hidden', !action || habiSceneBusy);
+    if (action) [progressBtn.textContent, progressBtn.onclick] = action;
+  } else if (stage === 'jangryo_sopae_siege') {
+    progressBtn.classList.toggle('hidden', gs.flags.jangryoSopaeSiege !== 'won' || habiSceneBusy);
+    progressBtn.textContent = '하비성으로 이동';
+    progressBtn.onclick = returnFromJangryoSopaeSiege;
   } else if (stage === 'warmap' && MapView.currentMapId === 'hoesu') {
     if (gs.flags.hoesuCleared) {
       progressBtn.classList.remove('hidden');
@@ -3697,10 +3711,39 @@ function sopaeInvasionRetreat() {
 }
 
 const SOPAE_SIEGE_FORMATION = [
-  ['yeopo', 19, 23], ['gosun', 19, 19], ['songheon', 16, 21], ['wisok', 23, 21],
-  ['huseong', 13, 22], ['seongryeom', 26, 22], ['joseong', 35, 15],
-  ['hakmaeng', 4, 13], ['jangryo', 12, 3],
+  {id:'yeopo',x:19,y:22,startY:26,troop:10000},
+  {id:'gosun',x:19,y:19,startY:23,troop:5000},
+  {id:'jangpae',x:16,y:19,startY:24,troop:5000},
+  {id:'songheon',x:17,y:21,startY:26,troop:5000},
+  {id:'wisok',x:23,y:20,startY:26,troop:5000},
+  {id:'jangryo',x:21,y:21,startY:26},
 ];
+
+function placeSopaeSiegeArmies(playerIsJangryo = false, approaching = false) {
+  for (const army of SOPAE_SIEGE_FORMATION) {
+    if (playerIsJangryo && army.id === 'jangryo') continue;
+    // 관우 편의 장료군은 편성 기록이 없으므로 다른 부장과 같은 병력을 쓴다.
+    const troop = army.troop ?? 5000;
+    MapView.addNpc(army.id,{
+      x:army.x,y:approaching ? army.startY : army.y,
+      label:`${ROSTER[army.id].name} 군세 · 병${troop.toLocaleString()}`,
+      personOnly:true,formation:true,fixed:true,
+    });
+  }
+}
+
+function playSopaeExhibition(onEnd) {
+  Battle.showExhibition({
+    player: ROSTER.jangbi,
+    enemy: ROSTER.yeopo,
+    dodgeRounds: [
+      [true,false],[false,true],[false,false],[true,false],[true,true],
+      [false,true],[true,false],[false,true],[false,false],[true,true],
+    ],
+    resultLabel: '승부를 가리지 못했다',
+    onEnd,
+  });
+}
 
 function startSopaeFinale() {
   clearTimeout(centerAlertTimer);
@@ -3711,17 +3754,7 @@ function startSopaeFinale() {
   Dialogue.show(STORY.sopae_horse_seizure, () => {
     Dialogue.show(STORY.sopae_yeopo_report, () => {
       Dialogue.show(STORY.sopae_siege_standoff, () => {
-        Battle.showExhibition({
-          player: ROSTER.jangbi,
-          enemy: ROSTER.yeopo,
-          // 각 합에서 여포와 장비의 회피를 따로 지정한다.
-          dodgeRounds: [
-            [true,false],[false,true],[false,false],[true,false],[true,true],
-            [false,true],[true,false],[false,true],[false,false],[true,true],
-          ],
-          resultLabel: '승부를 가리지 못했다',
-          onEnd: showSopaeSiege,
-        });
+        playSopaeExhibition(showSopaeSiege);
       });
     });
   });
@@ -3737,9 +3770,7 @@ function showSopaeSiege() {
   MapView.shelterResidents();
   MapView.setSceneGateClosed('south', true);
   MapView.setSceneGateClosed('north', true);
-  for (const [id, x, y] of SOPAE_SIEGE_FORMATION) {
-    MapView.addNpc(id, { x, y, label:`${ROSTER[id].name} 군세`, formation:true });
-  }
+  placeSopaeSiegeArmies();
   const soldiers = [
     [14,19], [16,19], [18,20], [20,20], [22,19], [24,19],
     [17,23], [21,23], [4,10], [4,16], [35,12], [35,17],
@@ -3749,19 +3780,25 @@ function showSopaeSiege() {
   Dialogue.show(STORY.sopae_siege_aftermath, goSopaeNorthGate);
 }
 
-function goSopaeNorthGate() {
-  const explore = document.getElementById('screen-explore');
-  explore.classList.add('sopae-night');
-  MapView.setSceneGateClosed('north', false);
-  MapView.setPlayerPos(8, 6, 'down');
-  for (const [id, x, y] of [['jangbi', 9, 4], ['yubi', 9, 5], ['jangryo', 8, 8]]) {
+function placeSopaeNorthGate(playerIsJangryo = false) {
+  document.getElementById('screen-explore').classList.add('sopae-night');
+  MapView.setSceneGateClosed('south',true);
+  MapView.setSceneGateClosed('north',false);
+  const opponent = playerIsJangryo ? ['gwanwoo',8,6] : ['jangryo',8,8];
+  for (const [id,x,y] of [['jangbi',9,4],['yubi',9,5],opponent]) {
     MapView.removeNpc(id);
-    MapView.addNpc(id, { x, y, label:ROSTER[id].name, formation:true });
+    const sprite = id === 'gwanwoo' ? {key:'hero_gwanwoo',fw:136,fh:144,sx:.43,sy:.445} : undefined;
+    MapView.addNpc(id,{x,y,sprite,label:ROSTER[id].name,personOnly:true,formation:true,fixed:true});
   }
   drawSopaeRefugees(0);
+}
+
+function goSopaeNorthGate() {
+  MapView.setPlayerPos(8,6,'down');
+  placeSopaeNorthGate();
   MapView.clearCameraFocus();
   MapView.walkNpcPath('jangryo', [{ x:8, y:7 }], 220, () => {
-    Dialogue.show(STORY.sopae_north_gate, () => startSopaeGateDuel());
+    Dialogue.show(STORY.sopae_north_gate, startSopaeGateDuel);
   });
 }
 
@@ -3787,15 +3824,19 @@ function evacuateSopaeParty(onDone) {
 }
 
 function startSopaeGateDuel() {
+  const playerIsJangryo = GameState.mainHero === 'jangryo';
+  const enemy = ROSTER[playerIsJangryo ? 'gwanwoo' : 'jangryo'];
   Battle.start({
-    player: GameState.heroData(),
-    enemy: ROSTER.jangryo,
-    night: true,
-    goal: '장료와 승부를 겨루세요.',
-    onEnd: ({ outcome, playerHp }) => {
+    player:GameState.heroData(), enemy, night:true,
+    goal:`${enemy.name}와 승부를 겨루세요.`,
+    onEnd:({outcome,playerHp}) => {
       GameState.heroHp = playerHp;
-      const lines = outcome === 'win' ? STORY.sopae_north_gate_gwanwoo_win : STORY.sopae_north_gate_jangryo_win;
-      evacuateSopaeParty(() => Dialogue.show(lines, leaveSopae));
+      const gwanwooWon = (outcome === 'win') !== playerIsJangryo;
+      const lines = gwanwooWon ? STORY.sopae_north_gate_gwanwoo_win : STORY.sopae_north_gate_jangryo_win;
+      evacuateSopaeParty(() => Dialogue.show(lines, () => {
+        if (!playerIsJangryo) { leaveSopae(); return; }
+        MapView.walkNpcPath('gwanwoo',[{x:8,y:5},{x:8,y:4},{x:8,y:3}],220,finishJangryoSopaeSiege);
+      }));
     },
   });
 }
@@ -5258,7 +5299,7 @@ window.addEventListener('keydown', (ev) => {
 // 대사, 장순의 난 행군(군세 이동모드) 중에는 되돌릴 상태가 애매해 제외한다.
 const SAVE_KEY = 'samgukji_saves_v1';
 const SAVE_SLOT_COUNT = 10;
-const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken'];
+const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken','jangryo_sopae_siege'];
 // seoju_free는 도겸이 소환한 서주 대치(seoju_siege) 또는 그 뒤의 서주 자유탐방(seoju)
 // 둘 중 하나라 고정 매핑이 안 된다 - buildSaveSnapshot에서 MapView.currentMapId로 대신 구한다.
 const STAGE_MAP_ID = { takhyeon_free: 'takhyeon', pyeongwon_free: 'pyeongwon', camp: 'camp', warmap: 'warmap', habi_camp: 'habi' };
@@ -5347,7 +5388,12 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
   } else if (targetStage === 'jangryo_sopae') {
     loadJangryoSopae();
   } else if (targetStage === 'jangryo_habi_taken') {
-    loadJangryoHabiCity();
+    if (['sopae_muster','sopae_ready'].includes(habiPhase())) {
+      loadHabiSopaeCouncil();
+      MapView.lockMovement(false);
+    } else loadJangryoHabiCity();
+  } else if (targetStage === 'jangryo_sopae_siege') {
+    loadJangryoSopaeSiege();
   } else if (targetStage === 'bogyang') {
     loadBogyang();
   } else if (targetStage === 'hanae') {
@@ -6151,7 +6197,7 @@ function runAmbientEvent(kind) {
 // activateWarUnit이 라운드 끝에서 직접 호출한다.
 function monthAdvanceClick() {
   if (isScriptedScenePlaying()) return;
-  if (stage === 'jangryo_habi_taken' && ['chase','return'].includes(habiPhase())) return;
+  if (stage === 'jangryo_sopae_siege' || (stage === 'jangryo_habi_taken' && ['chase','return'].includes(habiPhase()))) return;
   if (['changan', 'hanae', 'bogyang', 'jangryo_habi', 'jangryo_sopae', 'jangryo_habi_taken'].includes(stage) && (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden'))) return;
   const triggerBogyangRescue = stage === 'bogyang' && GameState.flags.bogyangPhase === 'supplies' && GameState.resources.rice >= BOGYANG_FOOD_TRIGGER;
   GameState.nextMonth();
@@ -6261,6 +6307,7 @@ function monthAdvanceClick() {
   } else if (['hanae','jangryo_sopae','jangryo_habi_taken'].includes(stage)) {
     MapView.rollAmbientEvent(availableAmbientKinds());
     finishTurn();
+    if (stage === 'jangryo_habi_taken') remindHabiSopaeCouncil();
   } else if (inTown) {
     MapView.rollAmbientEvent(availableAmbientKinds());
     if (!maybeRandomEvent()) finishTurn();

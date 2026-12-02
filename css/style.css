@@ -981,6 +981,7 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
    data-id 규칙을 추가한다. */
 .duel-actor.player[data-id="jangryo"] .duel-body{scale:-1 1}
 .duel-actor.player[data-id="yeopo"] .duel-body{scale:-1 1}
+.duel-actor.enemy[data-id="gwanwoo"] .duel-body{scale:-1 1}
 .duel-actor.enemy .duel-glyph,.duel-actor.enemy .duel-actor-label{transform:none}
 .duel-actor[data-id="gwanwoo"]{aspect-ratio:1312/1199}
 .duel-actor[data-id="hwaung"],.duel-actor[data-id="yeopo"],.duel-actor[data-id="jangryo"]{aspect-ratio:1536/1024}
