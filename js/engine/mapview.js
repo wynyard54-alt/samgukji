@@ -18,6 +18,7 @@ const MapView = (function () {
 
   let map = null;
   let mapId = null;
+  let foregroundCrops = [];
   let player = { x:0, y:0, dir:'down' };
   let camera = { x:0, y:0, w:DEFAULT_VIEW_W, h:DEFAULT_VIEW_H };
   let onInteract = null;
@@ -217,6 +218,10 @@ const MapView = (function () {
     clearMovementInput();
     mapId = id;
     map = MAPS[id];
+    foregroundCrops = [
+      ...(MAP_FOREGROUND[map.backgroundKey] || []),
+      ...(map.foregroundCrops || []),
+    ];
     TILE = map.tileSize || DEFAULT_TILE;
     player = { x:map.playerStart.x, y:map.playerStart.y, dir:'down' };
     footTileCount = 0;
@@ -533,7 +538,7 @@ const MapView = (function () {
       const hero = visualActor(player);
       actors.push({ type:'player', y:hero.y, data:hero });
     }
-    for (const crop of map.foregroundCrops || []) {
+    for (const crop of foregroundCrops) {
       actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
     }
     actors.sort((a,b) => a.y - b.y);
