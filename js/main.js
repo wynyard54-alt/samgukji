@@ -282,7 +282,7 @@ function getObjectives() {
   } else if (stage === 'jangryo_sopae') {
     list.push(jangryoSopaeObjective());
   } else if (stage === 'jangryo_habi_taken') {
-    list.push('하비를 장악했다');
+    list.push(...habiObjectives());
   } else if (stage === 'changan') {
     const objectives = {
       rumors:`장안 탐색 · 주민들의 이야기를 들어보자 ${CHANGAN_RESIDENTS.length - unheardChanganResidents().length}/${CHANGAN_RESIDENTS.length}`,
@@ -457,6 +457,17 @@ function renderMinimap() {
     ctx.beginPath();
     ctx.arc(gx, gy, 3.5, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  if (stage === 'jangryo_habi_taken') {
+    const goal = habiPhase() === 'chase' ? MapView.npcPos(HABI_CART)
+      : ['welcome','return'].includes(habiPhase()) ? MapView.npcPos('yeopo') : null;
+    if (goal) {
+      ctx.fillStyle = '#5bbaf5';
+      ctx.beginPath();
+      ctx.arc(goal.x / size.w * w, goal.y / size.h * h, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   if (stage === 'jangryo_sopae' && jangryoSopaePhase() === 'courier') {
@@ -673,7 +684,7 @@ function updateHUD() {
 
 // ---------------- NPC interaction ----------------
 function isScriptedScenePlaying() {
-  return (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
+  return habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
     (stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && !GameState.flags.sopaeInvasionResolved);
 }
 
@@ -4548,6 +4559,7 @@ function loadHanae() {
     onApBlocked,
     onStep: renderMinimap,
   });
+  placeReturningHabiOfficer('wisok',17,16);
 }
 
 function startHanae() {
@@ -4577,6 +4589,7 @@ function interactHanae(id, context) {
   if (isScriptedScenePlaying() || Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden')) return;
   if (ROSTER[id]?.kind === 'merchant') { openMerchantShop(id); return; }
   if (id === 'yeopo') { offerYeopoTraining(); return; }
+  if (id === 'wisok') { offerReturningHabiOfficer(id,context); return; }
   const flags = GameState.flags;
   if (id === 'jangyang' && flags.hanaePhase === 'welcome') {
     Dialogue.show(STORY.hanae_welcome, () => {
@@ -4792,6 +4805,9 @@ function conscriptViaGeneral(id) {
   const gained = 300 + rd.stats.cha * 2;
   GameState.resources.gold -= 30;
   GameState.resources.troop += gained;
+  if (stage === 'jangryo_habi_taken' && habiPhase() === 'muster') {
+    GameState.flags.jangryoHabiMuster = (GameState.flags.jangryoHabiMuster || 0) + gained;
+  }
   Dialogue.show([{ speaker: rd.name, text: '우리 세력의 금으로 병사를 모아보겠습니다.' }], () => {
     toast(`${rd.name}이(가) 병사 ${gained}명을 모병했다. (금 30 소모, 병사 ${GameState.resources.troop})`);
     updateHUD();
@@ -4816,7 +4832,7 @@ function interactRecruitedGeneral(id) {
 
 // 등용 완료 시 호출 - 마을(탁현/평원/서주)에서는 그 자리에 남아 훈련/모병역을 맡고, 그 외(전장 등)에서는 기존처럼 퇴장한다.
 function stationRecruitOrRemove(id) {
-  if (['takhyeon_free','pyeongwon_free','seoju_free','sopae_free','jangryo_sopae','bogyang'].includes(stage)) { MapView.render(); return; }
+  if (['takhyeon_free','pyeongwon_free','seoju_free','sopae_free','jangryo_sopae','jangryo_habi_taken','bogyang'].includes(stage)) { MapView.render(); return; }
   MapView.removeNpc(id);
 }
 
@@ -6144,6 +6160,7 @@ function runAmbientEvent(kind) {
 // activateWarUnit이 라운드 끝에서 직접 호출한다.
 function monthAdvanceClick() {
   if (isScriptedScenePlaying()) return;
+  if (stage === 'jangryo_habi_taken' && ['chase','return'].includes(habiPhase())) return;
   if (['changan', 'hanae', 'bogyang', 'jangryo_habi', 'jangryo_sopae', 'jangryo_habi_taken'].includes(stage) && (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden'))) return;
   const triggerBogyangRescue = stage === 'bogyang' && GameState.flags.bogyangPhase === 'supplies' && GameState.resources.rice >= BOGYANG_FOOD_TRIGGER;
   GameState.nextMonth();

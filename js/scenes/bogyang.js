@@ -121,6 +121,7 @@ function loadBogyang() {
   }
   if (['escape','depart'].includes(flags.bogyangPhase)) MapView.setSceneGateClosed('south',true);
   if (flags.bogyangPhase === 'supplies') showBogyangBandits();
+  if (flags.bogyangTown) placeReturningHabiOfficer('wisok',25,7);
   MapView.setSceneEffect(flags.bogyangPhase === 'defense' ? {
     key:'bogyang_fire', points:[[18,9],[20,10],[24,9],[26,10],[19,13],[20,14],[24,13],[25,14],[17,14],[19,15],[26,15]],
   } : null);
@@ -199,6 +200,7 @@ function interactBogyang(id,context) {
   if (flags.bogyangTown && ROSTER[id]?.kind === 'merchant') { openMerchantShop(id,flags.bogyangPhase === 'supplies' ? '창고에 남은 쌀이 조금 있습니다. 얼마나 필요하십니까?' : undefined); return; }
   if (flags.bogyangTown && (id === 'jingung' || GameState.npcStatus[id] === 'recruited')) { interactRecruitedGeneral(id); return; }
   if (flags.bogyangTown && id === 'wanghae') { visitScholar(id,context); return; }
+  if (flags.bogyangTown && id === 'wisok') { offerReturningHabiOfficer(id,context); return; }
   if (flags.bogyangTown && BOGYANG_RECRUITS.includes(id)) {
     if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
     else challengeWarrior(id,context);
@@ -968,6 +970,8 @@ function loadJangryoSopae() {
   }
   if (phase === 'search' || GameState.recruited.includes('jangpae')) addHabiStoryPerson('jangpae',4,8);
   if (recruitOpen) {
+    placeReturningHabiOfficer('songheon',15,11);
+    placeReturningHabiOfficer('wisok',23,11);
     for (const id of SOPAE_WARRIORS) {
       if (!['dead','fled','resolved'].includes(GameState.npcStatus[id])) MapView.addNpc(id);
     }
@@ -1012,6 +1016,7 @@ function interactJangryoSopae(id,context) {
     Dialogue.show(JANGRYO_SOPAE_STORY.courier,() => setJangryoSopaePhase('council'));
   } else if (id === 'sangin') openMerchantShop(id);
   else if (id === 'jingung' || GameState.recruited.includes(id)) interactRecruitedGeneral(id);
+  else if (HABI_RETURNING_OFFICERS.includes(id)) offerReturningHabiOfficer(id,context);
   else if (SOPAE_SCHOLARS.includes(id)) visitScholar(id,context);
   else if (SOPAE_WARRIORS.includes(id)) {
     if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
@@ -1033,20 +1038,38 @@ function checkJangryoSopaeRecruitment() {
 function loadJangryoHabiCity() {
   MapView.load('habi_river_city',{
     onInteract:(id,context) => {
-      if (isScriptedScenePlaying() || Dialogue.isActive()) return;
-      if (id === 'yeopo') offerYeopoTraining();
-      else if (id === 'jingung' || id === 'jangpae' ||
+      if (stage !== 'jangryo_habi_taken' || interactHabiEpisode(id,context) !== false) return;
+      if (id === 'jingung' || id === 'jangpae' ||
         (SOPAE_WARRIORS.includes(id) && GameState.recruited.includes(id))) interactRecruitedGeneral(id);
       else if (SOPAE_WARRIORS.includes(id)) {
         if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
         else challengeWarrior(id,context);
       }
     },
-    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
+    onApSpent:updateHUD,onApBlocked,onStep:stepHabiEpisode,onAmbientInteract:runAmbientEvent,
+    freeFootMovement:() => ['chase','return'].includes(habiPhase()),
   });
-  addHabiStoryPerson('yeopo',25,6);
-  addHabiStoryPerson('jingung',29,6);
-  if (stage === 'jangryo_habi_taken') placeHabiTaishan();
+  if (habiPhase() !== 'chase' && habiPhase() !== 'return') addHabiStoryPerson('yeopo',25,6);
+  if (habiPhase() !== 'chase') addHabiStoryPerson('jingung',29,6);
+  addHabiStoryPerson('sangin',25,10);
+  if (stage === 'jangryo_habi_taken') {
+    placeHabiTaishan();
+    if (habiPhase() === 'muster') placeHabiMusterNpcs();
+    if (habiPhase() === 'chase') placeHabiChaseParty();
+    if (habiPhase() === 'return') {
+      MapView.removeNpc('yeopo');
+      addHabiStoryPerson('yeopo',21,14);
+      addHabiStoryPerson('jingyu',18,14);
+    }
+    if (habiPhase() === 'done') {
+      if (GameState.flags.habiAskedChen) {
+        addHabiStoryPerson('jingyu',14,8);
+        addHabiStoryPerson('jindeung',15,8);
+      }
+      if (GameState.recruited.includes('songheon')) addHabiStoryPerson('songheon',26,7);
+      if (GameState.recruited.includes('wisok')) addHabiStoryPerson('wisok',28,7);
+    }
+  }
   MapView.lockMovement(false);
 }
 

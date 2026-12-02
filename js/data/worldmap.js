@@ -173,7 +173,8 @@ function worldMapTimeline(stage, mapId, flags) {
 
   if (stage === 'jangryo_habi_taken') {
     const timeline = worldMapTimeline('habi_camp', 'habi', {dogyeomDied:true,habiStep:2,wonsulRetreated:true});
-    timeline.factions.sopae = 'yeopo';
+    timeline.factions.sopae = flags.habiYubiInSopae ? 'yubi' : 'yeopo';
+    if (flags.habiYubiInSopae) timeline.notes.sopae = '유비가 소패로 돌아옴';
     timeline.notes.habi = '여포가 하비를 차지함';
     timeline.flag = 'habi';
     return timeline;

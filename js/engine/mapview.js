@@ -24,6 +24,7 @@ const MapView = (function () {
   let onInteract = null;
   let onApBlocked = null;
   let onApSpent = null;
+  let freeFootMovement = null;
   let onStep = null; // onApSpent와 달리 행동력 소모 여부와 무관하게 실제로 한 칸 움직일 때마다 불린다 (미니맵 등 즉각 갱신용)
   let onAmbientInteract = null;
   let onAllyEngage = null; // 플레이어가 아닌 아군(회남 벌판의 유비군 등)이 자기 목표를 향해 다가가 인접하면 호출된다
@@ -228,6 +229,7 @@ const MapView = (function () {
     onInteract = (opts && opts.onInteract) || null;
     onApBlocked = (opts && opts.onApBlocked) || null;
     onApSpent = (opts && opts.onApSpent) || null;
+    freeFootMovement = opts?.freeFootMovement || null;
     onStep = (opts && opts.onStep) || null;
     onAmbientInteract = (opts && opts.onAmbientInteract) || null;
     onAllyEngage = (opts && opts.onAllyEngage) || null;
@@ -948,6 +950,18 @@ const MapView = (function () {
   function drawNpc(n) {
     const rd=ROSTER[n.id]; if(!rd) return;
     const x=worldX(n.x)+TILE/2, y=worldY(n.y)+TILE*.9-attackBumpOffset(n.id);
+    if (n.sceneProp === 'habiWeddingCart') {
+      const dir = n._dir || n.direction;
+      const horizontal = dir === 'left' || dir === 'right';
+      const w = TILE * (horizontal ? 2.2 : 1.0), h = TILE * (horizontal ? 1.25 : 2.05);
+      ctx.save();
+      ctx.translate(x,y);
+      if (dir === 'left') ctx.scale(-1,1);
+      FieldAssets.draw(ctx,'habi_wedding_carriage',-w/2,-h,w,h,
+        horizontal ? 911 : 237, horizontal ? 230 : 15, horizontal ? 808 : 402, horizontal ? 463 : 850, true);
+      ctx.restore();
+      return;
+    }
     const met=!!GameState.npcStatus[n.id];
     const hidden=n.discoverable && !met;
     const scholar=isScholarType(rd);
@@ -1174,7 +1188,7 @@ const MapView = (function () {
     // 대칭이다(그쪽은 아래 npcAt 검사가 이미 막는다).
     if (mover !== player && mainHeroOnField() && nx === player.x && ny === player.y) { render(); return; }
     const npc=npcAt(nx,ny);
-    if (npc) {
+    if (npc && !npc.passThrough) {
       // 조이스틱은 통행만 막고, 대화 버튼으로 직접 상호작용한다.
       if (interactOnContact) interact(npc, false);
       else render();
@@ -1192,12 +1206,12 @@ const MapView = (function () {
       const spent = controlledId ? GameState.spendAllyAP(cost) : GameState.spendAP(cost);
       if (!spent) { if (onApBlocked) onApBlocked(); render(); return; }
       if (onApSpent) onApSpent();
-    } else if (!map.freeFootMovement && footTileCount + 1 >= FOOT_TILES_PER_AP) {
+    } else if (!map.freeFootMovement && !freeFootMovement?.() && footTileCount + 1 >= FOOT_TILES_PER_AP) {
       // 완전히 무제한으로 돌아다니지는 못하도록, 장수 혼자 걷는 이동도 10칸째마다 행동력을 쓴다.
       if (!GameState.spendAP(1)) { if (onApBlocked) onApBlocked(); render(); return; }
       footTileCount = 0;
       if (onApSpent) onApSpent();
-    } else if (!map.freeFootMovement) {
+    } else if (!map.freeFootMovement && !freeFootMovement?.()) {
       footTileCount++;
     }
     const duration = activeArmy ? (ARMY_STEP_MS[unitTypeOf(activeArmy)] ?? ARMY_STEP_MS.infantry) : FOOT_STEP_MS;
@@ -1304,7 +1318,7 @@ const MapView = (function () {
 
   function npcStepDuration(npc, interval) {
     const ally = GameState.allyArmy;
-    const unitType = ally?.commanderId === npc.id ? ally.unitType : ROSTER[npc.id]?.unitType;
+    const unitType = ally && ally.commanderId === npc.id ? ally.unitType : ROSTER[npc.id]?.unitType;
     return Math.min(interval, ARMY_STEP_MS[unitType] || interval);
   }
 
@@ -1356,13 +1370,22 @@ const MapView = (function () {
   // 추적과 달리 경로를 스스로 계산하지 않고 그대로 재생만 하는 단순 스크립트용이다.
   function walkNpcPath(id, path, stepMs, callback, follow = false) {
     const npc = liveNpcs.find((n) => n.id === id);
-    if (!npc || !path || !path.length) { if (callback) callback(); return; }
+    walkFieldPath(npc,path,stepMs,callback,follow);
+  }
+
+  function walkPlayerPath(path, stepMs, callback) {
+    walkFieldPath(player,path,stepMs,callback,false);
+  }
+
+  function walkFieldPath(npc, path, stepMs, callback, follow) {
+    if (!npc || !path?.length) { callback?.(); return; }
     const currentPlayer = player;
     const duration = npcStepDuration(npc, stepMs);
     let step = 0;
     const tick = () => {
-      if (player !== currentPlayer || !liveNpcs.includes(npc)) return;
+      if (player !== currentPlayer || (npc !== player && !liveNpcs.includes(npc))) return;
       moveFieldActor(npc, path[step].x, path[step].y, duration);
+      if (npc === player) player.dir = player._dir || player.dir;
       if (follow) cameraFocus = {actor:npc};
       render();
       step++;
@@ -1932,7 +1955,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
+    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,
     get currentMapId(){return mapId;},
     get camera(){return {...camera};},

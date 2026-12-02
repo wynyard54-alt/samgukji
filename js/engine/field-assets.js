@@ -37,6 +37,7 @@ const FieldAssets = (function () {
     bogyang_fire:'bogyang_fire.png',
     hanae_overview:'hanae_map_v1.jpg',
     seoju_overview:'seoju_map_v1.jpg',
+    habi_wedding_carriage:'habi_wedding_carriage.png',
     habi_city_overview:'habi_city_map_v1.jpg?v=5',
     habi_gwannae_overview:'habi_gwannae_map_v1.jpg',
     suchun_overview:'suchun_map_v1.jpg',
