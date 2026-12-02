@@ -3794,10 +3794,8 @@ function startSopaeGateDuel() {
     goal: '장료와 승부를 겨루세요.',
     onEnd: ({ outcome, playerHp }) => {
       GameState.heroHp = playerHp;
-      const line = outcome === 'win'
-        ? { speaker:'관우', text:'장료 장군… 다음에는 좀 더 나은 모습으로 만납시다.' }
-        : { speaker:'장료', text:'관공, 주군을 챙기시오. 더 이상 쫓지 않겠소.' };
-      Dialogue.show([line], () => evacuateSopaeParty(leaveSopae));
+      const lines = outcome === 'win' ? STORY.sopae_north_gate_gwanwoo_win : STORY.sopae_north_gate_jangryo_win;
+      evacuateSopaeParty(() => Dialogue.show(lines, leaveSopae));
     },
   });
 }

@@ -462,8 +462,18 @@ const STORY = {
     { speaker:'관우', text:'형님은 먼저 가십시오. 뒤는 제가 맡겠습니다.' },
   ],
   sopae_north_gate: [
-    { speaker:'장료', text:'관공… 여기까지오. 더 큰 희생을 하지 맙시다.' },
-    { speaker:'관우', text:'아직 성을 빠져나가지 못한 사람들이 있소. 그들이 지나갈 때까지, 나는 이 길을 지킬 것이오!' },
+    { speaker:'장료', text:'관공, 이제 그만하시오. 더 이상의 희생은 막아야 하지 않겠소?' },
+    { speaker:'관우', text:'아직 성을 빠져나가지 못한 사람들이 있소. 그들이 모두 지나갈 때까지 나는 이 길을 지킬 것이오!' },
+    { speaker:'장료', text:'정녕 물러설 뜻이 없으시오? 그렇다면 어쩔 수 없군!' },
+  ],
+  sopae_north_gate_gwanwoo_win: [
+    { speaker:'장료', text:'역시 대단한 무용이오… 내 패배를 인정하겠소.' },
+    { speaker:'관우', text:'장료 장군… 다음에는 서로 칼을 겨누지 않는 자리에서 만납시다.' },
+  ],
+  sopae_north_gate_jangryo_win: [
+    { speaker:'관우', text:'내 비록 패하였으나 이 길을 내어줄 수는 없소!' },
+    { speaker:'장료', text:'이미 유비 장군은 멀리 떠났소. 관공도 어서 주군을 챙기시오. 더 이상 쫓지 않겠소.' },
+    { speaker:'관우', text:'…오늘의 일은 잊지 않겠소.' },
   ],
   sopae_heodo_departure: [
     { speaker:'내레이션', text:'동이 틀 무렵, 유비 일행은 소패성을 뒤로하고 조조에게 의탁하기 위해 허도로 향했다.', scene:'assets/illust/sopae_heodo_departure.jpg' },
