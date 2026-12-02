@@ -3714,7 +3714,11 @@ function startSopaeFinale() {
         Battle.showExhibition({
           player: ROSTER.jangbi,
           enemy: ROSTER.yeopo,
-          dodgeRounds: [true, true, false, true, true, false, true, true, false, true],
+          // 각 합에서 여포와 장비의 회피를 따로 지정한다.
+          dodgeRounds: [
+            [true,false],[false,true],[false,false],[true,false],[true,true],
+            [false,true],[true,false],[false,true],[false,false],[true,true],
+          ],
           resultLabel: '승부를 가리지 못했다',
           onEnd: showSopaeSiege,
         });
@@ -3786,28 +3790,14 @@ function startSopaeGateDuel() {
   Battle.start({
     player: GameState.heroData(),
     enemy: ROSTER.jangryo,
-    maxRounds: 3,
     night: true,
-    goal: '장료를 이기거나 3합을 버티세요.',
-    resultLabel: '북문을 지켰다',
+    goal: '장료와 승부를 겨루세요.',
     onEnd: ({ outcome, playerHp }) => {
-      if (outcome === 'lose') {
-        showChoice('관우가 물러나자 추격군이 북문 가까이 밀려들었다.', [
-          { label:'북문 일기토 다시 도전', cb:startSopaeGateDuel },
-        ]);
-        return;
-      }
       GameState.heroHp = playerHp;
-      const lines = outcome === 'win'
-        ? [{ speaker:'장료', text:'아직도 이런 힘이 남아 있었군… 전열을 가다듬어라!' },
-           { speaker:'관우', text:'지금이다! 북문으로!' }]
-        : [{ speaker:'북문 쪽 병사', text:'관 장군! 가족과 백성이 모두 빠져나갔습니다!' },
-           { speaker:'관우', text:'장료 장군, 다음에 다시 봅시다.' }];
-      if (outcome === 'win') {
-        Dialogue.show(lines, () => evacuateSopaeParty(leaveSopae));
-      } else {
-        evacuateSopaeParty(() => Dialogue.show(lines, leaveSopae));
-      }
+      const line = outcome === 'win'
+        ? { speaker:'관우', text:'장료 장군… 다음에는 좀 더 나은 모습으로 만납시다.' }
+        : { speaker:'장료', text:'관공, 주군을 챙기시오. 더 이상 쫓지 않겠소.' };
+      Dialogue.show([line], () => evacuateSopaeParty(leaveSopae));
     },
   });
 }

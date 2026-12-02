@@ -462,8 +462,8 @@ const STORY = {
     { speaker:'관우', text:'형님은 먼저 가십시오. 뒤는 제가 맡겠습니다.' },
   ],
   sopae_north_gate: [
-    { speaker:'장료', text:'관우 장군, 여기까지입니다. 남은 병사들을 데리고 물러서십시오.' },
-    { speaker:'관우', text:'아직 성을 빠져나가지 못한 사람들이 있소. 그들이 지나갈 때까지, 이 길은 내가 지키겠소.' },
+    { speaker:'장료', text:'관공… 여기까지오. 더 큰 희생을 하지 맙시다.' },
+    { speaker:'관우', text:'아직 성을 빠져나가지 못한 사람들이 있소. 그들이 지나갈 때까지, 나는 이 길을 지킬 것이오!' },
   ],
   sopae_heodo_departure: [
     { speaker:'내레이션', text:'동이 틀 무렵, 유비 일행은 소패성을 뒤로하고 조조에게 의탁하기 위해 허도로 향했다.', scene:'assets/illust/sopae_heodo_departure.jpg' },

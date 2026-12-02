@@ -324,8 +324,12 @@ const Battle = (function () {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await wait(1100);
     rounds: for (const dodge of opts.dodgeRounds) {
-      for (const [attacker, defender] of [[p, e], [e, p]]) {
-        dealDamage(attacker, defender, 'attack', null, dodge);
+      const separateDodges = Array.isArray(dodge);
+      const [enemyDodges, playerDodges] = separateDodges ? dodge : [dodge, dodge];
+      const exchanges = [[p, e, enemyDodges], [e, p, playerDodges]];
+      if (separateDodges && round % 2 === 1) exchanges.reverse();
+      for (const [attacker, defender, evaded] of exchanges) {
+        dealDamage(attacker, defender, 'attack', null, evaded);
         render();
         emitStatus();
         await wait(650);
