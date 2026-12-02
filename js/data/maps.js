@@ -536,7 +536,7 @@ const SEOJU_AREA_LABELS = [
     decor:[
       {type:'mapLabel',x:27,y:4.5,label:'하비 관청'},
       {type:'mapLabel',x:26,y:9.5,label:'저잣거리'},
-      {type:'mapLabel',x:13,y:13.4,label:'진규·진등의 저택'},
+      {type:'mapLabel',x:13,y:13.4,residenceId:'jingyu',revealedLabel:'진규·진등의 저택'},
       {type:'mapLabel',x:20,y:15,label:'남문'},
       {type:'mapLabel',x:34,y:7,label:'동문'},
       {type:'mapLabel',x:6,y:10,label:'서쪽 수문'},
