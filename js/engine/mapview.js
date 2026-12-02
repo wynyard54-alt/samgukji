@@ -643,6 +643,9 @@ const MapView = (function () {
     if (!FieldAssets.ready(img)) return;
     const worldW=map.width*TILE, worldH=map.height*TILE;
     for (const c of crops) {
+      const x = worldX(c.x*map.width), y = worldY(c.y*map.height);
+      const w = c.w*worldW, h = c.h*worldH;
+      if (x + w <= 0 || y + h <= 0 || x >= camera.w || y >= camera.h) continue;
       ctx.save();
       if (map.battleShade) ctx.filter = 'brightness(.78)';
       if (c.outline) {
@@ -656,7 +659,7 @@ const MapView = (function () {
         ctx.clip();
       }
       FieldAssets.draw(ctx,map.backgroundKey,
-        worldX(c.x*map.width),worldY(c.y*map.height),c.w*worldW,c.h*worldH,
+        x,y,w,h,
         c.x*img.naturalWidth,c.y*img.naturalHeight,c.w*img.naturalWidth,c.h*img.naturalHeight,true);
       ctx.restore();
     }
