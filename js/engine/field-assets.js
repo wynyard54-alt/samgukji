@@ -4,7 +4,7 @@ const FieldAssets = (function () {
   const ROOT = 'assets/field/';
   const cache = Object.create(null);
   const manifest = {
-    hero_gwanwoo:'hero_gwanwoo_hd_simple.png',
+    hero_gwanwoo:'hero_gwanwoo_walk.png',
     hero_jangbi:'hero_jangbi_field_frames.png',
     hero_yubi:'hero_yubi_hd.png',
     hero_yeopo:'hero_yeopo_hd.png',
@@ -116,10 +116,10 @@ const FieldAssets = (function () {
       [104,1130,188,363],[413,1128,179,366],[718,1128,195,366],
     ],
     hero_gwanwoo:[
-      [41,4,87,138],[161,4,87,138],[281,4,87,138],
-      [41,150,81,130],[162,150,80,130],[282,150,80,130],
-      [40,289,76,130],[160,289,76,130],[280,289,77,130],
-      [39,426,75,127],[159,426,75,127],[280,426,74,127],
+      [27,4,81,138],[162,4,83,138],[298,4,84,138],
+      [29,156,78,130],[163,156,81,130],[298,156,83,130],
+      [31,300,74,130],[159,300,90,130],[293,300,93,130],
+      [33,447,70,127],[161,447,85,127],[294,447,92,127],
     ],
     hero_jangbi:[
       [87,4,188,357],[449,2,187,359],[811,0,187,361],
