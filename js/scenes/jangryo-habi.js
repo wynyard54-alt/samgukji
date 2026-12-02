@@ -123,14 +123,23 @@ const habiSpeaker = {
 const habiFocused = lines => new Promise(resolve => showFocusedMapDialogue(
   lines.map(line => ({...line,focus:habiSpeaker[line.speaker]})),resolve));
 
+function placeHabiChenFamily() {
+  MapView.addNpc('jingyu',{
+    x:13,y:14,fixed:true,personOnly:true,discoverable:true,discoveryRange:1,appearWithin:4,
+    discoveryText:'담장 안 저택 앞에서 서주의 명사 진규를 만났다.',
+  });
+  MapView.addNpc('jindeung',{
+    x:24,y:10,fixed:true,personOnly:true,discoverable:true,discoveryRange:1,appearWithin:4,
+    sprite:{key:'npc_scholar',fw:96,fh:96,sx:.67,sy:.70},
+    discoveryText:'저잣거리에서 상인들과 이야기를 나누던 젊은 선비가 진규의 아들 진등이라고 밝혔다.',
+  });
+}
+
 function placeHabiMusterNpcs() {
   addHabiStoryPerson('sangin',25,10);
   addHabiStoryPerson('habi_muster_guard',27,8);
   addHabiStoryPerson('habi_resident',23,8);
-  if (GameState.flags.habiAskedChen) {
-    addHabiStoryPerson('jingyu',14,8);
-    addHabiStoryPerson('jindeung',15,8);
-  }
+  placeHabiChenFamily();
   placeReturningHabiOfficer('songheon',26,7);
   placeReturningHabiOfficer('wisok',28,7);
 }
@@ -166,12 +175,7 @@ function interactHabiEpisode(id, context) {
     return;
   }
   if (id === 'habi_resident') {
-    Dialogue.show(bogyangLines(['주민','진규 선생 부자는 서쪽 돌다리 건너 길가에 계십니다. 하비 백성들의 안부를 살피러 나오셨다고 들었습니다.']), () => {
-      GameState.flags.habiAskedChen = true;
-      addHabiStoryPerson('jingyu',14,8);
-      addHabiStoryPerson('jindeung',15,8);
-      renderMinimap();
-    });
+    Dialogue.show(bogyangLines(['주민','진규 선생은 서주에서 명망 높은 유지이십니다. 저택은 남문 안쪽에서 왼편으로 가시면 보이는 담장집입니다.']));
     return;
   }
   if (HABI_LOCAL_OFFICERS.includes(id)) {
@@ -179,10 +183,15 @@ function interactHabiEpisode(id, context) {
     const text = id === 'jingyu'
       ? '유비 장군에게 받은 은혜는 잊지 않았소. 허나 지금 하비의 백성을 지키려면 이곳을 다스리는 분과 힘을 합쳐야겠지요.'
       : '아버님과 뜻을 같이하겠습니다. 서주의 백성이 평안할 수 있도록 힘을 보태겠습니다.';
-    Dialogue.show([{speaker:ROSTER[id].name,text}], () => {
+    const lines = [{speaker:ROSTER[id].name,text}];
+    if (context?.firstDiscovery) lines.unshift({speaker:'내레이션',text:context.discoveryText});
+    Dialogue.show(lines, () => {
       GameState.recruit(id,0);
       toast(`${ROSTER[id].name}이(가) 등용되었습니다!`);
       updateHUD();
+      if (id === 'jingyu') Dialogue.show(bogyangLines(
+        ['진규','내 아들 진등은 저잣거리에 나갔소. 그 아이도 만나보시오.'],
+      ));
     });
     return;
   }

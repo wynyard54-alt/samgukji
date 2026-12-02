@@ -1062,10 +1062,7 @@ function loadJangryoHabiCity() {
       addHabiStoryPerson('jingyu',18,14);
     }
     if (habiPhase() === 'done') {
-      if (GameState.flags.habiAskedChen) {
-        addHabiStoryPerson('jingyu',14,8);
-        addHabiStoryPerson('jindeung',15,8);
-      }
+      placeHabiChenFamily();
       if (GameState.recruited.includes('songheon')) addHabiStoryPerson('songheon',26,7);
       if (GameState.recruited.includes('wisok')) addHabiStoryPerson('wisok',28,7);
     }

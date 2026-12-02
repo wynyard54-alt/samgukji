@@ -318,6 +318,8 @@ const MapView = (function () {
   }
 
   function npcOnField(npc) {
+    if (npc.appearWithin != null && !GameState.npcStatus[npc.id] &&
+        Math.abs(npc.x-player.x)+Math.abs(npc.y-player.y) > npc.appearWithin) return false;
     return npc.id !== GameState.allyArmy?.commanderId || GameState.allyArmy.troop > 0;
   }
 
@@ -969,7 +971,7 @@ const MapView = (function () {
 
     // 미발견 인물은 군중처럼 보이고, 발견 뒤에는 ROSTER에 붙어있는 전용/세력별
     // HD 시트로 바뀐다 (스프라이트 스펙 자체는 js/data/roster.js에 정의됨).
-    const spec = (!hidden && rd.sprite) ? rd.sprite : { key:`npc_${role}`, fw:96, fh:96, sx:.67, sy:.70 };
+    const spec = n.sprite || (!hidden && rd.sprite) || { key:`npc_${role}`, fw:96, fh:96, sx:.67, sy:.70 };
     const dir = n._dir || n.dir || 'down';
     const frame = n._walkFrame || 0;
     const drawn=FieldAssets.sprite(ctx,spec.key,x,y,dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy);
@@ -1870,7 +1872,7 @@ const MapView = (function () {
       // 있었던 게 이 틈일 수 있어 drawNpc와 똑같은 계산으로 스프라이트
       // 그려진 영역 전체를 클릭 판정에 포함시킨다.
       const hidden = n.discoverable && !GameState.npcStatus[n.id];
-      const spec = (!hidden && rd.sprite) ? rd.sprite : { fw:96, fh:96, sx:.67, sy:.70 };
+      const spec = n.sprite || (!hidden && rd.sprite) || { fw:96, fh:96, sx:.67, sy:.70 };
       const footY = shown.y * TILE + TILE * 0.9;
       const dw = Math.round(spec.fw * (spec.sx || 1));
       const dh = Math.round(spec.fh * (spec.sy == null ? (spec.sx || 1) : spec.sy));
