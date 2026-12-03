@@ -86,10 +86,14 @@ const GameState = {
 
   restoreHeroGrowth(growth) {
     this.heroGrowth = growth ?? null;
-    if (this.mainHero !== 'jangryo' || !this.heroGrowth) return;
+    if (!this.heroGrowth) return;
+    const starter = ROSTER[this.mainHero]?.skills?.[0];
     const skills = [...(this.heroGrowth.skills || [])];
-    const starter = ROSTER.jangryo.skills[0];
-    if (skills.length < 4 && !skills.includes(starter)) skills.push(starter);
+    if (!starter || skills.includes(starter)) return;
+    const oldStarters = { gwanwoo:'samdanchigi', jangbi:'pohyo', jangryo:'jeongwangseokhwa' };
+    const oldIndex = skills.indexOf(oldStarters[this.mainHero]);
+    if (oldIndex >= 0) skills[oldIndex] = starter;
+    else if (skills.length < 4) skills.unshift(starter);
     this.heroGrowth = { ...this.heroGrowth, skills };
   },
 

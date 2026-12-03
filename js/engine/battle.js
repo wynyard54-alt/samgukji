@@ -33,18 +33,17 @@ const Battle = (function () {
     };
   }
 
-  // 이 전투원이 가진 필살기 중 지금 기력으로 실제로 쓸 수 있는 것들 - 없으면
-  // (필살기를 하나도 안 배웠으면) 예전처럼 기력 100%가 꽉 차야 쓰는 이름 없는
-  // 범용 필살기(dealDamage의 기본값 2.3배) 하나만 있는 것으로 취급한다.
+  // 명시적으로 빈 목록을 받은 장수는 기본 필살기가 없다.
+  // 등급표 밖의 기존 NPC는 기력 100의 범용 필살기를 계속 쓸 수 있다.
   function skillPoolOf(actor) {
-    return (actor.data.skills && actor.data.skills.length) ? actor.data.skills : [];
+    return actor.data.skills || [];
   }
   function affordableSkills(actor) {
     return skillPoolOf(actor).filter((id) => SKILL_POOL[id] && actor.gauge >= SKILL_POOL[id].cost);
   }
   function cheapestSkillCost(actor) {
     const pool = skillPoolOf(actor);
-    if (!pool.length) return 100;
+    if (!pool.length) return actor.data.skills ? Infinity : 100;
     return Math.min(...pool.map((id) => (SKILL_POOL[id] ? SKILL_POOL[id].cost : 100)));
   }
 
@@ -194,6 +193,11 @@ const Battle = (function () {
   function actGeneric(actor, opponent, action, skillId) {
     if (actor.hp <= 0) return;
     const side = actor === p ? 'player' : 'enemy';
+    const cost = skillId ? SKILL_POOL[skillId].cost : 100;
+    if (action === 'ultimate' && actor.gauge < cost) {
+      log(`${actor.data.name}의 기력이 부족해 일반 공격으로 바꿨다.`);
+      action = 'attack';
+    }
     if (action === 'attack') {
       actor.gauge += 10;
       dealDamage(actor, opponent, 'attack');
@@ -207,7 +211,7 @@ const Battle = (function () {
       BattleEvents.emit('special', { side, actorId: actor.data.id, heal });
     } else if (action === 'ultimate') {
       const skillDef = skillId ? SKILL_POOL[skillId] : null;
-      actor.gauge = Math.max(0, actor.gauge - (skillDef ? skillDef.cost : 100));
+      actor.gauge = Math.max(0, actor.gauge - cost);
       BattleEvents.emit('ultimateStart', { side, actorId: actor.data.id, skillName: skillDef ? skillDef.name : '필살공격' });
       dealDamage(actor, opponent, 'ultimate', skillDef);
     }
@@ -215,7 +219,7 @@ const Battle = (function () {
 
   function readyUltimates(actor) {
     const ids = affordableSkills(actor);
-    return !skillPoolOf(actor).length && actor.gauge >= 100 ? [null] : ids;
+    return !actor.data.skills && actor.gauge >= 100 ? [null] : ids;
   }
 
   function enemyChoose() {
@@ -414,8 +418,8 @@ const Battle = (function () {
     // 배운 필살기 중 지금 기력으로 실제로 쓸 수 있는 것만 보여준다 - 버튼이
     // 활성화된 시점(기력이 제일 싼 필살기의 cost 이상)이라도, 더 비싼 필살기는
     // 아직 감당이 안 될 수 있다.
-    affordableSkills(p).slice(0, 4).forEach((id) => {
-      const def = SKILL_POOL[id];
+    readyUltimates(p).slice(0, 4).forEach((id) => {
+      const def = id ? SKILL_POOL[id] : {name:'필살공격', desc:'기력 100% 소모'};
       const btn = document.createElement('button');
       btn.innerHTML = `<strong>${def.name}</strong><span>${def.desc}</span>`;
       btn.onclick = () => { closeSkillMenu(); resolveRound('ultimate', id); };
