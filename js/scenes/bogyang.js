@@ -971,7 +971,7 @@ function loadJangryoSopae() {
   if (phase === 'search' || GameState.recruited.includes('jangpae')) addHabiStoryPerson('jangpae',4,8);
   if (recruitOpen) {
     placeReturningHabiOfficer('songheon',15,11);
-    placeReturningHabiOfficer('wisok',23,11);
+    placeReturningHabiOfficer('wisok',24,10);
     for (const id of SOPAE_WARRIORS) {
       if (!['dead','fled','resolved'].includes(GameState.npcStatus[id])) MapView.addNpc(id);
     }

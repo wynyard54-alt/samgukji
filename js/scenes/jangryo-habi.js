@@ -431,7 +431,7 @@ async function checkHabiReturn() {
 
 const HABI_SOPAE_COUNCIL = [
   ['yeopo',15,7], ['jingung',14,9], ['gosun',12,9],
-  ['jangpae',18,9], ['songheon',14,11], ['wisok',18,11],
+  ['jangpae',18,9], ['songheon',14,12], ['wisok',18,12],
 ];
 
 function habiSopaeProgressAction() {

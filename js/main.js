@@ -434,7 +434,10 @@ function renderMinimap() {
     const liveIds = new Set(MapView.liveNpcIds);
     ctx.fillStyle = '#3fcf5a';
     const questIds = stage === 'takhyeon_free' && GameState.flags.takhyeonOpening === 'rescue'
-      ? ['deungmu'] : MINIMAP_QUEST_NPC_IDS;
+      ? ['deungmu'] : [...MINIMAP_QUEST_NPC_IDS];
+    if (stage === 'seoju_free' && mapId === 'seoju' && !GameState.flags.dogyeomDied) {
+      questIds.push(...SEOJU_GREET_IDS.filter(id => !GameState.npcStatus[id]));
+    }
     for (const id of questIds) {
       if (!liveIds.has(id)) continue;
       const npc = MapView.npcPos(id);
@@ -4586,7 +4589,7 @@ function loadHanae() {
     onApBlocked,
     onStep: renderMinimap,
   });
-  placeReturningHabiOfficer('wisok',17,16);
+  placeReturningHabiOfficer('wisok',17,15);
 }
 
 function startHanae() {

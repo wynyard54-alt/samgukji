@@ -196,8 +196,8 @@ if (false) (function () {
       { id:'yuwongi', x:22, y:24, label:'유원기', fixed:true },
       { id:'sossang', x:12, y:16, label:'소쌍', fixed:true },
       { id:'jangsepyeong', x:14, y:17, label:'장세평', fixed:true },
-      { id:'ganong', x:18, y:12, label:'간옹', randomSpawn:true },
-      { id:'sangin', x:20, y:12, label:'상인', fixed:true },
+      { id:'ganong', x:17, y:12, label:'간옹', randomSpawn:true },
+      { id:'sangin', x:17, y:13, label:'상인', fixed:true },
       { id:'muangug', x:22, y:8, label:'무안국' },
       { id:'deungmu', x:30, y:21, label:'등무(황건적 잔당)', fixed:true },
       { id:'jeongwonji', x:33, y:23, label:'정원지(황건적 두목)' },
@@ -419,7 +419,7 @@ const SEOJU_AREA_LABELS = [
       // 가운데 5부대(조조 중군·조인·조홍·악진·이전)는 배경 그림의 막사
       // 구조물 위가 아니라 그 사이 트인 잔디밭에 서도록 좌표를 잡았다.
       { id:'jojo_jungong', x:14, y:19, label:'조조 군세', fixed:true },
-      { id:'habudon_seoju', x:4, y:16, label:'하후돈 군세', fixed:true },
+      { id:'habudon_seoju', x:4, y:17, label:'하후돈 군세', fixed:true },
       { id:'habuyeon_seoju', x:3, y:19, label:'하후연 군세', fixed:true },
       { id:'join_seoju', x:9, y:19, label:'조인 군세', fixed:true },
       { id:'johong_seoju', x:12, y:19, label:'조홍 군세', fixed:true },
@@ -450,10 +450,10 @@ const SEOJU_AREA_LABELS = [
       { id:'jopyo', x:16, y:5, label:'조표', fixed:true, storyGate:'seojuFreeRoam' },
       // 미축·미방·진규·진등 - 한 자리에 모여 있으면 너무 붐벼 보여서, 성 안
       // 좌우로 넓게 흩어 각자 다른 가옥 앞에 세운다.
-      { id:'michuk', x:6, y:9, label:'미축', fixed:true, storyGate:'seojuFreeRoam' },
+      { id:'michuk', x:8, y:9, label:'미축', fixed:true, storyGate:'seojuFreeRoam' },
       { id:'mibang', x:13, y:10, label:'미방', fixed:true, storyGate:'seojuFreeRoam' },
       { id:'jingyu', x:22, y:9, label:'진규', fixed:true, storyGate:'seojuFreeRoam' },
-      { id:'jindeung', x:30, y:10, label:'진등', fixed:true, storyGate:'seojuFreeRoam' },
+      { id:'jindeung', x:32, y:10, label:'진등', fixed:true, storyGate:'seojuFreeRoam' },
       // 손건은 도겸의 추천을 받아야만(main.js songgeonRecommended) 등장한다.
       { id:'songgeon', x:21, y:10, label:'', discoverable:true, discoveryRange:2, storyGate:'songgeonRecommended',
         discoveryText:'저잣거리 한켠에서 죽간을 든 선비가 지나가는 소문을 기록하고 있다.',
@@ -655,7 +655,7 @@ const SEOJU_AREA_LABELS = [
         discoveryText:'유비 일행의 막사 근처에서 낯익은 얼굴이 서성이고 있다.' },
       // 손건 - 등용 전이라면 탐색 없이 처음부터 노출되고, 등용되면 유비 옆
       // 자리(residence)로 옮겨간다.
-      { id:'songgeon', x:23, y:11, label:'손건', fixed:true, residence:{ x:20, y:11, label:'손건' } },
+      { id:'songgeon', x:23, y:10, label:'손건', fixed:true, residence:{ x:20, y:11, label:'손건' } },
       // 진군 - 서주에서처럼 성 안쪽에서 우연히 마주치는 희귀 출현 인재.
       { id:'jingun', x:13, y:16, label:'', discoverable:true, discoveryRange:2,
         discoveryText:'저잣거리 한켠에서 단정한 차림의 선비가 세상 돌아가는 이야기를 나누고 있다.',
@@ -750,9 +750,9 @@ const SEOJU_AREA_LABELS = [
     // 다섯 명 모두 각자 막사의 문 앞, 대로로 이어지는 길목에 세운다.
     npcs: [
       { id:'wonso', x:12, y:4, label:'원소', fixed:true },
-      { id:'jojo', x:6, y:6, label:'조조', fixed:true },
+      { id:'jojo', x:7, y:6, label:'조조', fixed:true },
       { id:'gongsonchan', x:16, y:7, label:'공손찬', fixed:true },
-      { id:'songyeon', x:6, y:12, label:'손견', fixed:true },
+      { id:'songyeon', x:7, y:12, label:'손견', fixed:true },
       { id:'yubi', x:16, y:13, label:'유비', fixed:true },
     ],
   };
@@ -1081,7 +1081,7 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
       { type:'mapLabel', x:19, y:18, label:'남문' },
     ],
     npcs:[
-      { id:'sangin', x:25, y:13, label:'상인', fixed:true },
+      { id:'sangin', x:25, y:12, label:'상인', fixed:true },
       { id:'jangyang', x:15, y:5, label:'장양', fixed:true },
       { id:'yangchu_hanae', x:12, y:6, label:'양추', fixed:true },
       { id:'sugo', x:18, y:6, label:'수고', fixed:true },
