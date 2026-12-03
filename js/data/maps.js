@@ -180,7 +180,7 @@ if (false) (function () {
       { type:'mapLabel', x:7.5, y:23.5, label:'주막' },
       { type:'mapLabel', x:23.0, y:23.0, label:'유원기의 집' },
       { type:'mapLabel', x:31.0, y:18.2, label:'유비 세력 막사' },
-      { type:'mapLabel', x:25.5, y:8.4, label:'민가', residenceId:'noshik' },
+      { type:'mapLabel', x:25.5, y:8.4, label:'민가', residenceId:'noshik', revealedLabel:'노식의 집' },
       { type:'mapLabel', x:33.2, y:24.0, label:'황건적 은신처' },
     ],
     areaLabels:[
@@ -192,7 +192,7 @@ if (false) (function () {
       { id:'chujeong', x:14, y:12, label:'추정', randomSpawn:true },
       { id:'noshik', x:16, y:12, label:'', discoverable:true, fixed:true, discoveryRange:2,
         discoveryText:'장터의 큰 나무 곁에서 소란에 아랑곳하지 않고 책을 읽는 범상치 않은 선비가 보인다.',
-        residence:{ x:25, y:11, label:'노식의 집' } },
+        residence:{ x:25, y:12, label:'노식의 집' } },
       { id:'yuwongi', x:22, y:24, label:'유원기', fixed:true },
       { id:'sossang', x:12, y:16, label:'소쌍', fixed:true },
       { id:'jangsepyeong', x:14, y:17, label:'장세평', fixed:true },

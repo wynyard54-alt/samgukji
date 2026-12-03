@@ -24,7 +24,7 @@ function loadTakhyeon() {
     MapView.addNpc('deungmu',{...TAKHYEON_MARKET_ENEMY,label:'등무',personOnly:true,fixed:true});
     MapView.addNpc('jangbi',{x:18,y:17,label:'장비',personOnly:true,fixed:true});
   }
-  if (opening === 'rescued') {
+  if (opening === 'rescued' && !takhyeonDefeatedJeongwonji()) {
     MapView.removeNpc('yubi');
     MapView.addNpc('yubi',{...TAKHYEON_MARKET_YUBI,label:'유비',fixed:true});
   }
@@ -34,12 +34,22 @@ function loadTakhyeon() {
 async function startTakhyeonMarket() {
   takhyeonOpeningBusy = true;
   MapView.lockMovement(true);
-  addHabiStoryPerson('takhyeon_resident',22,17);
+  const runners = [
+    ['takhyeon_resident',29,17,17],
+    ['takhyeon_fleeing_porter',32,17,16],
+    ['takhyeon_fleeing_child',34,17,15],
+  ];
+  for (const [id,x,y] of runners) addHabiStoryPerson(id,x,y);
   await bogyangTalk(STORY.takhyeon_market_alarm);
-  await bogyangPan(TAKHYEON_MARKET_ENEMY.x,TAKHYEON_MARKET_ENEMY.y);
-  await bogyangWalk('takhyeon_resident',[
-    {x:21,y:17},{x:20,y:17},{x:19,y:17},{x:18,y:17},{x:17,y:17},
-  ],true);
+  await bogyangPan(30,17);
+  await Promise.all(runners.map(async ([id,startX,y,endX],index) => {
+    await bogyangWait(index*240);
+    await new Promise(resolve => MapView.walkNpcPath(id,
+      Array.from({length:startX-endX},(_,i)=>({x:startX-i-1,y})),
+      110,resolve,index === 1));
+  }));
+  MapView.removeNpc('takhyeon_fleeing_porter');
+  MapView.removeNpc('takhyeon_fleeing_child');
   MapView.clearCameraFocus();
   takhyeonOpeningBusy = false;
   MapView.lockMovement(false);
@@ -91,5 +101,16 @@ async function finishTakhyeonMarket() {
   MapView.clearCameraFocus();
   takhyeonOpeningBusy = false;
   MapView.lockMovement(false);
+  updateHUD();
+}
+
+function takhyeonDefeatedJeongwonji() {
+  return ['recruited','resolved'].includes(GameState.npcStatus.jeongwonji);
+}
+
+function returnTakhyeonYubiToCamp() {
+  if (!takhyeonDefeatedJeongwonji()) return;
+  MapView.removeNpc('yubi');
+  MapView.addNpc('yubi');
   updateHUD();
 }

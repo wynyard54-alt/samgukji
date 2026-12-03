@@ -877,7 +877,8 @@ function interactNPC(id, context) {
       else openWarCommandMenu(id);
       return;
     }
-    const afterCb = stage === 'warmap' ? checkWarmapClear : undefined;
+    const afterCb = stage === 'warmap' ? checkWarmapClear
+      : stage === 'takhyeon_free' && id === 'jeongwonji' ? returnTakhyeonYubiToCamp : undefined;
     if (spend(DUEL_AP_COST)) startFreeBattle(id, afterCb, true, context);
     return;
   }
