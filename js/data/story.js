@@ -9,6 +9,22 @@ const STORY = {
   ],
 
   // 도원결의 직후 유비를 처음 찾아갔을 때 받는 첫 임무 설명.
+  takhyeon_market_alarm: [
+    {speaker:'장비',text:'형님, 저쪽 골목에서 사람들이 뛰어오고 있소!'},
+    {speaker:'주민',text:'황건적입니다! 골목에 아직 사람들이 남아 있어요!'},
+  ],
+  takhyeon_market_duel: [
+    {speaker:'등무',text:'이 장터는 우리가 접수했다! 목숨이 아깝거든 비켜라!'},
+    {speaker:'관우',text:'백성을 괴롭히는 게 네가 하는 일이냐? 관운장이 상대해 주겠소!'},
+  ],
+  takhyeon_market_tip: [
+    {speaker:'주민',text:'장군, 덕분에 모두 무사합니다! 등무의 두목 정원지는 남동쪽 숲에 숨어 있습니다.'},
+  ],
+  takhyeon_market_order: [
+    {speaker:'유비',text:'아우, 장터를 지켜주었구나. 정원지를 물리치면 이 고을도 한숨 돌릴 수 있겠네.'},
+    {speaker:'유비',text:'은신처는 지도에 표시해 두었네. 준비가 되면 그곳으로 가세.'},
+  ],
+
   act1_briefing: [
     { speaker: '유비', text: '아우, 왔는가.' },
     { speaker: '유비', text: '탁현에 황건적 무리가 날뛰고 있다 하네. 그 두목이 정원지라는 자라더군.' },

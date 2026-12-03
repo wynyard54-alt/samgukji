@@ -27,6 +27,7 @@ const SPRITE_MERCHANT = { key:'npc_merchant', fw:96, fh:96, sx:.67, sy:.70 };
 const SPRITE_ELDER = { key:'npc_elder', fw:96, fh:96, sx:.67, sy:.70 };
 
 const ROSTER = {
+  takhyeon_resident: { id:'takhyeon_resident', name:'주민', kind:'flavor', sprite:{key:'npc_woman',fw:96,fh:96,sx:.67,sy:.70} },
   habi_hanyun: { id:'habi_hanyun', name:'한윤', kind:'flavor', sprite:{key:'npc_scholar',fw:96,fh:96,sx:.67,sy:.70} },
   habi_muster_guard: { id:'habi_muster_guard', name:'병사', kind:'flavor', sprite:SPRITE_COALITION },
   habi_resident: { id:'habi_resident', name:'주민', kind:'flavor', sprite:SPRITE_ELDER },

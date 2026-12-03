@@ -310,6 +310,7 @@ function getObjectives() {
     };
     list.push(objectives[gs.flags.hanaePhase]);
   } else if (stage === 'takhyeon_free') {
+    if (gs.flags.takhyeonOpening === 'rescue') return ['장터 골목으로 가서 주민들을 구하라'];
     const jeongwonjiDone = ['recruited', 'resolved'].includes(gs.npcStatus['jeongwonji']);
     const goseungDone = ['recruited', 'resolved'].includes(gs.npcStatus['goseung']);
     if (!jeongwonjiDone && !gs.flags.act1Briefed) list.push('유비를 찾아가자');
@@ -432,9 +433,11 @@ function renderMinimap() {
   if (map && map.npcs) {
     const liveIds = new Set(MapView.liveNpcIds);
     ctx.fillStyle = '#3fcf5a';
-    for (const id of MINIMAP_QUEST_NPC_IDS) {
+    const questIds = stage === 'takhyeon_free' && GameState.flags.takhyeonOpening === 'rescue'
+      ? ['deungmu'] : MINIMAP_QUEST_NPC_IDS;
+    for (const id of questIds) {
       if (!liveIds.has(id)) continue;
-      const npc = map.npcs.find((n) => n.id === id);
+      const npc = MapView.npcPos(id);
       if (!npc) continue;
       const nx = (npc.x / Math.max(1, size.w)) * w;
       const ny = (npc.y / Math.max(1, size.h)) * h;
@@ -698,7 +701,7 @@ function updateHUD() {
 
 // ---------------- NPC interaction ----------------
 function isScriptedScenePlaying() {
-  return habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
+  return takhyeonOpeningBusy || habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
     (stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && !GameState.flags.sopaeInvasionResolved);
 }
 
@@ -2584,14 +2587,7 @@ function onApBlocked() {
 function goTakhyeonFree() {
   stage = 'takhyeon_free';
   showScreen('screen-explore');
-  MapView.load('takhyeon', {
-    onInteract: interactNPC,
-    spawnDeadlineAbsMonth: absMonth(DEADLINES.takhyeon, 12) + 1,
-    onAmbientInteract: runAmbientEvent,
-    onApSpent: updateHUD,
-    onApBlocked,
-    onStep: renderMinimap,
-  });
+  loadTakhyeon();
   updateHUD();
 }
 
@@ -4144,8 +4140,9 @@ document.querySelectorAll('.hero-card').forEach((card) => {
     }
     GameState.reset(card.dataset.hero);
     MAPS.pyeongwon.apMovement = false; // 이전 회차의 장순의 난 군세 이동모드가 남아있지 않도록 초기화
+    GameState.flags.takhyeonOpening = 'rescue';
     goTakhyeonFree();
-    Dialogue.show(STORY.intro, () => centerAlert('유비를 찾아가자.'));
+    Dialogue.show(STORY.intro, startTakhyeonMarket);
   };
 });
 
@@ -5401,7 +5398,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
   } else if (targetStage === 'changan') {
     loadChangan();
   } else if (targetStage === 'takhyeon_free') {
-    MapView.load('takhyeon', { ...opts, spawnDeadlineAbsMonth: absMonth(DEADLINES.takhyeon, 12) + 1, onAmbientInteract: runAmbientEvent });
+    loadTakhyeon();
   } else if (targetStage === 'pyeongwon_free') {
     MapView.load('pyeongwon', { ...opts, spawnDeadlineAbsMonth: pyeongwonDeadlineAbsMonth(), onAmbientInteract: runAmbientEvent });
   } else if (targetStage === 'camp') {
