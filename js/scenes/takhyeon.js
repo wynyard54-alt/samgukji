@@ -35,19 +35,31 @@ async function startTakhyeonMarket() {
   takhyeonOpeningBusy = true;
   MapView.lockMovement(true);
   const runners = [
-    ['takhyeon_resident',29,17,17],
-    ['takhyeon_fleeing_porter',32,17,16],
-    ['takhyeon_fleeing_child',34,17,15],
+    {id:'takhyeon_resident',x:29,y:17,endX:17,delay:0,stepMs:110},
+    {id:'takhyeon_fleeing_porter',x:32,y:18,endX:16,delay:180,stepMs:148},
+    {id:'takhyeon_fleeing_child',x:27,y:16,endX:16,delay:90,stepMs:95},
   ];
-  for (const [id,x,y] of runners) addHabiStoryPerson(id,x,y);
+  for (const {id,x,y} of runners) addHabiStoryPerson(id,x,y);
+  MapView.removeNpc('deungmu');
+  addHabiStoryPerson('deungmu',34,18);
   await bogyangTalk(STORY.takhyeon_market_alarm);
-  await bogyangPan(30,17);
-  await Promise.all(runners.map(async ([id,startX,y,endX],index) => {
-    await bogyangWait(index*240);
+  await bogyangPan(29,17);
+  const flee = runners.map(async ({id,x,y,endX,delay,stepMs}) => {
+    await bogyangWait(delay);
     await new Promise(resolve => MapView.walkNpcPath(id,
-      Array.from({length:startX-endX},(_,i)=>({x:startX-i-1,y})),
-      110,resolve,index === 1));
-  }));
+      Array.from({length:x-endX},(_,i)=>({x:x-i-1,y})),stepMs,resolve,id==='takhyeon_resident'));
+  });
+  const pursue = async () => {
+    await bogyangWait(540);
+    const path = [
+      {x:34,y:17},
+      ...Array.from({length:7},(_,i)=>({x:33-i,y:17})),
+      {x:27,y:16},
+      ...Array.from({length:6},(_,i)=>({x:26-i,y:16})),
+    ];
+    await new Promise(resolve => MapView.walkNpcPath('deungmu',path,155,resolve));
+  };
+  await Promise.all([...flee,pursue()]);
   MapView.removeNpc('takhyeon_fleeing_porter');
   MapView.removeNpc('takhyeon_fleeing_child');
   MapView.clearCameraFocus();

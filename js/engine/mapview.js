@@ -1370,6 +1370,9 @@ const MapView = (function () {
   // 정해진 좌표들을 따라 한 칸씩 걸어가는 모습을 보여준 뒤 콜백한다(예: 원술이
   // 순간이동으로 사라지는 대신 성문 안쪽으로 실제로 걸어 들어가는 연출). AI
   // 추적과 달리 경로를 스스로 계산하지 않고 그대로 재생만 하는 단순 스크립트용이다.
+  const SCRIPTED_WALK_SPEED = 0.7;
+  const SCRIPTED_ARRIVAL_HOLD_MS = 260;
+
   function walkNpcPath(id, path, stepMs, callback, follow = false) {
     const npc = liveNpcs.find((n) => n.id === id);
     walkFieldPath(npc,path,stepMs,callback,follow);
@@ -1382,7 +1385,8 @@ const MapView = (function () {
   function walkFieldPath(npc, path, stepMs, callback, follow) {
     if (!npc || !path?.length) { callback?.(); return; }
     const currentPlayer = player;
-    const duration = npcStepDuration(npc, stepMs);
+    const interval = Math.round(stepMs / SCRIPTED_WALK_SPEED);
+    const duration = Math.round(npcStepDuration(npc, stepMs) / SCRIPTED_WALK_SPEED);
     let step = 0;
     const tick = () => {
       if (player !== currentPlayer || (npc !== player && !liveNpcs.includes(npc))) return;
@@ -1391,12 +1395,12 @@ const MapView = (function () {
       if (follow) cameraFocus = {actor:npc};
       render();
       step++;
-      if (step < path.length) setTimeout(tick, stepMs);
+      if (step < path.length) setTimeout(tick, interval);
       else setTimeout(() => {
         if (player !== currentPlayer) return;
         if (cameraFocus?.actor === npc) cameraFocus = { x:npc.x, y:npc.y };
         if (callback) callback();
-      }, duration);
+      }, duration + SCRIPTED_ARRIVAL_HOLD_MS);
     };
     tick();
   }
