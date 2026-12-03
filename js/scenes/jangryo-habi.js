@@ -47,8 +47,8 @@ function habiObjectives() {
     case 'chase': return ['혼인 행렬을 따라잡아라', `이동 · ${GameState.flags.habiChaseSteps || 0} / 40걸음`];
     case 'return': return ['혼인 행렬을 데리고 남문 안으로 복귀하라'];
     case 'done': return ['혼인 행렬을 하비로 데려왔다','여포를 만나러 관청으로 가라'];
-    case 'sopae_muster': return ['출정 군세를 편성하고 여포에게 보고하라'];
-    case 'sopae_ready': return ['소패성으로 이동하라'];
+    case 'sopae_muster':
+    case 'sopae_ready': return [habiSopaeArmyReady() ? '소패성으로 이동하라' : '출정 군세를 편성하라'];
     case 'sopae_complete': return ['소패를 차지했다'];
     default: return ['여포를 찾아가 대화하라'];
   }
@@ -467,12 +467,19 @@ const HABI_SOPAE_COUNCIL = [
   ['jangpae',18,9], ['songheon',14,12], ['wisok',18,12],
 ];
 
+function habiSopaeArmyReady() {
+  return GameState.army?.commanderId === 'jangryo' && GameState.army.troop > 0;
+}
+
+function habiSopaeCouncilActive() {
+  return stage === 'jangryo_habi_taken' && ['sopae_muster','sopae_ready'].includes(habiPhase());
+}
+
 function habiSopaeProgressAction() {
-  if (habiPhase() === 'sopae_muster' && GameState.army?.commanderId === 'jangryo') return null;
-  return ({
-    sopae_muster:['군세 편성',prepareHabiSopaeArmy],
-    sopae_ready:['소패성으로 이동',departHabiSopaeSiege],
-  })[habiPhase()];
+  if (!habiSopaeCouncilActive()) return;
+  return habiSopaeArmyReady()
+    ? ['소패성으로 이동',departHabiSopaeSiege]
+    : ['소패 출진',prepareHabiSopaeArmy];
 }
 
 function loadHabiSopaeCouncil() {
@@ -481,13 +488,9 @@ function loadHabiSopaeCouncil() {
     onInteract:id => {
       if (habiSceneBusy || warUiBusy()) return;
       if (id === 'yeopo') {
-        if (habiPhase() === 'sopae_muster' && GameState.army?.commanderId === 'jangryo') {
-          reportHabiSopaeArmy();
-        } else if (habiPhase() === 'sopae_muster') {
-          prepareHabiSopaeArmy();
-        } else if (habiPhase() === 'sopae_ready') {
-          toast('소패성으로 이동할 준비가 끝났소.');
-        }
+        if (!habiSopaeCouncilActive()) return;
+        if (habiSopaeArmyReady()) toast('소패성으로 이동할 준비가 끝났소.');
+        else prepareHabiSopaeArmy();
       } else if (id === 'jingung' || GameState.recruited.includes(id)) interactRecruitedGeneral(id);
     },
     onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
@@ -529,22 +532,8 @@ function remindHabiSopaeCouncil() {
 }
 
 function prepareHabiSopaeArmy() {
-  if (habiPhase() !== 'sopae_muster' || habiSceneBusy || warUiBusy()) return;
-  if (GameState.army?.commanderId === 'jangryo' && GameState.army.troop > 0) {
-    toast('여포에게 군세 편성을 보고하시오.');
-    return;
-  }
-  openArmyBox(updateHUD,{excludeIds:['yeopo','gosun','jangpae','songheon','wisok']});
-}
-
-function reportHabiSopaeArmy() {
-  Dialogue.show(bogyangLines(
-    ['장료','주공, 출정할 군세를 편성했습니다.'],
-    ['여포','좋소. 전군, 소패로 출진한다!'],
-  ),() => {
-    GameState.flags.jangryoHabiPhase = 'sopae_ready';
-    updateHUD();
-  });
+  if (!habiSopaeCouncilActive() || habiSceneBusy || warUiBusy() || habiSopaeArmyReady()) return;
+  openArmyBox(departHabiSopaeSiege,{excludeIds:['yeopo','gosun','jangpae','songheon','wisok']});
 }
 
 function loadJangryoSopaeSiege() {
@@ -569,7 +558,7 @@ function loadJangryoSopaeSiege() {
 }
 
 async function departHabiSopaeSiege() {
-  if (habiPhase() !== 'sopae_ready' || habiSceneBusy || warUiBusy() || !(GameState.army?.troop > 0)) return;
+  if (!habiSopaeCouncilActive() || habiSceneBusy || warUiBusy() || !habiSopaeArmyReady()) return;
   habiSceneBusy = true;
   GameState.flags.jangryoSopaeSiege = 'approach';
   stage = 'jangryo_sopae_siege';
