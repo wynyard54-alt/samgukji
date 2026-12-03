@@ -832,6 +832,14 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 }
 #center-alert.hidden{ display:none; }
 
+#btn-habi-council {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  z-index:12; padding:10px 22px; border:1px solid #d7b76a;
+  border-radius:9px; background:var(--accent); color:#fff8ea;
+  font:inherit; font-weight:700; box-shadow:0 4px 14px #0006;
+}
+body:has(#dialogue-box:not(.hidden), #choice-box:not(.hidden)) #btn-habi-council { display:none; }
+
 /* 지금 불러온 파일이 실제로 몇 번째 배포본인지 눈으로 바로 확인하는 배지 -
    버그가 안 고쳐진 게 코드 문제인지, 그냥 캐시/인앱 브라우저가 옛날
    파일을 계속 물고 있는 건지를 추측 대신 확인하려고 둔다. 다른 UI를

@@ -1318,6 +1318,14 @@ const MapView = (function () {
     });
   }
 
+  function moveSceneNpcGroup(positions) {
+    for (const [id, {x,y}] of Object.entries(positions)) {
+      const npc = liveNpcs.find(n => n.id === id);
+      if (npc) moveFieldActor(npc,x,y,FOOT_STEP_MS);
+    }
+    render();
+  }
+
   function npcStepDuration(npc, interval) {
     const ally = GameState.allyArmy;
     const unitType = ally && ally.commanderId === npc.id ? ally.unitType : ROSTER[npc.id]?.unitType;
@@ -1961,7 +1969,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
+    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,
     get currentMapId(){return mapId;},
     get camera(){return {...camera};},

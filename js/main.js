@@ -472,7 +472,8 @@ function renderMinimap() {
   }
 
   if (stage === 'jangryo_habi_taken') {
-    const goal = habiPhase() === 'chase' ? MapView.npcPos(HABI_CART)
+    const goal = habiPhase() === 'done' && mapId === 'habi_river_city' ? {x:27,y:6}
+      : habiPhase() === 'chase' ? MapView.npcPos(HABI_CART)
       : ['welcome','return'].includes(habiPhase()) ? MapView.npcPos('yeopo') : null;
     if (goal) {
       ctx.fillStyle = '#5bbaf5';
@@ -584,6 +585,7 @@ function renderPlayerPanel() {
 
 function updateHUD() {
   const gs = GameState;
+  updateHabiCouncilEntrance();
   document.getElementById('screen-explore').classList.toggle('changan-crisis', stage === 'changan' && !!gs.flags.changanAlarm);
   // 소패 "장수 등용 (0/3)" 임무는 여러 갈래(일기토 등용/책사 친밀도 등용/
   // 포로 설득/간옹 재회 등)에서 완료될 수 있어, 매 갈래마다 따로 확인하는
@@ -6407,6 +6409,7 @@ window.addEventListener('resize', stopJoystick);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopJoystick();
 });
+document.getElementById('btn-habi-council').onclick = startHabiSopaeCouncil;
 document.getElementById('tp-action').onclick = () => {
   stopJoystick();
   if (!fieldControlsBlocked()) MapView.interactFacing();

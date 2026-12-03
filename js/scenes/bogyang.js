@@ -1049,7 +1049,7 @@ function loadJangryoHabiCity() {
     onApSpent:updateHUD,onApBlocked,onStep:stepHabiEpisode,onAmbientInteract:runAmbientEvent,
     freeFootMovement:() => ['chase','return'].includes(habiPhase()),
   });
-  if (habiPhase() !== 'chase' && habiPhase() !== 'return') addHabiStoryPerson('yeopo',25,6);
+  if (!['chase','return','done'].includes(habiPhase())) addHabiStoryPerson('yeopo',25,6);
   if (habiPhase() !== 'chase') addHabiStoryPerson('jingung',29,6);
   addHabiStoryPerson('sangin',25,10);
   if (stage === 'jangryo_habi_taken') {
@@ -1057,7 +1057,7 @@ function loadJangryoHabiCity() {
     if (habiPhase() === 'muster') placeHabiMusterNpcs();
     if (habiPhase() === 'chase') placeHabiChaseParty();
     if (habiPhase() === 'return') {
-      MapView.removeNpc('yeopo');
+      restoreHabiEscort();
       addHabiStoryPerson('yeopo',21,14);
       addHabiStoryPerson('jingyu',18,14);
     }

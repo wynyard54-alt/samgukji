@@ -318,15 +318,43 @@ function habiFormation(center, previous, returning = false) {
   };
 }
 
-function placeHabiChaseParty() {
-  const f = GameState.flags;
-  const index = f.habiCartIndex || 0;
-  const center = HABI_CART_PATH[index];
-  const previous = HABI_CART_PATH[Math.max(0,index-1)];
-  for (const [id, point] of Object.entries(habiFormation(center,previous))) {
+function placeHabiParty(positions, following) {
+  for (const [id,point] of Object.entries(positions)) {
     MapView.addNpc(id,{...point,label:id === HABI_CART ? '혼인 행렬' : '',
-      sceneProp:id === HABI_CART ? 'habiWeddingCart' : null,passThrough:id !== HABI_CART,personOnly:true,fixed:true});
+      sceneProp:id === HABI_CART ? 'habiWeddingCart' : null,
+      passThrough:following || id !== HABI_CART,personOnly:true,fixed:true});
   }
+}
+
+function placeHabiChaseParty() {
+  const index = GameState.flags.habiCartIndex || 0;
+  placeHabiParty(habiFormation(HABI_CART_PATH[index],HABI_CART_PATH[Math.max(0,index-1)]),false);
+}
+
+function habiEscortFormation(center, previous) {
+  const positions = habiFormation(center,previous,true);
+  const {tiles} = MAPS.habi_river_city;
+  for (const [id,point] of Object.entries(positions)) {
+    if (![0,1].includes(tiles[point.y]?.[point.x])) positions[id] = [0,1].includes(tiles[previous.y]?.[previous.x]) ? previous : center;
+  }
+  return positions;
+}
+
+function restoreHabiEscort() {
+  const trail = GameState.flags.habiEscortTrail;
+  if (trail) placeHabiParty(habiEscortFormation(trail.cart,trail.previous),true);
+}
+
+function stepHabiEscort() {
+  const trail = GameState.flags.habiEscortTrail;
+  // v308 이전 저장본은 이미 행렬이 성문 안에 도착해 있다.
+  if (!trail) return;
+  const {x,y} = MapView.playerPos;
+  trail.steps.push({x,y});
+  if (trail.steps.length <= 2) return;
+  trail.previous = trail.cart;
+  trail.cart = trail.steps.shift();
+  MapView.moveSceneNpcGroup(habiEscortFormation(trail.cart,trail.previous));
 }
 
 async function startHabiChase() {
@@ -343,11 +371,6 @@ async function startHabiChase() {
   endHabiScene();
 }
 
-async function walkHabiParty(points, previous) {
-  const poses = points.map((point,i) => habiFormation(point,points[i-1] || previous,true));
-  await Promise.all(Object.keys(poses[0]).map(id => habiWalk(id,poses.map(p => p[id]),130,id === HABI_CART)));
-}
-
 async function checkHabiCartContact() {
   if (habiSceneBusy || habiPhase() !== 'chase' || !isBesideHabiCart()) return;
   const cart = MapView.npcPos(HABI_CART);
@@ -355,10 +378,11 @@ async function checkHabiCartContact() {
   MapView.lockMovement(true);
   await bogyangTalk(HABI_EPISODE.stop);
   const f = GameState.flags;
-  const points = HABI_CART_PATH.slice(0,f.habiCartIndex+1).reverse().slice(1);
-  await walkHabiParty([...points,{x:20,y:17},{x:20,y:16}],cart);
+  const {x,y} = MapView.playerPos;
+  f.habiEscortTrail = {cart,previous:{x:2*cart.x-x,y:2*cart.y-y},steps:[{x,y}]};
   f.jangryoHabiPhase = 'return';
-  for (const id of [HABI_CART,'songheon','wisok','habi_hanyun','habi_cart_attendant','habi_cart_attendant2']) MapView.removeNpc(id);
+  for (const id of Object.keys(habiFormation(cart,cart))) MapView.removeNpc(id);
+  restoreHabiEscort();
   MapView.removeNpc('yeopo');
   addHabiStoryPerson('yeopo',21,14);
   addHabiStoryPerson('jingyu',18,14);
@@ -391,7 +415,12 @@ async function stepHabiEpisode() {
     }
     return;
   }
-  if (habiPhase() === 'return') { checkHabiReturn(); return; }
+  if (habiPhase() === 'return') {
+    stepHabiEscort();
+    checkHabiReturn();
+    return;
+  }
+  updateHabiCouncilEntrance();
   if (habiPhase() !== 'chase') return;
   const f = GameState.flags;
   f.habiChaseSteps++;
@@ -417,10 +446,14 @@ async function stepHabiEpisode() {
 async function checkHabiReturn() {
   if (habiSceneBusy || habiPhase() !== 'return') return;
   const {x,y} = MapView.playerPos;
-  if (y < 14 || y > 15 || x < 19 || x > 20) return;
+  if (y < 13 || y > 15 || x < 19 || x > 20) return;
+  const cart = GameState.flags.habiEscortTrail?.cart;
+  if (cart && (cart.y > 16 || cart.x < 19 || cart.x > 20)) return;
   habiSceneBusy = true;
   MapView.lockMovement(true);
+  await bogyangWait(400);
   await bogyangTalk(HABI_EPISODE.success);
+  delete GameState.flags.habiEscortTrail;
   GameState.flags.jangryoHabiPhase = 'done';
   GameState.addFame(20);
   loadJangryoHabiCity();
@@ -437,7 +470,6 @@ const HABI_SOPAE_COUNCIL = [
 function habiSopaeProgressAction() {
   if (habiPhase() === 'sopae_muster' && GameState.army?.commanderId === 'jangryo') return null;
   return ({
-    done:['관청으로',startHabiSopaeCouncil],
     sopae_muster:['군세 편성',prepareHabiSopaeArmy],
     sopae_ready:['소패성으로 이동',departHabiSopaeSiege],
   })[habiPhase()];
@@ -463,8 +495,19 @@ function loadHabiSopaeCouncil() {
   for (const [id,x,y] of HABI_SOPAE_COUNCIL) addHabiStoryPerson(id,x,y);
 }
 
+function atHabiCouncilEntrance() {
+  if (stage !== 'jangryo_habi_taken' || MapView.currentMapId !== 'habi_river_city' ||
+      habiPhase() !== 'done' || habiSceneBusy) return false;
+  const {x,y} = MapView.playerPos;
+  return Math.abs(x-27)+Math.abs(y-6) <= 1;
+}
+
+function updateHabiCouncilEntrance() {
+  document.getElementById('btn-habi-council').hidden = !atHabiCouncilEntrance();
+}
+
 async function startHabiSopaeCouncil() {
-  if (stage !== 'jangryo_habi_taken' || habiPhase() !== 'done' || habiSceneBusy || warUiBusy()) return;
+  if (!atHabiCouncilEntrance() || warUiBusy()) return;
   habiSceneBusy = true;
   MapView.lockMovement(true);
   loadHabiSopaeCouncil();
