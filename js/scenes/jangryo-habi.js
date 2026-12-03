@@ -566,7 +566,6 @@ async function departHabiSopaeSiege() {
   MapView.lockMovement(true);
   MapView.setPlayerPos(21,26,'up');
   updateHUD();
-  await bogyangTalk(STORY.sopae_horse_seizure);
   placeSopaeSiegeArmies(true,true);
   await bogyangPan(19,22);
   await Promise.all(SOPAE_SIEGE_FORMATION.filter(army=>army.id !== 'jangryo').map(army =>
