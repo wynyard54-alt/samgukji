@@ -72,12 +72,12 @@ function fightTakhyeonMarket() {
   if (takhyeonOpeningBusy || Dialogue.isActive() || GameState.flags.takhyeonOpening !== 'rescue') return;
   takhyeonOpeningBusy = true;
   MapView.lockMovement(true);
-  Dialogue.show(STORY.takhyeon_market_duel,() => {
+  const startDuel = (guide) => {
     const enemy = ROSTER.deungmu;
     Battle.start({
       player:GameState.heroData(),
       enemy:{...enemy,stats:{...enemy.stats,atk:46,def:40}},
-      goal:'공격으로 싸우고, 방어로 버티세요. 기력이 차면 필살공격을 쓸 수 있습니다.',
+      guide:guide ? STORY.takhyeon_duel_guide : undefined,
       onEnd:({outcome,playerHp}) => {
         if (outcome !== 'win') {
           showChoice('등무에게 밀렸다. 골목 입구에서 다시 도전하자.',[
@@ -93,6 +93,28 @@ function fightTakhyeonMarket() {
         finishTakhyeonMarket();
       },
     });
+  };
+  Dialogue.show(STORY.takhyeon_market_duel, () => {
+    if (GameState.flags.takhyeonDuelGuideSeen) {
+      startDuel(false);
+      return;
+    }
+    const choose = guide => {
+      GameState.flags.takhyeonDuelGuideSeen = true;
+      if (!guide) { startDuel(false); return; }
+      Dialogue.show([{
+        speaker:'마대',
+        text:`먼저 일기토를 걸면 보통 행동력 ${DUEL_AP_COST}을 씁니다. 상대가 먼저 건 일기토를 수락하거나, 지금처럼 이야기에서 바로 시작할 때는 행동력이 들지 않습니다.`,
+      }], () => startDuel(true));
+    };
+    Dialogue.show([{
+      speaker:'마대',
+      text:'장군, 일기토에 들어가기 전에 규칙을 설명해 드릴까요?',
+      choices:[
+        {label:'설명을 듣는다',cb:() => choose(true)},
+        {label:'설명을 생략한다',cb:() => choose(false)},
+      ],
+    }]);
   });
 }
 

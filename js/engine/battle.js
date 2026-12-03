@@ -359,7 +359,9 @@ const Battle = (function () {
     onEnd = opts.onEnd;
     exhibition = !!opts.exhibition;
     resultLabel = opts.resultLabel;
-    locked = exhibition;
+    locked = exhibition || !!opts.guide;
+    actionsEl.inert = !!opts.guide;
+    screen.classList.toggle('duel-guide', !!opts.guide);
     actionsEl.classList.toggle('hidden', exhibition);
     screen.classList.toggle('night-duel', !!opts.night);
     screen.classList.toggle('sopae-duel', exhibition || !!opts.night);
@@ -370,6 +372,17 @@ const Battle = (function () {
     render();
     BattleEvents.emit('battleStart', { player: p.data, enemy: e.data, playerMaxHp: p.maxHp, enemyMaxHp: e.maxHp });
     emitStatus();
+    if (opts.guide) {
+      Dialogue.show(opts.guide, () => {
+        delete actionsEl.dataset.guideAction;
+        actionsEl.inert = false;
+        screen.classList.remove('duel-guide');
+        locked = false;
+        render();
+      }, line => {
+        actionsEl.dataset.guideAction = line.action || '';
+      });
+    }
   }
 
   async function showExhibition(opts) {
@@ -421,14 +434,14 @@ const Battle = (function () {
 
   actionsEl.addEventListener('click', (ev) => {
     const btn = ev.target.closest('button');
-    if (exhibition || !btn || btn.disabled) return;
+    if (exhibition || locked || !btn || btn.disabled) return;
     if (btn.dataset.action === 'ultimate') { openSkillMenu(); return; }
     resolveRound(btn.dataset.action);
   });
 
   const KEY_ACTION = { '1': 'attack', '2': 'defend', '3': 'skill', '4': 'ultimate' };
   window.addEventListener('keydown', (ev) => {
-    if (exhibition || screen.classList.contains('hidden')) return;
+    if (exhibition || locked || screen.classList.contains('hidden')) return;
     if (!skillMenu.classList.contains('hidden')) {
       if (ev.key === 'Escape') { closeSkillMenu(); return; }
       const idx = Number(ev.key) - 1;

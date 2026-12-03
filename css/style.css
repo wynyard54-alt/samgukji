@@ -1332,3 +1332,30 @@ body:has(#dialogue-box:not(.hidden), #choice-box:not(.hidden)) #btn-habi-council
   #strategy-banner[data-grade] span { animation: none; }
   #strategy-banner[data-grade="S"] span::after { display: none; }
 }
+
+#dialogue-box:has(#dialogue-options:not([hidden])) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:4px 16px;
+}
+#dialogue-box:has(#dialogue-options:not([hidden])) #dialogue-name { grid-column:1; justify-self:start; }
+#dialogue-box:has(#dialogue-options:not([hidden])) #dialogue-next { display:none; }
+#dialogue-options { grid-area:1 / 2 / span 2; display:grid; gap:5px; }
+#dialogue-options[hidden] { display:none; }
+#dialogue-options button {
+  background:#fff4dc; color:#302518; border:1px solid #ae8951; border-radius:7px;
+  padding:6px 10px; font:inherit; font-size:13px; cursor:pointer;
+}
+#dialogue-options button:first-child { background:#394328; color:#fff4db; }
+body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
+#battle-actions[data-guide-action="attack"] [data-action="attack"],
+#battle-actions[data-guide-action="defend"] [data-action="defend"],
+#battle-actions[data-guide-action="skill"] [data-action="skill"],
+#battle-actions[data-guide-action="ultimate"] [data-action="ultimate"] {
+  background:#6d4a1f; color:#fff5ce; outline:3px solid #ffdc87;
+  box-shadow:0 0 17px #ffe5a189;
+}
+@media (max-width:680px) {
+  body:has(#battle-screen.duel-guide) #dialogue-box { bottom:106px; }
+}

@@ -4,7 +4,7 @@ const RenewalPortraits = (() => {
     여포:'yeopo', 고순:'gosun', 진궁:'jingung', 이숙:'isuk',
     공손찬:'gongsonchan', 원소:'wonso', 손견:'songyeon',
     조조:'jojo', 화웅:'hwaung', 도겸:'dogyeom',
-    미축:'michuk', 동탁:'dongtak', 허저:'heojeo',
+    미축:'michuk', 동탁:'dongtak', 허저:'heojeo', 마대:'madae',
   };
   function url(id) {
     const revision = id === 'yeopo' || id === 'jangryo' ? '?v=3' : '';
@@ -90,6 +90,7 @@ const Dialogue = (function () {
   const portrait = document.getElementById('dialogue-portrait');
   const nameEl = document.getElementById('dialogue-name');
   const textEl = document.getElementById('dialogue-text');
+  const optionsEl = document.getElementById('dialogue-options');
   const nextHint = document.getElementById('dialogue-next');
   const viewport = document.getElementById('explore-viewport');
   const sceneEl = document.getElementById('scene-illustration');
@@ -98,6 +99,7 @@ const Dialogue = (function () {
   let queue = [];
   let idx = 0;
   let onDone = null;
+  let onLine = null;
   let active = false;
   let autoLocked = false; // line.holdMs로 자동 노출 중인 대사는 클릭/Enter로 넘길 수 없게 막는다
   let autoTimer = null;
@@ -111,10 +113,11 @@ const Dialogue = (function () {
     if (history.length > HISTORY_MAX) history.shift();
   }
 
-  function show(lines, cb) {
+  function show(lines, cb, onRenderLine) {
     queue = lines;
     idx = 0;
     onDone = cb || null;
+    onLine = onRenderLine;
     active = true;
     clearAutoTimer();
     autoLocked = false;
@@ -176,6 +179,19 @@ const Dialogue = (function () {
     nameEl.dataset.kind = line.speaker === '내레이션' ? 'narration' : 'speech';
     textEl.textContent = line.text;
     recordHistory(line);
+    optionsEl.hidden = !line.choices?.length;
+    optionsEl.replaceChildren();
+    for (const choice of line.choices || []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = choice.label;
+      button.onclick = event => {
+        event.stopPropagation();
+        close(choice.cb);
+      };
+      optionsEl.appendChild(button);
+    }
+    onLine?.(line);
     setScene(line.scene);
     CoalitionMap.show(line.coalitionBeat);
     clearAutoTimer();
@@ -193,26 +209,29 @@ const Dialogue = (function () {
       }, waitMs);
     } else {
       autoLocked = false;
-      nextHint.textContent = idx < queue.length - 1 ? '계속' : '닫기';
+      nextHint.textContent = line.choices ? '' : idx < queue.length - 1 ? '계속' : '닫기';
+      optionsEl.querySelector('button')?.focus({preventScroll:true});
     }
   }
 
+  function close(callback = onDone) {
+    active = false;
+    onDone = onLine = null;
+    box.classList.add('hidden');
+    box.classList.remove('fading');
+    optionsEl.hidden = true;
+    optionsEl.replaceChildren();
+    setScene(null);
+    CoalitionMap.show(null);
+    callback?.();
+  }
+
   function advance() {
-    if (!active || autoLocked) return;
+    if (!active || autoLocked || !optionsEl.hidden) return;
     clearAutoTimer();
     idx++;
-    if (idx >= queue.length) {
-      active = false;
-      box.classList.add('hidden');
-      box.classList.remove('fading');
-      setScene(null);
-      CoalitionMap.show(null);
-      const cb = onDone;
-      onDone = null;
-      if (cb) cb();
-      return;
-    }
-    render();
+    if (idx >= queue.length) close();
+    else render();
   }
 
   box.addEventListener('click', advance);
@@ -220,6 +239,7 @@ const Dialogue = (function () {
   window.addEventListener('keydown', (ev) => {
     if (!active) return;
     if (ev.key === 'Enter' || ev.key === ' ') {
+      if (ev.target instanceof Node && optionsEl.contains(ev.target)) return;
       ev.preventDefault();
       // 이 키 입력은 "대화를 닫는다"로만 처리한다. stopImmediatePropagation을 안 하면
       // advance()가 대화를 닫아 Dialogue.isActive()가 곧장 false가 되고, 같은 키 입력을

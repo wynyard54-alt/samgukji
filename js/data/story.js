@@ -17,6 +17,15 @@ const STORY = {
     {speaker:'등무',text:'이 장터는 우리가 접수했다! 목숨이 아깝거든 비켜라!'},
     {speaker:'관우',text:'백성을 괴롭히는 게 네가 하는 일이냐? 관운장이 상대해 주겠소!'},
   ],
+  takhyeon_duel_guide: [
+    {speaker:'마대',text:'일기토에서 공격은 피해량, 방어는 최대 체력과 받는 피해, 속도는 누가 먼저 행동하는지에 영향을 줍니다.'},
+    {speaker:'마대',action:'attack',text:'공격중시는 기본 공격을 하고 기력을 10 얻습니다.'},
+    {speaker:'마대',action:'defend',text:'방어중시는 그 합에 받는 피해를 줄이고 기력을 30 얻습니다.'},
+    {speaker:'마대',action:'skill',text:'회복중시는 최대 체력의 10%를 회복하고 기력을 15 얻습니다.'},
+    {speaker:'마대',action:'ultimate',text:'필살공격은 기력을 소모해 강력한 공격을 펼칩니다. 필요한 기력은 기술마다 다릅니다.'},
+    {speaker:'마대',text:'주군과 훈련하다 보면 능력이 성장하고, 일정 조건을 채웠을 때 새 필살기를 배울 수 있습니다.'},
+    {speaker:'마대',text:'그럼 무운을 빕니다.'},
+  ],
   takhyeon_market_tip: [
     {speaker:'주민',text:'장군, 덕분에 모두 무사합니다! 등무의 두목 정원지는 남동쪽 숲에 숨어 있습니다.'},
   ],
