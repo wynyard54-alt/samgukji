@@ -1014,7 +1014,7 @@ const MapView = (function () {
     // 얼굴에 이름표가 겹쳐 보였다.
     if (n.sceneArmy) {
       drawTag(x,worldY(n.y)-20,n.label,'#40372c');
-    } else if (GameState.npcStatus[n.id] === 'recruited') {
+    } else if (GameState.npcStatus[n.id] === 'recruited' && n.id !== GameState.allyArmy?.commanderId) {
       drawTag(x, worldY(n.y)-20, `${rd.name} · ${scholar ? '모병' : '훈련'}`, '#2f4d33');
     } else if (n._atResidence) {
       drawTag(x, worldY(n.y)-20, n._label || `${rd.name}의 집`, '#72542f');
@@ -1030,8 +1030,8 @@ const MapView = (function () {
       const baseLabel = n.label || rd.name;
       const label = n.labelFromArmy ? n.labelFromArmy() : (n.formation || n.personOnly) ? baseLabel : (rd.kind === 'enemy' && rd.troop != null)
         ? `${baseLabel} · 병${rd.troop} · 무${enemyArmyGrade(rd)} · 지${gradeFor(rd.stats.int, JIRYEOK_GRADES)}`
-        : (n.id === 'yubi' && GameState.allyArmy)
-          ? `${baseLabel} · 병${GameState.allyArmy.troop} · 무${warArmyGrade({ commanderId:'yubi', army:GameState.allyArmy })} · 지${gradeFor(GameState.allyArmy.deputy && ROSTER[GameState.allyArmy.deputy] ? ROSTER[GameState.allyArmy.deputy].stats.int : 0, JIRYEOK_GRADES)}`
+        : (n.id === GameState.allyArmy?.commanderId)
+          ? `${baseLabel} · 병${GameState.allyArmy.troop} · 무${warArmyGrade({ commanderId:n.id, army:GameState.allyArmy })} · 지${gradeFor(GameState.allyArmy.deputy && ROSTER[GameState.allyArmy.deputy] ? ROSTER[GameState.allyArmy.deputy].stats.int : 0, JIRYEOK_GRADES)}`
           : baseLabel;
       drawTag(x, worldY(n.y)-20, label, '#40372c');
       drawDamageFloat(n.id, x, worldY(n.y)-35);
@@ -1869,8 +1869,8 @@ const MapView = (function () {
     if (rd.kind === 'enemy' && rd.troop != null) {
       return `${baseLabel} · 병${rd.troop} · 무${enemyArmyGrade(rd)} · 지${gradeFor(rd.stats.int, JIRYEOK_GRADES)}`;
     }
-    if (n.id === 'yubi' && GameState.allyArmy) {
-      return `${baseLabel} · 병${GameState.allyArmy.troop} · 무${warArmyGrade({ commanderId:'yubi', army:GameState.allyArmy })} · 지${gradeFor(GameState.allyArmy.deputy && ROSTER[GameState.allyArmy.deputy] ? ROSTER[GameState.allyArmy.deputy].stats.int : 0, JIRYEOK_GRADES)}`;
+    if (n.id === GameState.allyArmy?.commanderId) {
+      return `${baseLabel} · 병${GameState.allyArmy.troop} · 무${warArmyGrade({ commanderId:n.id, army:GameState.allyArmy })} · 지${gradeFor(GameState.allyArmy.deputy && ROSTER[GameState.allyArmy.deputy] ? ROSTER[GameState.allyArmy.deputy].stats.int : 0, JIRYEOK_GRADES)}`;
     }
     return baseLabel;
   }

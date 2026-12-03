@@ -33,6 +33,17 @@ const CoalitionMap = (() => {
     ['wonsul','wan',[58.2,41.7],[60.5,41],[55.3,40.6],null],
     ['dongtak','nakyang',[51,32.7],[53,32.8],null,null],
   ];
+  // 대지도에 따로 표시되지 않는 기도·갈석·준산은 주변 지형에 전선 위치를 표시한다.
+  const nangyaFronts = [
+    ['서주','장훈','여포',[74.8,35.9],[75.6,39.5]],
+    ['소패','교유','고순',[69.8,35.5],[68.4,33.7]],
+    ['기도','진기','진궁',[73.5,32.5],[72.4,30.7]],
+    ['낭야','뇌박','장료·장패',[77.0,34.4],[77.6,35.5]],
+    ['갈석','진란','송헌·위속',[79.8,30.4],[78.3,28.4]],
+    ['하비','한섬',null,[73.2,38.1]],
+    ['준산','양봉',null,[65.8,41]],
+  ];
+
   function point(id) {
     const {x,y} = WORLDMAP_LOCATIONS.find(loc => loc.id === id);
     return [x,y];
@@ -43,33 +54,58 @@ const CoalitionMap = (() => {
     parent.appendChild(el);
     return el;
   }
-  function show(beat) {
+  function landmark(name, [x,y]) {
+    const group = add('g',{transform:`translate(${x*10} ${y*7.5})`},markers);
+    add('rect',{x:-2,y:-2,width:4,height:4,fill:'#f6d398'},group);
+    add('text',{y:11,'text-anchor':'middle'},group).textContent = name;
+  }
+
+  function token(faction, name, route, compact = false, facingLeft = false) {
+    const group = add('g',{},markers);
+    const marker = compact ? add('g',{transform:'scale(.72)'},group) : group;
+    add('ellipse',{cx:0,cy:0,rx:6,ry:2.8,fill:'#705333',stroke:'#edc994'},marker);
+    add('path',{d:'M0 0V-19',stroke:'#f2cf91','stroke-width':1.5},marker);
+    add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',fill:WORLDMAP_FACTION_COLORS[faction],stroke:'#261e19','stroke-width':.7},marker);
+    add('text',{x:facingLeft?-3:15,y:-12,'text-anchor':facingLeft?'end':'start'},marker).textContent = name;
+    return {group,route};
+  }
+
+  function show(beat, nangyaBeat) {
     cancelAnimationFrame(frame);
-    map.toggleAttribute('hidden', beat == null);
+    map.toggleAttribute('hidden', beat == null && !nangyaBeat);
     markers.replaceChildren();
-    if (beat == null) return;
+    if (beat == null && !nangyaBeat) return;
+    map.setAttribute('viewBox',nangyaBeat ? '606 194 258 154' : '390 66 420 294');
+    map.classList.toggle('nangya-campaign',!!nangyaBeat);
     const actors = [];
-    for (const id of ['jangan','nakyang','hogwan']) {
-      const [x,y] = point(id);
-      const group = add('g',{transform:`translate(${x*10} ${y*7.5})`},markers);
-      add('rect',{x:-2,y:-2,width:4,height:4,fill:'#f6d398'},group);
-      add('text',{y:12,'text-anchor':'middle'},group).textContent = WORLDMAP_LOCATIONS.find(loc => loc.id === id).name;
-    }
-    for (const [faction,origin,via,gate,capital,destination] of armies) {
-      const start = Array.isArray(origin) ? origin : point(origin);
-      const west = point('jangan');
-      const marches = faction === 'dongtak'
-        ? [[gate,gate],[gate,via,west],[west,west],[west,west]]
-        : [[start,via,gate],[gate,capital],[capital,via,destination || start],[destination || start,destination || start]];
-      const group = add('g',{},markers);
-      add('ellipse',{cx:0,cy:0,rx:6,ry:2.8,fill:'#705333',stroke:'#edc994'},group);
-      add('path',{d:'M0 0V-19',stroke:'#f2cf91','stroke-width':1.5},group);
-      add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',fill:WORLDMAP_FACTION_COLORS[faction],stroke:'#261e19','stroke-width':.7},group);
-      add('text',{x:15,y:-12},group).textContent = WORLDMAP_FACTION_NAMES[faction];
-      actors.push({group,route:marches[beat]});
+    if (nangyaBeat) {
+      const sujun = point('sujun');
+      const habi = point('habi');
+      landmark('수춘',sujun);
+      for (const [name,enemy,ally,front,position] of nangyaFronts) {
+        landmark(name,front);
+        const approach = [front[0]-.75,front[1]+.9];
+        const route = nangyaBeat === 'invasion'
+          ? [sujun,[(sujun[0]+approach[0])/2,(sujun[1]+approach[1])/2+.5],approach]
+          : [approach,approach];
+        actors.push(token('wonsul',enemy,route,true,true));
+        if (nangyaBeat === 'defense' && ally) actors.push(token('yeopo',ally,[habi,position],true));
+      }
+    } else {
+      for (const id of ['jangan','nakyang','hogwan']) {
+        landmark(WORLDMAP_LOCATIONS.find(loc => loc.id === id).name,point(id));
+      }
+      for (const [faction,origin,via,gate,capital,destination] of armies) {
+        const start = Array.isArray(origin) ? origin : point(origin);
+        const west = point('jangan');
+        const marches = faction === 'dongtak'
+          ? [[gate,gate],[gate,via,west],[west,west],[west,west]]
+          : [[start,via,gate],[gate,capital],[capital,via,destination || start],[destination || start,destination || start]];
+        actors.push(token(faction,WORLDMAP_FACTION_NAMES[faction],marches[beat]));
+      }
     }
     const startTime = performance.now();
-    const duration = beat === 3 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1650;
+    const duration = beat === 3 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : nangyaBeat ? 2350 : 1650;
     function update(now) {
       const t = duration ? Math.min(1,(now-startTime)/duration) : 1;
       for (const {group,route} of actors) {
@@ -193,7 +229,7 @@ const Dialogue = (function () {
     }
     onLine?.(line);
     setScene(line.scene);
-    CoalitionMap.show(line.coalitionBeat);
+    CoalitionMap.show(line.coalitionBeat,line.nangyaBeat);
     clearAutoTimer();
     snapVisible(box);
     snapVisible(sceneEl);

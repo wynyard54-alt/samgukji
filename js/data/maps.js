@@ -1105,3 +1105,27 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
     ].map(([archetype,x,y,palette]) => ({ archetype,x,y,palette,wander:2,roadOnly:true })),
   };
 })();
+
+// 낭야 · 양쪽 산등성이 사이로 난 남북 평야.
+{
+  const width = 36, height = 24;
+  const tiles = makeGrid(width,height,0);
+  for (let y=0; y<height; y++) {
+    const left = [6,6,7,8,8,7,6,7][Math.floor(y/3)];
+    const right = [28,28,27,26,27,28,28,27][Math.floor(y/3)];
+    rectFill(tiles,0,y,left,y,4);
+    rectFill(tiles,right,y,width-1,y,4);
+    rectFill(tiles,17,y,18,y,1);
+  }
+  MAPS.nangya = {
+    name:'낭야 방어전', width,height,tiles,apMovement:true,backgroundKey:'nangya_overview',
+    playerStart:{x:15,y:6}, camera:{viewportW:800,viewportH:480},
+    npcs:[
+      {id:'jangpae',x:20,y:6,label:'장패군'},
+      {id:'ipung',x:11,y:15},
+      {id:'yanggang',x:24,y:15},
+      {id:'akchwi',x:16,y:19},
+      {id:'noebak',x:19,y:17},
+    ],
+  };
+}

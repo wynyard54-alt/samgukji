@@ -193,7 +193,7 @@ function currentTerritoryIds() {
   if (stage === 'changan') return GameState.flags.changanAlarm ? [] : ['jangan'];
   if (stage === 'hanae') return GameState.flags.hanaeRecruitOpen ? ['hanae'] : [];
   if (stage === 'jangryo_sopae') return ['sopae'];
-  if (stage === 'jangryo_habi_taken' || stage === 'jangryo_sopae_siege') {
+  if (stage === 'jangryo_habi_taken' || stage === 'jangryo_sopae_siege' || isNangyaBattle()) {
     return GameState.flags.habiSopaeCaptured ? ['habi','sopae'] : ['habi'];
   }
   if (stage === 'jangryo_habi') return [];
@@ -262,6 +262,7 @@ const LOCATION_NAMES = {
   habi: '하비성 관청',
   habi_river_city: '하비성',
   hoenam: '회남 벌판',
+  nangya: '낭야 방어전',
   hoesu: '회수평야',
   sopae: '소패성',
   changan: '장안 · 도성',
@@ -365,7 +366,9 @@ function getObjectives() {
     list.push('손견을 찾아가 이야기를 나누자 (화웅과의 결전으로 이어진다)');
   } else if (stage === 'warmap') {
     const mapId = MapView.currentMapId;
-    if (mapId === 'hoenam') {
+    if (mapId === 'nangya') {
+      list.push('원술군을 격퇴하라 · 장료군 전멸 시 패배');
+    } else if (mapId === 'hoenam') {
       const done = (id) => ['resolved', 'routed', 'recruited', 'fled', 'captured'].includes(gs.npcStatus[id]);
       if (!done('giryeong')) list.push('관우군: 기령의 군세를 격파하라');
       if (!done('gyoyu')) list.push('유비군: 교유의 군세를 격파하라');
@@ -1519,7 +1522,7 @@ function inAttackRange(a, b, range) {
 // 사거리 판정(resolveArmyBattle)처럼 "관우군이든 유비군이든" 위치가
 // 필요한 곳에서 이 함수 하나로 both를 처리한다.
 function mapPosOf(id) {
-  return id === GameState.mainHero ? MapView.playerPos : stage === 'bogyang' ? MapView.npcPos(id) : npcMapPos(id);
+  return id === GameState.mainHero ? MapView.playerPos : (stage === 'bogyang' || isNangyaBattle()) ? MapView.npcPos(id) : npcMapPos(id);
 }
 function shuffled(arr) {
   const a = arr.slice();
@@ -2180,11 +2183,18 @@ const STRATEGY_AP_COST = 1;
 // 자동으로) 이어서 싸울 수 있다는 뜻이다.
 function resolveArmyBattle(id, opts) {
   opts = opts || {};
-  const onComplete = opts.onComplete || (() => {});
+  const nangya = isNangyaBattle();
+  const complete = opts.onComplete || (() => {});
+  const onComplete = outcome => nangya ? checkNangyaBattle(()=>complete(outcome)) : complete(outcome);
   const rd = ROSTER[id];
   const ctx = opts.commanderId ? {army:armyFor(opts.commanderId),commanderId:opts.commanderId} : resolveWarArmy(rd);
   if (!ctx?.army?.troop) { toast(`${rd.name}과(와) 싸우려면 먼저 맞설 군세를 편성해야 합니다.`); return; }
   if (!opts.freeAction && !spendCombatAP(ARMY_BATTLE_AP_COST)) return;
+  if (nangya && !GameState.flags.nangyaFirstClash) {
+    GameState.flags.nangyaFirstClash = true;
+    Dialogue.show(NANGYA_FIRST_CLASH,()=>resolveArmyBattle(id,{...opts,freeAction:true,commanderId:ctx.commanderId}));
+    return;
+  }
   if (opts.initiator === 'enemy' && engagementBudget >= STRATEGY_AP_COST && maybeEnemyCastsStrategy(rd,ctx)) {
     engagementBudget -= STRATEGY_AP_COST;
   }
@@ -2304,6 +2314,7 @@ function resolveArmyBattle(id, opts) {
     }
     if (playerDown) MapView.removeNpc(playerKey);
     MapView.render();
+    if (nangya) onComplete({concluded:enemyDown || playerDown,enemyDown,playerDown});
     return;
   }
   updateHUD();
@@ -2328,7 +2339,7 @@ function resolveArmyBattle(id, opts) {
       return;
     }
     if (enemyDown && wasGuaranteedCapture) {
-      captureCommander(id, () => { if (stage === 'warmap') checkWarmapClear(); onComplete({ concluded: true, enemyDown, playerDown }); });
+      captureCommander(id, () => { if (stage === 'warmap' && !nangya) checkWarmapClear(); onComplete({ concluded: true, enemyDown, playerDown }); });
     } else if (enemyDown) {
       Dialogue.show([{ speaker: '내레이션', text: `${rd.name}의 군세가 완전히 무너졌다! (아군 병력 ${army.troop}명 남음)` }], () => {
         // 포획(guaranteedCapture)이 아니라 그냥 병력이 무너져 패주한 것뿐이라
@@ -2339,7 +2350,7 @@ function resolveArmyBattle(id, opts) {
         GameState.npcStatus[id] = 'routed';
         MapView.removeNpc(id);
         toast(`${rd.name}이(가) 패주했다.`);
-        if (stage === 'warmap') checkWarmapClear();
+        if (stage === 'warmap' && !nangya) checkWarmapClear();
         onComplete({ concluded: true, enemyDown, playerDown });
       });
     } else {
@@ -3136,6 +3147,7 @@ function goWarmap() {
 
 function checkWarmapClear() {
   if (stage !== 'warmap') return;
+  if (isNangyaBattle()) { checkNangyaBattle(); return; }
   if (MapView.currentMapId !== 'warmap') {
     checkHoenamClear();
     return;
@@ -3312,7 +3324,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
     MapView.setControlledUnit(null);
     setWarTurnUi(id, false);
     const round = warOrder;
-    if (stage === 'bogyang') MapView.lockMovement(true);
+    if (stage === 'bogyang' || isNangyaBattle()) MapView.lockMovement(true);
     const next = (engaged) => {
       if (!warRoundActive || warOrder !== round) return;
       warIndex++;
@@ -5276,9 +5288,10 @@ function openArmyBox(onConfirm, opts) {
     'army-troop': makeArmySlider('army-troop', () => Math.min(troopMax, troopCapByUnitType()), 100),
     'army-rice': makeArmySlider('army-rice', () => availableRice, 1000),
   };
-  armySliders['army-troop'].set(troopMax);
+  const initialTroop = Math.min(troopMax, opts.initialTroops ?? troopMax);
+  armySliders['army-troop'].set(initialTroop);
   // 기본값은 지금 고른 병력 기준 5달치 군량(1인당 월 2석) - 보유량이 부족하면 그만큼만.
-  armySliders['army-rice'].set(Math.min(monthlyRiceUpkeep(troopMax) * 5, availableRice));
+  armySliders['army-rice'].set(Math.min(monthlyRiceUpkeep(initialTroop) * 5, availableRice));
   document.getElementById('army-hint').textContent = '';
   updateArmyPower();
 
@@ -5363,7 +5376,7 @@ function canSaveNow() {
   if (isScriptedScenePlaying()) return false;
   if (!document.getElementById('screen-explore').classList.contains('active')) return false;
   if (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden')) return false;
-  if (stage === 'warmap' && warRoundActive && ![GameState.mainHero, 'yubi'].includes(warOrder[warIndex])) return false;
+  if (stage === 'warmap' && warRoundActive && ![GameState.mainHero, GameState.allyArmy?.commanderId].includes(warOrder[warIndex])) return false;
   // 일기토 화면은 #screen-explore 위에 별도로 떠 있는 오버레이라 화면 전환
   // 시스템(showScreen)을 거치지 않는다 - 전투 중인지는 직접 확인해야 한다.
   if (!document.getElementById('battle-screen').classList.contains('hidden')) return false;
@@ -5411,6 +5424,7 @@ function buildSaveSnapshot() {
 // 지도(옛 저장 데이터라 없으면 undefined) - warmap/seoju_free처럼 스테이지 하나가
 // 지도 두 개를 오가는 경우를 정확히 구분하는 데 쓴다.
 function resumeExploreStage(targetStage, playerPos, mapId) {
+  if (MapView.currentMapId === 'nangya' && mapId !== 'nangya') restoreNangyaArmies();
   if (targetStage !== 'changan' && MapView.currentMapId === 'changan') restoreChanganEnemyArmies();
   stage = targetStage;
   showScreen('screen-explore');
@@ -5421,7 +5435,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
   } else if (targetStage === 'jangryo_sopae') {
     loadJangryoSopae();
   } else if (targetStage === 'jangryo_habi_taken') {
-    if (['sopae_muster','sopae_ready','habi_after_envoy'].includes(habiPhase())) {
+    if (['sopae_muster','sopae_ready','habi_after_envoy','nangya_muster'].includes(habiPhase())) {
       loadHabiSopaeCouncil();
       MapView.lockMovement(false);
     } else loadJangryoHabiCity();
@@ -5444,7 +5458,8 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     // 회수평야(hoesu)를 저장하고 불러오면 항상 호로관(warmap)으로 잘못
     // 복원되는 버그가 있었다 - 저장된 mapId가 실존하는 지도면 그대로 쓰고,
     // (없거나 옛 저장 데이터라 비어있을 때만) 호로관으로 되돌아간다.
-    MapView.load(MAPS[mapId] ? mapId : 'warmap', { ...opts, onAllyEngage: handleAllyEngage });
+    if (mapId === 'nangya') loadNangyaBattle();
+    else MapView.load(MAPS[mapId] ? mapId : 'warmap', { ...opts, onAllyEngage: handleAllyEngage });
   } else if (targetStage === 'habi_camp') {
     MapView.load('habi', { ...opts, onAmbientInteract: runAmbientEvent });
   } else if (targetStage === 'seoju_free') {
@@ -5488,7 +5503,7 @@ function restoreSavedWarTurn(turn) {
       if (status === 'routed' || (status === 'captured' && !ROSTER[id].deputy)) MapView.removeNpc(id);
     }
     const order = computeWarOrder();
-    const firstPlayer = order.findIndex((id) => id === GameState.mainHero || id === 'yubi');
+    const firstPlayer = order.findIndex((id) => id === GameState.mainHero || id === GameState.allyArmy?.commanderId);
     if (firstPlayer < 0) return;
     warOrder = order;
     warIndex = firstPlayer;
@@ -6303,7 +6318,8 @@ function monthAdvanceClick() {
   // 적 군세도 아군과 같은 기준(1인당 월 2석)으로 군량을 소모한다 - 로스터
   // 데이터에 미리 값을 넣어두는 대신, 이 전장에서 처음 맞닥뜨리는 순간
   // 자기 병력 기준 10달치를 스스로 챙겨온 것으로 본다.
-  if (inBogyangBattle) for (const army of playerArmies()) {
+  const additionalArmies = isNangyaBattle() ? [GameState.allyArmy].filter(Boolean) : inBogyangBattle ? playerArmies() : [];
+  for (const army of additionalArmies) {
     army.rice = Math.max(0, army.rice - monthlyRiceUpkeep(army.troop));
     if (army.rice <= 0) StatusEffects.drainMorale(army.commanderId, 1);
   }
@@ -6366,7 +6382,8 @@ function monthAdvanceClick() {
     // 순서대로 새로 시작한다 - "적 전원 동시 이동"하던 예전 방식은 이제
     // 전쟁 지도 어디에도 쓰지 않는다. 각 유닛의 "~의 차례다" 토스트가
     // 턴 진행 피드백을 대신하므로, 예전의 "이 달이 되었다" 안내는 여기서는 생략한다.
-    startWarRound();
+    if (isNangyaBattle()) checkNangyaBattle(startWarRound);
+    else startWarRound();
   } else if (stage === 'changan') {
     finishTurn();
     if (GameState.army) marchChanganPursuer();

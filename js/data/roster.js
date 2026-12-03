@@ -359,7 +359,7 @@ const ROSTER = {
     bio:'원술을 섬긴 신하로 내정과 군무를 도왔다.', intro:'원술군의 진기라 하오.' },
   // 조조군의 이전(李典, id:ijeon_seoju)과는 한글 표기만 같은 별개 인물(원술군
   // 이전/李豊)이라 id를 구분한다.
-  ipung: { id:'ipung', name:'이전', skills:[], birth:162, deathReal:199, deathVirtual:252, kind:'enemy', forced:null, affiliation:'원술군',
+  ipung: { id:'ipung', name:'이풍', skills:[], birth:162, deathReal:199, deathVirtual:252, kind:'enemy', forced:null, affiliation:'원술군',
     stats:{atk:44, def:42, spd:40, int:42, cha:40, lead:44}, sprite:SPRITE_COALITION,
     bio:'원술을 섬긴 장수로 여러 전투에 나섰다.', intro:'원술군의 이전이다.' },
   yanggang: { id:'yanggang', name:'양강', skills:[], birth:165, deathReal:197, deathVirtual:255, kind:'enemy', forced:null, affiliation:'원술군',
