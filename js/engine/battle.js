@@ -128,12 +128,14 @@ const Battle = (function () {
     const ignoreDef = mode === 'ultimate' && skillDef && skillDef.ignoreDef;
     let base = attacker.data.stats.atk * 0.6 - (ignoreDef ? 0 : defender.data.stats.def * 0.3);
     base = Math.max(attacker.data.stats.atk * 0.2, base);
-    let mult = mode === 'ultimate' ? (skillDef ? skillDef.dmgMult : 2.3) : 1.3;
+    const normalAttackMult = 1.3;
+    let mult = mode === 'ultimate' && !skillDef ? 2.3 : normalAttackMult;
     // 맹호격(자신 체력 기준)/갈기갈기(상대 체력 기준)처럼 조건부로 배율이
     // 바뀌는 필살기 - 조건 충족시 dmgMult 대신 condMult를 그대로 쓴다.
-    if (mode === 'ultimate' && skillDef && skillDef.condType) {
+    if (mode === 'ultimate' && skillDef) {
       const subject = skillDef.condType === 'selfHp' ? attacker : defender;
-      if (subject.hp / subject.maxHp <= skillDef.condPct) mult = skillDef.condMult;
+      const conditionMet = skillDef.condType && subject.hp / subject.maxHp <= skillDef.condPct;
+      mult *= conditionMet ? skillDef.condMult : skillDef.dmgMult;
     }
     const variance = 0.85 + Math.random() * 0.3;
     let dmg = Math.round(base * mult * variance);
@@ -193,12 +195,9 @@ const Battle = (function () {
       actor.gauge += 10;
       dealDamage(actor, opponent, 'attack');
     } else if (action === 'defend') {
-      actor.defending = true;
-      actor.gauge += 25;
-      log(`${actor.data.name}이(가) 방어 태세를 갖췄다.`);
-      BattleEvents.emit('defend', { side, actorId: actor.data.id });
+      actor.gauge += 30;
     } else if (action === 'skill') {
-      actor.gauge += 8;
+      actor.gauge += 15;
       const heal = Math.round(actor.maxHp * 0.05);
       actor.hp = Math.min(actor.maxHp, actor.hp + heal);
       log(`${actor.data.name}이(가) 특기를 사용해 숨을 골랐다. (HP +${heal})`);
@@ -235,7 +234,6 @@ const Battle = (function () {
   function resolveRound(playerAction, skillId) {
     if (locked) return;
     locked = true;
-    p.defending = false; e.defending = false;
     const eAction = enemyChoose();
     // 전광석화(forceFirst) 판정을 위해 적이 이번에 실제로 쓸 필살기를 미리
     // 정해둔다 - actGeneric 안에서 그때그때 무작위로 고르면 아직 행동 순서를
@@ -246,6 +244,14 @@ const Battle = (function () {
 
     BattleEvents.emit('actionStart', { side: 'player', action: playerAction, actorId: p.data.id });
     BattleEvents.emit('actionStart', { side: 'enemy', action: eAction, actorId: e.data.id });
+
+    // 방어 태세는 속도와 무관하게 공격 판정 전에 발동한다.
+    for (const [actor, action, side] of [[p, playerAction, 'player'], [e, eAction, 'enemy']]) {
+      actor.defending = action === 'defend';
+      if (!actor.defending) continue;
+      log(`${actor.data.name}이(가) 방어 태세를 갖췄다.`);
+      BattleEvents.emit('defend', { side, actorId: actor.data.id });
+    }
 
     const pSkillDef = playerAction === 'ultimate' && skillId ? SKILL_POOL[skillId] : null;
     const eSkillDef = eSkillId ? SKILL_POOL[eSkillId] : null;

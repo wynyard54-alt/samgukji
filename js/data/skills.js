@@ -4,8 +4,7 @@
 // 방식이었는데, 이제 게이지는 그때그때 남는 자원이고 필살기마다 필요한 만큼만
 // 떼어 쓴다(cost만큼 차감, 남는 기력은 다음 필살기에 이어 쓸 수 있다) - 그래서
 // 저비용 견제기와 고비용 한방을 상황 봐가며 고르는 실질적인 선택이 생긴다.
-// dmgMult: 일반공격(1.3배) 대비 배율 기준이 아니라 기본 공식(atk*0.6-def*0.3)에
-// 곱하는 배율 / healSelfPct: 자신 최대체력 대비 회복 비율 / healFromDmgPct: 입힌
+// dmgMult: 일반 공격 피해에 곱하는 배율 / healSelfPct: 자신 최대체력 대비 회복 비율 / healFromDmgPct: 입힌
 // 피해 대비 회복 비율 / selfCostPct: 자신 현재체력 대비 소모 비율 / ignoreDef:
 // 상대 방어력 무시 / condType('selfHp'|'targetHp')+condPct+condMult: 자신 또는
 // 상대의 체력이 condPct 이하면 dmgMult 대신 condMult 적용 / drainGaugePct: 상대

@@ -21,7 +21,7 @@ function loadTakhyeon() {
     },
   });
   if (marketRescue) {
-    MapView.addNpc('deungmu',{...TAKHYEON_MARKET_ENEMY,label:'등무',personOnly:true,fixed:true});
+    MapView.addNpc('deungmu',{...TAKHYEON_MARKET_ENEMY,label:'등무 · 황건적',personOnly:true,fixed:true});
     MapView.addNpc('jangbi',{x:18,y:17,label:'장비',personOnly:true,fixed:true});
   }
   if (opening === 'rescued' && !takhyeonDefeatedJeongwonji()) {
@@ -41,7 +41,7 @@ async function startTakhyeonMarket() {
   ];
   for (const {id,x,y} of runners) addHabiStoryPerson(id,x,y);
   MapView.removeNpc('deungmu');
-  addHabiStoryPerson('deungmu',34,18);
+  MapView.addNpc('deungmu',{x:34,y:18,label:'등무 · 황건적',personOnly:true,fixed:true});
   await bogyangTalk(STORY.takhyeon_market_alarm);
   await bogyangPan(29,17);
   const flee = runners.map(async ({id,x,y,endX,delay,stepMs}) => {
