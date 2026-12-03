@@ -118,19 +118,16 @@ function centerAlert(msg, holdMs) {
   centerAlertTimer = setTimeout(() => el.classList.add('hidden'), holdMs || 2200);
 }
 
-// center-alert는 지도/대사 클릭을 가로채지 않도록 pointer-events:none이라
-// (주석 참고: css/style.css #center-alert) 메시지 자신은 클릭을 받을 수 없다.
-// 그래서 문서 전체의 클릭을 엿듣다가, 메시지가 떠 있으면 대신 닫아준다 -
-// 실제 클릭은 그대로 아래(지도/대사)로 전달된 뒤라 다른 동작을 막지 않는다.
-// 캡처 단계에서 이전 메시지를 닫는다. 버튼의 클릭 핸들러가 새로 띄운
-// 메시지는 다음 클릭까지 남는다.
-window.addEventListener('click', () => {
-  const el = document.getElementById('center-alert');
-  if (!el.classList.contains('hidden')) {
-    clearTimeout(centerAlertTimer);
-    el.classList.add('hidden');
-  }
-}, {capture:true});
+// 기존 안내만 먼저 닫아, 같은 입력이 새 안내를 띄우면 화면에 남긴다.
+function dismissCenterAlert() {
+  clearTimeout(centerAlertTimer);
+  document.getElementById('center-alert').classList.add('hidden');
+}
+window.addEventListener('click', dismissCenterAlert, {capture:true});
+// 지도는 touchend에서 직접 입력을 처리하며 후속 click은 취소한다.
+document.getElementById('game-canvas').addEventListener('touchend', event => {
+  if (event.changedTouches.length === 1) dismissCenterAlert();
+}, {capture:true, passive:true});
 
 function toast(msg) {
   centerAlert(msg);
@@ -5634,7 +5631,7 @@ function renderWorldMapTerritories(owners) {
 function renderWorldMap() {
   const wrap = document.getElementById('worldmap-markers');
   wrap.innerHTML = '';
-  const { factions, labels, notes, flag:flagLocId } = worldMapTimeline(stage, MapView.currentMapId, GameState.flags);
+  const { factions, labels, notes, flag:flagLocId } = worldMapTimeline(stage, MapView.currentMapId, GameState.flags, GameState.recruited);
   const owners = Object.fromEntries(WORLDMAP_LOCATIONS.map(loc => [loc.id, factions[loc.id] || loc.faction]));
   renderWorldMapTerritories(owners);
   WORLDMAP_LOCATIONS.forEach((loc) => {

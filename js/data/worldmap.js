@@ -156,7 +156,7 @@ const WORLDMAP_CHAPTER_TWO = {
   hanjung:'jangno', yangpyeonggwan:'jangno', geoneop:'yuyo', gyoji:'sasup',
 };
 
-function worldMapTimeline(stage, mapId, flags) {
+function worldMapTimeline(stage, mapId, flags, recruited = []) {
   const factions = {};
   const labels = {};
   const notes = {};
@@ -176,6 +176,10 @@ function worldMapTimeline(stage, mapId, flags) {
     timeline.factions.sopae = flags.habiYubiInSopae ? 'yubi' : 'yeopo';
     if (flags.habiYubiInSopae) timeline.notes.sopae = '유비가 소패로 돌아옴';
     timeline.notes.habi = '여포가 하비를 차지함';
+    if (recruited.includes('jangpae')) {
+      timeline.factions.nangya = 'yeopo';
+      timeline.notes.nangya = '장패가 여포군에 합류';
+    }
     if (flags.habiSopaeCaptured) timeline.notes.sopae = '고순이 소패를 지킴';
     timeline.flag = stage === 'jangryo_sopae_siege' ? 'sopae' : 'habi';
     return timeline;
@@ -188,6 +192,10 @@ function worldMapTimeline(stage, mapId, flags) {
     if (atSopae) {
       timeline.flag = 'sopae';
       timeline.notes.sopae = '유비가 여포에게 머물도록 내어준 성';
+      if (recruited.includes('jangpae')) {
+        timeline.factions.nangya = 'yeopo';
+        timeline.notes.nangya = '장패가 여포군에 합류';
+      }
     }
     return timeline;
   }
@@ -258,7 +266,7 @@ function worldMapTimeline(stage, mapId, flags) {
     notes.sopae = '여포 주둔';
   }
   if (flags.habiStep >= 2 || ['hoenam', 'hoesu', 'sopae'].includes(mapId)) {
-    factions.heochang = 'jojo';
+    factions.heochang = factions.cho = 'jojo';
     factions.bukhae = 'wonso';
     notes.bukhae = '원담이 북해를 차지함';
     labels.heochang = '허도';
