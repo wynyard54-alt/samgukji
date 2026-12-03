@@ -678,7 +678,17 @@ const MapView = (function () {
     for (const d of (map.decor || [])) {
       if (d.type !== 'mapLabel') continue;
       const label = decorLabel(d);
-      if (label) drawTag(worldX(d.x), worldY(d.y), label, 'rgba(50,40,29,.82)');
+      if (!label) continue;
+      const x = worldX(d.x), y = worldY(d.y);
+      if (d.paperNotice) {
+        ctx.fillStyle = '#4b3820';
+        ctx.fillRect(x-10,y+5,20,23);
+        ctx.fillStyle = '#e8d5a5';
+        ctx.fillRect(x-7,y+7,14,15);
+        ctx.fillStyle = '#88724c';
+        for (let line = 10; line < 20; line += 3) ctx.fillRect(x-4,y+line,8,1);
+      }
+      drawTag(x, y, label, 'rgba(50,40,29,.82)');
     }
   }
 

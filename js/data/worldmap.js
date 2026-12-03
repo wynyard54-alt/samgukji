@@ -180,7 +180,7 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
       timeline.factions.nangya = 'yeopo';
       timeline.notes.nangya = '장패가 여포군에 합류';
     }
-    if (flags.habiSopaeCaptured) timeline.notes.sopae = '고순이 소패를 지킴';
+    if (!flags.habiYubiInSopae && flags.habiSopaeCaptured) timeline.notes.sopae = '고순이 소패를 지킴';
     timeline.flag = stage === 'jangryo_sopae_siege' ? 'sopae' : 'habi';
     return timeline;
   }

@@ -1061,8 +1061,10 @@ function loadJangryoHabiCity() {
       addHabiStoryPerson('yeopo',21,14);
       addHabiStoryPerson('jingyu',18,14);
     }
-    if (['done','sopae_complete'].includes(habiPhase())) {
+    if (habiPhase() === 'done' || HABI_AFTER_SOPAE.includes(habiPhase())) {
       placeHabiChenFamily();
+      if (['habi_envoy','habi_envoy_departed'].includes(habiPhase())) MapView.removeNpc('jindeung');
+      if (HABI_AFTER_SOPAE.includes(habiPhase())) placeHabiAfterSopae();
       if (GameState.recruited.includes('songheon')) addHabiStoryPerson('songheon',26,7);
       if (GameState.recruited.includes('wisok')) addHabiStoryPerson('wisok',28,7);
     }

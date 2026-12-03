@@ -1,5 +1,8 @@
 const HABI_RETURNING_OFFICERS = ['songheon', 'wisok'];
 const HABI_LOCAL_OFFICERS = ['jingyu', 'jindeung'];
+const HABI_EDICT = {x:28,y:6};
+const HABI_ENVOY = [['jindeung',19,14],['habi_hanyun',20,13],['habi_muster_guard',20,12]];
+const HABI_AFTER_SOPAE = ['sopae_complete','habi_envoy','habi_envoy_departed','habi_after_envoy_free'];
 const HABI_CART = 'habi_wedding_cart';
 const HABI_CART_PATH = [
   ...Array.from({length:6}, (_,i) => ({x:20,y:18+i})),
@@ -49,7 +52,11 @@ function habiObjectives() {
     case 'done': return ['혼인 행렬을 하비로 데려왔다','여포를 만나러 관청으로 가라'];
     case 'sopae_muster':
     case 'sopae_ready': return [habiSopaeArmyReady() ? '소패성으로 이동하라' : '출정 군세를 편성하라'];
-    case 'sopae_complete': return ['소패를 차지했다'];
+    case 'sopae_complete': return ['관청 앞에 붙은 조정의 방을 확인하라'];
+    case 'habi_envoy': return ['남문에서 허도로 떠나는 진등을 만나라'];
+    case 'habi_envoy_departed': return ['관청에서 허도의 소식을 들어라'];
+    case 'habi_after_envoy':
+    case 'habi_after_envoy_free': return ['유비가 소패로 돌아왔다'];
     default: return ['여포를 찾아가 대화하라'];
   }
 }
@@ -150,6 +157,19 @@ function interactHabiEpisode(id, context) {
   if (habiSceneBusy || warUiBusy()) return;
   const phase = habiPhase();
   if (id === 'sangin') { openMerchantShop(id); return; }
+  if (phase === 'habi_envoy' && id === 'jindeung') {
+    sendHabiEnvoy();
+    return;
+  }
+  if (['eomjun','wangsang'].includes(id)) {
+    if (GameState.recruited.includes(id)) interactRecruitedGeneral(id);
+    else visitScholar(id,context);
+    return;
+  }
+  if (id === 'habi_resident' && HABI_AFTER_SOPAE.includes(phase)) {
+    Dialogue.show(bogyangLines(['주민','서쪽 수문엔 물길을 살피는 선비가 있고, 남서쪽 담장집 부근엔 낭야에서 온 젊은이가 있더군요.']));
+    return;
+  }
   if (phase === 'chase') {
     if (id === HABI_CART || id === 'songheon' || id === 'wisok' || id === 'habi_hanyun') {
       checkHabiCartContact();
@@ -476,6 +496,8 @@ function habiSopaeCouncilActive() {
 }
 
 function habiSopaeProgressAction() {
+  if (habiPhase() === 'habi_envoy_departed') return ['관청으로',openHabiAfterEnvoyCouncil];
+  if (habiPhase() === 'habi_after_envoy') return ['하비성으로',leaveHabiAfterEnvoyCouncil];
   if (!habiSopaeCouncilActive()) return;
   return habiSopaeArmyReady()
     ? ['소패성으로 이동',departHabiSopaeSiege]
@@ -496,6 +518,7 @@ function loadHabiSopaeCouncil() {
     onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
   });
   for (const [id,x,y] of HABI_SOPAE_COUNCIL) addHabiStoryPerson(id,x,y);
+  if (habiPhase() === 'habi_after_envoy') addHabiStoryPerson('habi_muster_guard',16,12);
 }
 
 function atHabiCouncilEntrance() {
@@ -505,8 +528,19 @@ function atHabiCouncilEntrance() {
   return Math.abs(x-27)+Math.abs(y-6) <= 1;
 }
 
+function atHabiEdict() {
+  if (stage !== 'jangryo_habi_taken' || MapView.currentMapId !== 'habi_river_city' ||
+      habiPhase() !== 'sopae_complete' || !GameState.flags.habiEdictAnnounced || habiSceneBusy) return false;
+  const {x,y} = MapView.playerPos;
+  return Math.abs(x-HABI_EDICT.x)+Math.abs(y-HABI_EDICT.y) <= 1;
+}
+
 function updateHabiCouncilEntrance() {
-  document.getElementById('btn-habi-council').hidden = !atHabiCouncilEntrance();
+  const button = document.getElementById('btn-habi-council');
+  const edict = atHabiEdict();
+  button.hidden = !edict && !atHabiCouncilEntrance();
+  button.textContent = edict ? '조정의 방 읽기' : '관청으로';
+  button.onclick = edict ? readHabiEdict : startHabiSopaeCouncil;
 }
 
 async function startHabiSopaeCouncil() {
@@ -618,11 +652,110 @@ async function finishJangryoSopaeSiege() {
   updateHUD();
 }
 
+function placeHabiAfterSopae() {
+  if (habiPhase() === 'habi_envoy') {
+    for (const [id,x,y] of HABI_ENVOY) addHabiStoryPerson(id,x,y);
+  }
+  addHabiStoryPerson('habi_resident',23,8);
+  for (const [id,x,y,discoveryText] of [
+    ['eomjun',8,9,'서쪽 수문에서 물길을 살피던 선비가 자신을 엄준이라고 밝혔다.'],
+    ['wangsang',12,14,'남서쪽 담장집 앞에서 낭야 출신의 젊은 왕상을 만났다.'],
+  ]) {
+    if (['dead','fled','resolved'].includes(GameState.npcStatus[id])) continue;
+    MapView.addNpc(id,{x,y,personOnly:true,fixed:true,discoverable:true,appearWithin:4,discoveryRange:1,
+      discoveryText,residence:{x,y,label:`${ROSTER[id].name}의 거처`}});
+  }
+}
+
+async function announceHabiEdict() {
+  if (habiPhase() !== 'sopae_complete' || GameState.flags.habiEdictAnnounced) return;
+  habiSceneBusy = true;
+  MapView.lockMovement(true);
+  const hadJangpae = !!MapView.npcPos('jangpae');
+  MapView.removeNpc('jangpae');
+  addHabiStoryPerson('jangpae',25,8);
+  await Promise.all([
+    habiWalk('jangpae',[{x:26,y:8},{x:26,y:7}],160),
+    bogyangPan(26,7),
+  ]);
+  await bogyangTalk(bogyangLines(
+    ['장패','조정에서 사신이 왔소. 유비가 조조에게 의탁한 뒤로, 조정에서도 두 분 사이를 중재하려는 모양이오.'],
+    ['장패','사신이 전한 뜻을 관청 앞에 방으로 붙여 두었소. 돌아보시다 한 번 읽어보시오.'],
+  ));
+  GameState.flags.habiEdictAnnounced = true;
+  await bogyangPan(HABI_EDICT.x,HABI_EDICT.y);
+  await bogyangWait(450);
+  MapView.removeNpc('jangpae');
+  if (hadJangpae) addHabiStoryPerson('jangpae',5,9);
+  endHabiScene();
+}
+
+async function readHabiEdict() {
+  if (!atHabiEdict() || warUiBusy()) return;
+  habiSceneBusy = true;
+  MapView.lockMovement(true);
+  await bogyangTalk(bogyangLines(
+    ['조정의 방','조정은 여포 장군에게 평동장군의 관직을 내리고, 여포와 유비에게 화친하여 서로 침범하지 말 것을 명한다.'],
+    ['병사','진등 선생이 조정에 올릴 답례 서찰을 챙겨 남문에 계십니다. 한윤도 그 일행과 함께 허도로 간다고 합니다.'],
+  ));
+  GameState.flags.jangryoHabiPhase = 'habi_envoy';
+  const pos = MapView.playerPos;
+  loadJangryoHabiCity();
+  MapView.setPlayerPos(pos.x,pos.y,pos.dir);
+  endHabiScene();
+}
+
+async function sendHabiEnvoy() {
+  if (habiSceneBusy || habiPhase() !== 'habi_envoy' || warUiBusy()) return;
+  habiSceneBusy = true;
+  MapView.lockMovement(true);
+  await bogyangPan(19,14);
+  await bogyangTalk(bogyangLines(
+    ['장료','선생, 조정의 방을 읽었소. 유비 장군이 조조에게 갔다더니, 그럼 소패는 이제 어찌 되는 거요?'],
+    ['진등','조정에서 주공과 유비 장군이 화친하라 했습니다. 주공도 받아들이셨으니, 고순 장군이 물러나고 유비가 다시 소패에 들어갈 겁니다.'],
+    ['장료','그렇군. 소패를 지키는 병사들에겐 내가 직접 알려야겠소.'],
+    ['한윤','혼사 이야기를 전하러 온 내가, 이제는 그 혼사가 깨진 까닭을 허도에서 말하게 됐군.'],
+    ['진등','허도에서 조정이 물으면, 있었던 일을 그대로 말씀하시오. 자, 출발합시다.'],
+  ));
+  await Promise.all(HABI_ENVOY.map(([id,x,y]) =>
+    habiWalk(id,Array.from({length:19-y},(_,i)=>({x,y:y+i+1})),155,id==='jindeung')));
+  for (const [id] of HABI_ENVOY) MapView.removeNpc(id);
+  GameState.flags.jangryoHabiPhase = 'habi_envoy_departed';
+  endHabiScene();
+  centerAlert('임무 완료 · 진등을 배웅했다');
+}
+
+async function openHabiAfterEnvoyCouncil() {
+  if (habiPhase() !== 'habi_envoy_departed' || habiSceneBusy || warUiBusy()) return;
+  habiSceneBusy = true;
+  GameState.flags.jangryoHabiPhase = 'habi_after_envoy';
+  loadHabiSopaeCouncil();
+  MapView.lockMovement(true);
+  MapView.setPlayerPos(16,9,'up');
+  updateHUD();
+  await bogyangTalk(bogyangLines(
+    ['내레이션','얼마 뒤, 허도에 간 진등에게서 소식이 닿았다.'],
+    ['전령','고순 장군이 소패에서 물러났고, 유비 장군이 다시 들어갔습니다. 허도로 압송된 한윤은 처형되었다고 합니다.'],
+    ['여포','알았다. 소패에서 돌아오는 병사들이 성에 들면 쉬게 하라.'],
+  ));
+  GameState.flags.habiYubiInSopae = true;
+  GameState.flags.habiSopaeCaptured = false;
+  endHabiScene();
+}
+
+function leaveHabiAfterEnvoyCouncil() {
+  if (habiPhase() !== 'habi_after_envoy' || habiSceneBusy || warUiBusy()) return;
+  GameState.flags.jangryoHabiPhase = 'habi_after_envoy_free';
+  loadJangryoHabiCity();
+  MapView.setPlayerPos(27,6,'down');
+  endHabiScene();
+}
+
 function returnFromJangryoSopaeSiege() {
   if (stage !== 'jangryo_sopae_siege' || GameState.flags.jangryoSopaeSiege !== 'won' || habiSceneBusy || warUiBusy()) return;
   dissolveArmy('army');
   stage = 'jangryo_habi_taken';
   loadJangryoHabiCity();
   MapView.setPlayerPos(27,6,'up');
-  endHabiScene();
+  announceHabiEdict();
 }

@@ -471,6 +471,8 @@ function renderMinimap() {
   if (stage === 'jangryo_habi_taken') {
     const goal = habiPhase() === 'done' && mapId === 'habi_river_city' ? {x:27,y:6}
       : habiPhase() === 'chase' ? MapView.npcPos(HABI_CART)
+      : habiPhase() === 'sopae_complete' ? HABI_EDICT
+      : habiPhase() === 'habi_envoy' ? MapView.npcPos('jindeung')
       : ['welcome','return'].includes(habiPhase()) ? MapView.npcPos('yeopo') : null;
     if (goal) {
       ctx.fillStyle = '#5bbaf5';
@@ -5419,7 +5421,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
   } else if (targetStage === 'jangryo_sopae') {
     loadJangryoSopae();
   } else if (targetStage === 'jangryo_habi_taken') {
-    if (['sopae_muster','sopae_ready'].includes(habiPhase())) {
+    if (['sopae_muster','sopae_ready','habi_after_envoy'].includes(habiPhase())) {
       loadHabiSopaeCouncil();
       MapView.lockMovement(false);
     } else loadJangryoHabiCity();
@@ -5461,6 +5463,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     (GameState.flags.changanPhase === 'escape' || playerPos.x < MAPS.changan.sceneGates.east.tiles[0])
   ))) MapView.setPlayerPos(playerPos.x, playerPos.y);
   updateHUD();
+  if (stage === 'jangryo_habi_taken' && habiPhase() === 'sopae_complete') announceHabiEdict();
 }
 
 function restoreSavedWarTurn(turn) {
@@ -6476,7 +6479,6 @@ window.addEventListener('resize', stopJoystick);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopJoystick();
 });
-document.getElementById('btn-habi-council').onclick = startHabiSopaeCouncil;
 document.getElementById('tp-action').onclick = () => {
   stopJoystick();
   if (!fieldControlsBlocked()) MapView.interactFacing();
