@@ -139,7 +139,7 @@ const Battle = (function () {
     }
     const variance = 0.85 + Math.random() * 0.3;
     let dmg = Math.round(base * mult * variance);
-    if (defender.defending && mode !== 'ultimate') dmg = Math.round(dmg * defendMult(defender.data.stats.def));
+    if (defender.defending && !ignoreDef) dmg = Math.round(dmg * defendMult(defender.data.stats.def));
     // 철벽태세류로 걸린 dmgReduceBuff는 이 히트가 필살공격이든 일반공격이든
     // 상관없이 다음 피격 1회에 그대로 적용되고 소모된다.
     if (defender.dmgReduceBuff) {
