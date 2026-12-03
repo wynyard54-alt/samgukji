@@ -5585,16 +5585,60 @@ function worldMapMarkerColor(loc, faction) {
   return WORLDMAP_FACTION_COLORS[faction] || WORLDMAP_FACTION_COLORS.neutral;
 }
 
+let worldMapTerritoryPixels;
+
+function renderWorldMapTerritories(owners) {
+  const canvas = document.getElementById('worldmap-territories');
+  canvas.hidden = worldMapMode !== 'faction';
+  if (canvas.hidden) return;
+  const {width, height, locations, runs} = WORLDMAP_TERRITORIES;
+  if (!worldMapTerritoryPixels) {
+    const packed = atob(runs);
+    worldMapTerritoryPixels = new Uint8Array(width * height);
+    let start = 0;
+    for (let i = 0; i < packed.length; i += 2) {
+      const end = start + packed.charCodeAt(i);
+      worldMapTerritoryPixels.fill(packed.charCodeAt(i + 1), start, end);
+      start = end;
+    }
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  const pixels = worldMapTerritoryPixels;
+  const factions = [null, ...locations.map(id => owners[id])];
+  const palette = factions.map(faction => {
+    const hex = WORLDMAP_FACTION_COLORS[faction] || WORLDMAP_FACTION_COLORS.neutral;
+    const value = Number.parseInt(hex.slice(1), 16);
+    return [value >> 16, (value >> 8) & 255, value & 255, faction === 'hanna' ? 35 : 83];
+  });
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(width, height);
+  const {data} = image;
+  for (let i = 0; i < pixels.length; i++) {
+    const region = pixels[i];
+    if (!region) continue;
+    const east = i % width < width - 1 ? pixels[i + 1] : 0;
+    const south = pixels[i + width];
+    const faction = factions[region];
+    const border = (east && factions[east] !== faction) || (south && factions[south] !== faction);
+    data.set(border ? [242, 221, 177, 210] : palette[region], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
 function renderWorldMap() {
   const wrap = document.getElementById('worldmap-markers');
   wrap.innerHTML = '';
   const { factions, labels, notes, flag:flagLocId } = worldMapTimeline(stage, MapView.currentMapId, GameState.flags);
+  const owners = Object.fromEntries(WORLDMAP_LOCATIONS.map(loc => [loc.id, factions[loc.id] || loc.faction]));
+  renderWorldMapTerritories(owners);
   WORLDMAP_LOCATIONS.forEach((loc) => {
     const el = document.createElement('div');
     el.className = `wm-marker ${loc.type}`;
     el.style.left = `${loc.x}%`;
     el.style.top = `${loc.y}%`;
-    const faction = factions[loc.id] || loc.faction;
+    const faction = owners[loc.id];
     el.style.setProperty('--wm-color', worldMapMarkerColor(loc, faction));
     const label = document.createElement('div');
     label.className = 'wm-label';
