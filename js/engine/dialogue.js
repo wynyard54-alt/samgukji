@@ -28,7 +28,9 @@ const CoalitionMap = (() => {
   const armies = [
     ['wonso','nampi',[58,30.8],[57.1,32.5],[54.9,31.8],null],
     ['jojo','bogyang',[63,32.6],[59,35.3],[56,34.8],null],
-    ['songgyeon','wan',[58.4,39],[57.6,38],[53.8,37.5],[58.9,44.8]],
+    ['gongsonchan','gye',[62.8,24],[59.1,29.4],[52.7,28.9],null],
+    ['songgyeon',[55.5,37.6],[56.4,37.8],[57.6,38],[53.8,37.5],[58.9,44.8]],
+    ['wonsul','wan',[58.2,41.7],[60.5,41],[55.3,40.6],null],
     ['dongtak','nakyang',[51,32.7],[53,32.8],null,null],
   ];
   function point(id) {
@@ -54,7 +56,7 @@ const CoalitionMap = (() => {
       add('text',{y:12,'text-anchor':'middle'},group).textContent = WORLDMAP_LOCATIONS.find(loc => loc.id === id).name;
     }
     for (const [faction,origin,via,gate,capital,destination] of armies) {
-      const start = point(origin);
+      const start = Array.isArray(origin) ? origin : point(origin);
       const west = point('jangan');
       const marches = faction === 'dongtak'
         ? [[gate,gate],[gate,via,west],[west,west],[west,west]]
