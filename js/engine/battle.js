@@ -102,15 +102,37 @@ const Battle = (function () {
   // 선풍참류로 쌓인 evasionBuff(%p)는 그 다음 피격 판정 딱 한 번에만 더해지고
   // 결과(회피 성공/실패)와 무관하게 그 자리에서 소모된다.
   function evasionRoll(defender, attacker) {
-    const bonus = defender.evasionBuff || 0;
-    if (bonus) defender.evasionBuff = 0;
-    const chance = Math.max(0, Math.min(90, (defender.data.stats.spd - attacker.data.stats.spd) * 0.3 + 5 + bonus));
-    return Math.random() * 100 < chance;
+    const chance = evasionChance(defender, attacker);
+    defender.evasionBuff = 0;
+    return Math.random() < chance;
+  }
+
+  function evasionChance(defender, attacker) {
+    const chance = (defender.data.stats.spd - attacker.data.stats.spd) * 0.3 + 5 + defender.evasionBuff;
+    return Math.max(0, Math.min(90, chance)) / 100;
   }
 
   // 방어 태세 시 피해 배율 - 방어 스탯 55을 기준으로 높을수록 더 막고 낮을수록 덜 막는다
   function defendMult(def) {
     return Math.min(0.70, Math.max(0.40, 0.55 - (def - 55) * 0.002));
+  }
+
+  function damageFor(attacker, defender, mode, skillDef, variance = 1, guarding = false) {
+    const ignoreDef = mode === 'ultimate' && skillDef && skillDef.ignoreDef;
+    let base = attacker.data.stats.atk * 0.6 - (ignoreDef ? 0 : defender.data.stats.def * 0.3);
+    base = Math.max(attacker.data.stats.atk * 0.2, base);
+    const normalAttackMult = 1.3;
+    let mult = mode === 'ultimate' && !skillDef ? 2.3 : normalAttackMult;
+    // 맹호격(자신 체력 기준)/갈기갈기(상대 체력 기준)처럼 조건부로 배율이
+    // 바뀌는 필살기 - 조건 충족시 dmgMult 대신 condMult를 그대로 쓴다.
+    if (mode === 'ultimate' && skillDef) {
+      const subject = skillDef.condType === 'selfHp' ? attacker : defender;
+      const conditionMet = skillDef.condType && subject.hp / subject.maxHp <= skillDef.condPct;
+      mult *= conditionMet ? skillDef.condMult : skillDef.dmgMult;
+    }
+    let damage = Math.round(base * mult * variance);
+    if (guarding && !ignoreDef) damage = Math.round(damage * defendMult(defender.data.stats.def));
+    return Math.round(damage * (1 - defender.dmgReduceBuff));
   }
 
   function dealDamage(attacker, defender, mode, skillDef, scriptedDodge) {
@@ -125,27 +147,8 @@ const Battle = (function () {
       });
       return;
     }
-    const ignoreDef = mode === 'ultimate' && skillDef && skillDef.ignoreDef;
-    let base = attacker.data.stats.atk * 0.6 - (ignoreDef ? 0 : defender.data.stats.def * 0.3);
-    base = Math.max(attacker.data.stats.atk * 0.2, base);
-    const normalAttackMult = 1.3;
-    let mult = mode === 'ultimate' && !skillDef ? 2.3 : normalAttackMult;
-    // 맹호격(자신 체력 기준)/갈기갈기(상대 체력 기준)처럼 조건부로 배율이
-    // 바뀌는 필살기 - 조건 충족시 dmgMult 대신 condMult를 그대로 쓴다.
-    if (mode === 'ultimate' && skillDef) {
-      const subject = skillDef.condType === 'selfHp' ? attacker : defender;
-      const conditionMet = skillDef.condType && subject.hp / subject.maxHp <= skillDef.condPct;
-      mult *= conditionMet ? skillDef.condMult : skillDef.dmgMult;
-    }
-    const variance = 0.85 + Math.random() * 0.3;
-    let dmg = Math.round(base * mult * variance);
-    if (defender.defending && !ignoreDef) dmg = Math.round(dmg * defendMult(defender.data.stats.def));
-    // 철벽태세류로 걸린 dmgReduceBuff는 이 히트가 필살공격이든 일반공격이든
-    // 상관없이 다음 피격 1회에 그대로 적용되고 소모된다.
-    if (defender.dmgReduceBuff) {
-      dmg = Math.round(dmg * (1 - defender.dmgReduceBuff));
-      defender.dmgReduceBuff = 0;
-    }
+    const dmg = damageFor(attacker, defender, mode, skillDef, 0.85 + Math.random() * 0.3, defender.defending);
+    defender.dmgReduceBuff = 0;
     if (safeRetreatAt && defender.hp - dmg <= defender.maxHp * safeRetreatAt) {
       safeRetreating = defender === p ? 'lose' : 'win';
       log(`${defender.data.name}이(가) 마지막 일격을 피하고 퇴각했다!`);
@@ -203,25 +206,75 @@ const Battle = (function () {
       log(`${actor.data.name}이(가) 숨을 골라 체력을 회복했다. (HP +${heal})`);
       BattleEvents.emit('special', { side, actorId: actor.data.id, heal });
     } else if (action === 'ultimate') {
-      // 플레이어는 openSkillMenu에서 이미 감당 가능한 필살기만 골라 skillId로
-      // 넘겨준다 - 적은 skillId 없이 들어오므로 지금 감당되는 것 중 무작위로
-      // 하나 고른다(감당되는 게 하나도 없으면(필살기를 안 배운 적) 기존처럼
-      // 이름 없는 범용 필살기를 100% 기력으로 쓴다).
-      const pick = skillId || affordableSkills(actor)[Math.floor(Math.random() * affordableSkills(actor).length)] || null;
-      const skillDef = pick ? SKILL_POOL[pick] : null;
+      const skillDef = skillId ? SKILL_POOL[skillId] : null;
       actor.gauge = Math.max(0, actor.gauge - (skillDef ? skillDef.cost : 100));
       BattleEvents.emit('ultimateStart', { side, actorId: actor.data.id, skillName: skillDef ? skillDef.name : '필살공격' });
       dealDamage(actor, opponent, 'ultimate', skillDef);
     }
   }
 
+  function readyUltimates(actor) {
+    const ids = affordableSkills(actor);
+    return !skillPoolOf(actor).length && actor.gauge >= 100 ? [null] : ids;
+  }
+
   function enemyChoose() {
-    if (e.gauge >= cheapestSkillCost(e) && Math.random() < 0.6) return 'ultimate';
-    if (e.hp / e.maxHp < 0.3 && Math.random() < 0.5) return 'defend';
-    const r = Math.random();
-    if (r < 0.65) return 'attack';
-    if (r < 0.85) return 'skill';
-    return 'defend';
+    if (e.data.id === 'deungmu') return {action:'attack'};
+
+    const first = e.data.stats.spd > p.data.stats.spd;
+    const strike = damageFor(e, p, 'attack');
+    const playerStrike = damageFor(p, e, 'attack');
+    const playerSkills = readyUltimates(p).map(id => SKILL_POOL[id]);
+    const guardedStrike = damageFor(p, e, 'attack', null, 1, true);
+    const threat = Math.max(playerStrike, ...playerSkills.map(skill => damageFor(p, e, 'ultimate', skill)));
+    const guardedThreat = Math.max(guardedStrike,
+      ...playerSkills.map(skill => damageFor(p, e, 'ultimate', skill, 1, true)));
+    const incoming = threat > playerStrike ? (playerStrike + threat) / 2 : playerStrike;
+    const guardSaving = incoming - (threat > playerStrike ? (guardedStrike + guardedThreat) / 2 : guardedStrike);
+    const heal = Math.min(e.maxHp - e.hp, Math.round(e.maxHp * 0.10));
+    const urgency = e.hp <= threat * 1.15 ? 1.5 : 1;
+    const fatalPenalty = (damage, hp = e.hp) => damage >= hp ? strike * .9 : 0;
+    const gaugeValue = gain => {
+      const needed = Math.max(0, cheapestSkillCost(e) - e.gauge);
+      const unlock = needed > 0 && gain >= needed ? strike * .24 : 0;
+      return Math.min(needed, gain) * strike / 75 + unlock;
+    };
+    const playerCanLead = !first || playerSkills.some(skill => skill?.forceFirst);
+    const targetEvasion = evasionChance(p, e);
+    if (!playerCanLead && targetEvasion <= .1 && damageFor(e, p, 'attack', null, .85) >= p.hp) {
+      return {action:'attack'};
+    }
+    const finishValue = (damage, leads) => damage >= p.hp
+      ? strike * (leads ? 2.5 : e.hp > threat ? 1.5 : .5)
+      : 0;
+    const actions = [
+      {action:'attack', score:(strike + finishValue(strike, !playerCanLead)) * (1 - targetEvasion)
+        + gaugeValue(10) - fatalPenalty(threat) * (playerCanLead ? 1 : .4)},
+      {action:'defend', score:guardSaving * urgency + gaugeValue(30) - fatalPenalty(guardedThreat)},
+    ];
+    if (heal > 0) actions.push({action:'skill', score:heal * urgency + gaugeValue(15)
+      - fatalPenalty(threat, playerCanLead ? e.hp : e.hp + heal) - (incoming < heal ? strike * .15 : 0)});
+
+    for (const skillId of readyUltimates(e)) {
+      const skill = SKILL_POOL[skillId];
+      const damage = damageFor(e, p, 'ultimate', skill);
+      const guarded = damageFor(e, p, 'ultimate', skill, 1, true);
+      const leads = skill?.forceFirst ? !playerSkills.some(item => item?.forceFirst) || first : !playerCanLead;
+      const sustain = Math.min(e.maxHp - e.hp,
+        e.maxHp * (skill?.healSelfPct || 0) + damage * (skill?.healFromDmgPct || 0));
+      const utility = sustain + (skill?.drainGaugePct ? Math.min(p.gauge, skill.drainGaugePct) * .3 : 0)
+        + (skill?.nextDmgReducePct || 0) * incoming * .6
+        + (skill?.nextEvasionBonus || 0) * playerStrike / 100
+        - e.hp * (skill?.selfCostPct || 0);
+      actions.push({action:'ultimate', skillId, score:(damage * .8 + guarded * .2) + utility
+        + finishValue(damage, leads) - (skill?.cost ?? 100) * strike / 140
+        - fatalPenalty(threat) * (leads ? .35 : 1)});
+    }
+
+    // 점수가 비슷한 수는 섞되, 확실히 유리한 수는 흔들지 않는다.
+    const best = Math.max(...actions.map(move => move.score));
+    const plausible = actions.filter(move => best - move.score <= Math.max(2, strike * .12));
+    return plausible[Math.floor(Math.random() * plausible.length)];
   }
 
   function emitStatus() {
@@ -234,13 +287,7 @@ const Battle = (function () {
   function resolveRound(playerAction, skillId) {
     if (locked) return;
     locked = true;
-    const eAction = enemyChoose();
-    // 전광석화(forceFirst) 판정을 위해 적이 이번에 실제로 쓸 필살기를 미리
-    // 정해둔다 - actGeneric 안에서 그때그때 무작위로 고르면 아직 행동 순서를
-    // 정하기 전인 지금 시점엔 뭘 쓸지 알 수 없다.
-    const eSkillId = eAction === 'ultimate'
-      ? (affordableSkills(e)[Math.floor(Math.random() * affordableSkills(e).length)] || null)
-      : null;
+    const {action:eAction, skillId:eSkillId} = enemyChoose();
 
     BattleEvents.emit('actionStart', { side: 'player', action: playerAction, actorId: p.data.id });
     BattleEvents.emit('actionStart', { side: 'enemy', action: eAction, actorId: e.data.id });
