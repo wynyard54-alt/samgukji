@@ -4741,7 +4741,11 @@ function enterChapter2(heroId, carry) {
   showScreen('screen-explore');
   const deceased = carry ? applyChapter2Inheritance(carry) : [];
   if (deceased.length) {
-    Dialogue.show([{ speaker: '내레이션', text: `그 사이 세월이 흘러, 지난 이야기에서 등용했던 장수 중 ${deceased.join(', ')}은(는) 천수를 다해 세상을 떠났다는 소식이 들려왔다.` }], () => goSeojuFree());
+    Dialogue.show([{
+      speaker: '내레이션',
+      text: `그 사이 세월이 흘러, 지난 이야기에서 등용했던 장수 중 ${deceased.join(', ')}은(는) 천수를 다해 세상을 떠났다는 소식이 들려왔다.`,
+      scene: 'assets/illust/worldmap.jpg',
+    }], goSeojuFree);
   } else {
     goSeojuFree();
   }
