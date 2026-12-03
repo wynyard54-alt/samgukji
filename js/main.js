@@ -4652,6 +4652,11 @@ function interactHanae(id, context) {
     else challengeWarrior(id, context, { guaranteedRecruit:true });
     return;
   }
+  if (id === 'seohwang' && !GameState.recruited.includes(id)) {
+    if (heroCurrentHp() <= 0) toast('휴식으로 체력을 회복한 뒤 다시 도전하자.');
+    else challengeWarrior(id, context);
+    return;
+  }
   Dialogue.show([{ speaker:ROSTER[id].name, text:ROSTER[id].intro }]);
 }
 
@@ -6279,7 +6284,7 @@ function monthAdvanceClick() {
   // 인물들까지 되살아날 위험이 있어 spawned 계산에서는 제외하고, 돌발 이벤트만
   // 별도의 경량 버전(maybeSeojuRandomEvent)으로 처리한다.
   const inSeojuTown = stage === 'seoju_free';
-  const spawned = inTown ? MapView.checkScheduledSpawns() : [];
+  const spawned = inTown || stage === 'hanae' ? MapView.checkScheduledSpawns() : [];
   const spawnMsg = spawned.length ? ' 마을에 낯선 인물이 나타났다는 소문이 돈다. 돌아다니다 보면 마주칠지도 모른다.' : '';
   // 마을 체류 중에는 매달 뜨는 정형화된 안내문구를 없애고, 대신 지나가던 백성에게
   // 가끔 말풍선이 걸려 돌아다니다 우연히 마주치는 편이 더 재미있다.

@@ -1093,6 +1093,7 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
         discoveryText:'왼쪽 주택가 골목에서 활을 손질하는 장수가 보인다.' },
       { id:'wiwol', x:28, y:17, label:'', fixed:true, discoverable:true, storyGate:'hanaeRecruitOpen',
         discoveryText:'남문 안쪽에서 상산 전투 때 본 기병 장수가 기다리고 있다.' },
+      { id:'seohwang', x:21, y:8, label:'서황(?)', randomSpawn:true },
       { id:'dongso', x:24, y:12, label:'', fixed:true, discoverable:true, storyGate:'hanaeRecruitOpen', chance:.5,
         discoveryText:'장터 뒷길에서 장안 소식을 조용히 살피는 문관이 보인다.' },
     ],

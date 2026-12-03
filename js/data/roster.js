@@ -692,7 +692,7 @@ const ROSTER = {
     stats:{atk:100, def:95, spd:85, int:24, cha:44, lead:75}, bio:'힘이 장사 같아 호치라 불린 조조의 맹장으로, 마초와 맨몸으로 맞붙은 일화로 유명하다.', intro:'허저라 하오. 힘으로는 아직 진 적이 없소.' },
   janghap: { id:'janghap', name:'장합', birth:165, deathReal:231, deathVirtual:255, kind:'flavor', affiliation:'위·진',
     stats:{atk:91, def:99, spd:86, int:75, cha:60, lead:95}, bio:'본래 원소를 섬기다 관도대전 후 조조에게 귀순한 명장으로, 훗날 제갈량의 북벌을 막아내다 목문도에서 전사했다.', intro:'장합이라 하오. 노련함도 무기가 되는 법이오.' },
-  seohwang: { id:'seohwang', name:'서황', birth:169, deathReal:227, deathVirtual:259, kind:'flavor', affiliation:'위·진',
+  seohwang: { id:'seohwang', name:'서황', birth:169, deathReal:227, deathVirtual:259, kind:'recruit', affiliation:'위·진', chance:0.15, recruitTroop:1000,
     stats:{atk:96, def:99, spd:85, int:64, cha:62, lead:95}, bio:'본래 양봉을 섬기다 조조에게 귀순한 명장으로, 번성 전투에서 관우의 포위를 풀어내는 공을 세웠다.', intro:'서황이라 하오. 군율을 어기는 자는 아군이라도 봐주지 않소.' },
   bangdeok: { id:'bangdeok', name:'방덕', birth:159, deathReal:219, deathVirtual:249, kind:'flavor', affiliation:'위·진',
     stats:{atk:95, def:80, spd:92, int:48, cha:52, lead:85}, bio:'마초를 섬기다 조조에게 귀순한 맹장으로, 관을 들고 나가 죽기를 각오하고 싸웠으나 결국 관우에게 사로잡혀 항복을 거부하고 죽었다.', intro:'방덕이라 하오. 관을 지고 나왔으니 물러설 곳은 없소.' },
