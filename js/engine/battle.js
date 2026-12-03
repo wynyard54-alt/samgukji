@@ -198,9 +198,9 @@ const Battle = (function () {
       actor.gauge += 30;
     } else if (action === 'skill') {
       actor.gauge += 15;
-      const heal = Math.round(actor.maxHp * 0.05);
-      actor.hp = Math.min(actor.maxHp, actor.hp + heal);
-      log(`${actor.data.name}이(가) 특기를 사용해 숨을 골랐다. (HP +${heal})`);
+      const heal = Math.min(actor.maxHp - actor.hp, Math.round(actor.maxHp * 0.10));
+      actor.hp += heal;
+      log(`${actor.data.name}이(가) 숨을 골라 체력을 회복했다. (HP +${heal})`);
       BattleEvents.emit('special', { side, actorId: actor.data.id, heal });
     } else if (action === 'ultimate') {
       // 플레이어는 openSkillMenu에서 이미 감당 가능한 필살기만 골라 skillId로
