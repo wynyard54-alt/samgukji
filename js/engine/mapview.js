@@ -974,6 +974,11 @@ const MapView = (function () {
     const spec = n.sprite || (!hidden && rd.sprite) || { key:`npc_${role}`, fw:96, fh:96, sx:.67, sy:.70 };
     const dir = n._dir || n.dir || 'down';
     const frame = n._walkFrame || 0;
+    if (n.sceneArmy) {
+      for (const offset of [-.45,.45]) {
+        drawAmbient({x:n.x+offset,y:n.y-.2,archetype:'guard',_dir:dir,_walkFrame:frame},false);
+      }
+    }
     const drawn=FieldAssets.sprite(ctx,spec.key,x,y,dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy);
     if (!drawn) {
       const palette=hidden
@@ -997,7 +1002,9 @@ const MapView = (function () {
     // 등용된 장수는 마을에 남아 모병/훈련을 돕는다 - 이름표에 담당 역할을 표기한다.
     // 오프셋(-20)은 캐릭터 머리 위로 확실히 띄우기 위한 값 - 예전엔 -7이라
     // 얼굴에 이름표가 겹쳐 보였다.
-    if (GameState.npcStatus[n.id] === 'recruited') {
+    if (n.sceneArmy) {
+      drawTag(x,worldY(n.y)-20,n.label,'#40372c');
+    } else if (GameState.npcStatus[n.id] === 'recruited') {
       drawTag(x, worldY(n.y)-20, `${rd.name} · ${scholar ? '모병' : '훈련'}`, '#2f4d33');
     } else if (n._atResidence) {
       drawTag(x, worldY(n.y)-20, n._label || `${rd.name}의 집`, '#72542f');

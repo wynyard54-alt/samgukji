@@ -532,6 +532,7 @@ const SEOJU_AREA_LABELS = [
     ambient:[
       ['merchant',23,10], ['woman',11,7], ['farmer',20,21],
       ['elder',31,6], ['porter',17,8], ['guard',22,6],
+      ['farmer',9,8], ['woman',14,7], ['porter',29,7], ['elder',19,12],
     ].map(([archetype,x,y])=>({archetype,x,y,wander:1,roadOnly:true})),
     decor:[
       {type:'mapLabel',x:27,y:4.5,label:'하비 관청'},

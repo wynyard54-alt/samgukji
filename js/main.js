@@ -3729,7 +3729,7 @@ function placeSopaeSiegeArmies(playerIsJangryo = false, approaching = false) {
     MapView.addNpc(army.id,{
       x:army.x,y:approaching ? army.startY : army.y,
       label:`${ROSTER[army.id].name} 군세 · 병${troop.toLocaleString()}`,
-      personOnly:true,formation:true,fixed:true,
+      sceneArmy:true,personOnly:true,fixed:true,
     });
   }
 }

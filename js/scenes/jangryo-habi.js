@@ -576,7 +576,14 @@ async function departHabiSopaeSiege() {
   await new Promise(resolve => playSopaeExhibition(resolve));
   MapView.setSceneGateClosed('south',true);
   MapView.setSceneGateClosed('north',true);
-  await bogyangTalk(STORY.sopae_siege_aftermath);
+  const aftermath = STORY.sopae_siege_aftermath;
+  const firstCouncilLine = aftermath.findIndex(line => line.speaker === '유비');
+  await bogyangTalk(aftermath.slice(0,firstCouncilLine));
+  for (const [id,x,y] of [
+    ['yubi',19,14],['gwanwoo',18,15],['jangbi',20,15],['songgeon',17,14],['michuk',21,14],
+  ]) addHabiStoryPerson(id,x,y);
+  await bogyangPan(19,14);
+  await bogyangTalk(aftermath.slice(firstCouncilLine));
   GameState.flags.jangryoSopaeSiege = 'north';
   loadJangryoSopaeSiege();
   MapView.setPlayerPos(8,9,'up');
