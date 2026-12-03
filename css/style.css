@@ -1359,3 +1359,7 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
 @media (max-width:680px) {
   body:has(#battle-screen.duel-guide) #dialogue-box { bottom:106px; }
 }
+
+#dialogue-portrait[src*="/madae.webp"] {
+  object-view-box: inset(0 13% 24% 11%);
+}
