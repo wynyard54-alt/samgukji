@@ -3812,15 +3812,20 @@ function drawSopaeRefugees(steps) {
 }
 
 function evacuateSopaeParty(onDone) {
-  MapView.walkNpcPath('jangbi', [{ x:9, y:3 }, { x:9, y:2 }], 220, () => MapView.removeNpc('jangbi'));
-  MapView.walkNpcPath('yubi', [{ x:9, y:4 }, { x:9, y:3 }, { x:9, y:2 }], 220, () => MapView.removeNpc('yubi'));
-  let steps = 0;
-  const timer = setInterval(() => {
-    drawSopaeRefugees(++steps);
-    if (steps < 7) return;
-    clearInterval(timer);
-    onDone();
-  }, 135);
+  const exits = [['jangbi',3],['yubi',4]].map(([id,fromY]) => new Promise(resolve => {
+    const path = Array.from({length:fromY-1},(_,i)=>({x:9,y:fromY-i}));
+    MapView.walkNpcPath(id,path,220,() => { MapView.removeNpc(id); resolve(); });
+  }));
+  const refugees = new Promise(resolve => {
+    let steps = 0;
+    const timer = setInterval(() => {
+      drawSopaeRefugees(++steps);
+      if (steps < 7) return;
+      clearInterval(timer);
+      resolve();
+    }, 190);
+  });
+  Promise.all([...exits,refugees]).then(onDone);
 }
 
 function startSopaeGateDuel() {
