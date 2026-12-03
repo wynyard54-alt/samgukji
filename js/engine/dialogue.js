@@ -20,6 +20,69 @@ const RenewalPortraits = (() => {
   return {url,set,forSpeaker:(img,name) => set(img,ids[name])};
 })();
 
+const CoalitionMap = (() => {
+  const map = document.getElementById('coalition-map');
+  const markers = document.getElementById('coalition-markers');
+  const ns = 'http://www.w3.org/2000/svg';
+  let frame;
+  const armies = [
+    ['wonso','nampi',[58,30.8],[57.1,32.5],[54.9,31.8],null],
+    ['jojo','bogyang',[63,32.6],[59,35.3],[56,34.8],null],
+    ['songgyeon','wan',[58.4,39],[57.6,38],[53.8,37.5],[58.9,44.8]],
+    ['dongtak','nakyang',[51,32.7],[53,32.8],null,null],
+  ];
+  function point(id) {
+    const {x,y} = WORLDMAP_LOCATIONS.find(loc => loc.id === id);
+    return [x,y];
+  }
+  function add(tag, attrs, parent) {
+    const el = document.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    parent.appendChild(el);
+    return el;
+  }
+  function show(beat) {
+    cancelAnimationFrame(frame);
+    map.toggleAttribute('hidden', beat == null);
+    markers.replaceChildren();
+    if (beat == null) return;
+    const actors = [];
+    for (const id of ['jangan','nakyang','hogwan']) {
+      const [x,y] = point(id);
+      const group = add('g',{transform:`translate(${x*10} ${y*7.5})`},markers);
+      add('rect',{x:-2,y:-2,width:4,height:4,fill:'#f6d398'},group);
+      add('text',{y:12,'text-anchor':'middle'},group).textContent = WORLDMAP_LOCATIONS.find(loc => loc.id === id).name;
+    }
+    for (const [faction,origin,via,gate,capital,destination] of armies) {
+      const start = point(origin);
+      const west = point('jangan');
+      const marches = faction === 'dongtak'
+        ? [[gate,gate],[gate,via,west],[west,west],[west,west]]
+        : [[start,via,gate],[gate,capital],[capital,via,destination || start],[destination || start,destination || start]];
+      const group = add('g',{},markers);
+      add('ellipse',{cx:0,cy:0,rx:6,ry:2.8,fill:'#705333',stroke:'#edc994'},group);
+      add('path',{d:'M0 0V-19',stroke:'#f2cf91','stroke-width':1.5},group);
+      add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',fill:WORLDMAP_FACTION_COLORS[faction],stroke:'#261e19','stroke-width':.7},group);
+      add('text',{x:15,y:-12},group).textContent = WORLDMAP_FACTION_NAMES[faction];
+      actors.push({group,route:marches[beat]});
+    }
+    const startTime = performance.now();
+    const duration = beat === 3 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1650;
+    function update(now) {
+      const t = duration ? Math.min(1,(now-startTime)/duration) : 1;
+      for (const {group,route} of actors) {
+        const progress = t*t*(3-2*t)*(route.length-1);
+        const index = Math.min(route.length-2,Math.floor(progress));
+        const [x,y] = route[index].map((value,axis) => value+(route[index+1][axis]-value)*(progress-index));
+        group.setAttribute('transform',`translate(${x*10} ${y*7.5})`);
+      }
+      if (t < 1) frame = requestAnimationFrame(update);
+    }
+    update(startTime);
+  }
+  return {show};
+})();
+
 const Dialogue = (function () {
   const box = document.getElementById('dialogue-box');
   const portrait = document.getElementById('dialogue-portrait');
@@ -112,6 +175,7 @@ const Dialogue = (function () {
     textEl.textContent = line.text;
     recordHistory(line);
     setScene(line.scene);
+    CoalitionMap.show(line.coalitionBeat);
     clearAutoTimer();
     snapVisible(box);
     snapVisible(sceneEl);
@@ -140,6 +204,7 @@ const Dialogue = (function () {
       box.classList.add('hidden');
       box.classList.remove('fading');
       setScene(null);
+      CoalitionMap.show(null);
       const cb = onDone;
       onDone = null;
       if (cb) cb();

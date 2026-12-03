@@ -185,9 +185,10 @@ const STORY = {
   warmap_yeopo_flee: [
     { speaker: '여포', text: '흥, 오늘은 이만하지. 다음에 또 보자!', scene: 'assets/illust/hogwan_yeopo_retreat.jpg' },
     { speaker: '내레이션', text: '여포는 방천화극을 거두고 관 안으로 사라졌다. 호로관에서 삼형제가 여포를 물리쳤다는 이야기는 제후들의 진영에 퍼졌다.', scene: 'assets/illust/hogwan_yeopo_retreat.jpg', holdMs: 4000 },
-    { speaker: '내레이션', text: '제후 연합군은 마침내 낙양에 들어섰다. 동탁은 황제를 데리고 이미 장안으로 떠났고, 불탄 도성에는 잿더미만 남아 있었다.', scene: 'assets/illust/worldmap.jpg' },
-    { speaker: '내레이션', text: '낙양에 이른 뒤 제후들의 뜻은 갈라졌다. 연합군은 흩어지고, 제후들은 저마다 자기 땅으로 돌아갔다.', scene: 'assets/illust/worldmap.jpg' },
-    { speaker: '내레이션', text: '한 깃발 아래 모였던 제후들은 이제 저마다 다른 꿈을 꾸었다. 각자의 땅에서 군사를 모으고 세력을 키우니, 천하의 패권을 다투는 군웅할거의 시대가 열렸다.', scene: 'assets/illust/worldmap.jpg', holdMs: 5200 },
+    { speaker: '내레이션', text: '여포가 물러나자 제후들의 군세가 호로관 앞에 다시 모였다.', scene: 'assets/illust/worldmap.jpg', coalitionBeat:0 },
+    { speaker: '내레이션', text: '제후 연합군은 마침내 낙양에 들어섰다. 동탁은 황제를 데리고 이미 장안으로 떠났고, 불탄 도성에는 잿더미만 남아 있었다.', scene: 'assets/illust/worldmap.jpg', coalitionBeat:1 },
+    { speaker: '내레이션', text: '낙양에 이른 뒤 제후들의 뜻은 갈라졌다. 연합군은 흩어지고, 제후들은 저마다 자기 땅으로 돌아갔다.', scene: 'assets/illust/worldmap.jpg', coalitionBeat:2 },
+    { speaker: '내레이션', text: '한 깃발 아래 모였던 제후들은 이제 저마다 다른 꿈을 꾸었다. 각자의 땅에서 군사를 모으고 세력을 키우니, 천하의 패권을 다투는 군웅할거의 시대가 열렸다.', scene: 'assets/illust/worldmap.jpg', coalitionBeat:3, holdMs: 5200 },
   ],
   // ---- 챕터2 (관우) : 서주 - 삼양서주 [장면1] ----
   // 정사와 연의가 갈리는 지점부터는 이후 쭉 연의를 기준으로 삼는다.
