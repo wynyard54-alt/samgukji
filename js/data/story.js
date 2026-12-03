@@ -19,9 +19,9 @@ const STORY = {
   ],
   takhyeon_duel_guide: [
     {speaker:'마대',text:'일기토에서 공격은 피해량, 방어는 최대 체력과 받는 피해, 속도는 누가 먼저 행동하는지에 영향을 줍니다.'},
-    {speaker:'마대',action:'attack',text:'공격중시는 기본 공격을 하고 기력을 10 얻습니다.'},
-    {speaker:'마대',action:'defend',text:'방어중시는 그 합에 받는 피해를 줄이고 기력을 30 얻습니다.'},
-    {speaker:'마대',action:'skill',text:'회복중시는 최대 체력의 10%를 회복하고 기력을 15 얻습니다.'},
+    {speaker:'마대',action:'attack',text:'공격중시는 기본 공격을 하면서 소량의 기력을 얻습니다.'},
+    {speaker:'마대',action:'defend',text:'방어중시는 그 합에 받는 피해를 줄이고 다량의 기력을 얻습니다.'},
+    {speaker:'마대',action:'skill',text:'회복중시는 체력을 일부 회복하면서 일정량의 기력을 얻습니다.'},
     {speaker:'마대',action:'ultimate',text:'필살공격은 기력을 소모해 강력한 공격을 펼칩니다. 필요한 기력은 기술마다 다릅니다.'},
     {speaker:'마대',text:'주군과 훈련하다 보면 능력이 성장하고, 일정 조건을 채웠을 때 새 필살기를 배울 수 있습니다.'},
     {speaker:'마대',text:'그럼 무운을 빕니다.'},

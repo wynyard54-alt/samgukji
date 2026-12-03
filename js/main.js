@@ -1026,12 +1026,12 @@ function proposeScholar(id) {
     Dialogue.show([{ speaker: rd.name, text: '그대의 진심을 이제야 알겠소. 나 역시 함께하겠소!' }], () => {
       GameState.recruit(id, 0);
       stationRecruitOrRemove(id);
-      toast(`${rd.name}이(가) 등용되었습니다! (성공률 ${Math.round(chance)}%, 명성 +10)`);
+      toast(`${rd.name}이(가) 등용되었습니다! (명성 +10)`);
       updateHUD();
     });
   } else {
     Dialogue.show([{ speaker: rd.name, text: '아직은 때가 아닌 듯하오. 조금 더 지켜봅시다.' }], () => {
-      toast(`아쉽지만 아직 거절당했다. (실패, 성공률 ${Math.round(chance)}%) 친밀도를 더 쌓아보자.`);
+      toast('아직 함께할 뜻이 없다고 한다. 친밀도를 더 쌓아보자.');
     });
   }
 }
@@ -1071,7 +1071,7 @@ function challengeWarrior(id, context, { guaranteedRecruit = false } = {}) {
               GameState.recruit(id, troopGain);
               stationRecruitOrRemove(id);
               const troopMsg = troopGain ? `, 병사 ${troopGain}명 합류` : '';
-              toast(`${rd.name}이(가) 등용되었습니다! (성공률 ${Math.round(chance)}%, 명성 +10${troopMsg})`);
+              toast(`${rd.name}이(가) 등용되었습니다! (명성 +10${troopMsg})`);
               updateHUD();
             });
           } else {
@@ -1098,11 +1098,11 @@ function attemptPersuadeCaptured(id) {
     GameState.recruit(id, troopGain);
     stationRecruitOrRemove(id);
     const troopMsg = troopGain ? `, 병사 ${troopGain}명 합류` : '';
-    toast(`${rd.name}이(가) 등용되었습니다! (성공률 ${Math.round(chance)}%, 명성 +10${troopMsg})`);
+    toast(`${rd.name}이(가) 등용되었습니다! (명성 +10${troopMsg})`);
   } else {
     GameState.npcStatus[id] = 'resolved';
     MapView.removeNpc(id);
-    toast(`${rd.name}이(가) 결국 뜻을 굽히지 않고 떠났다. (실패, 성공률 ${Math.round(chance)}%)`);
+    toast(`${rd.name}이(가) 결국 뜻을 굽히지 않고 떠났다.`);
   }
   updateHUD();
 }
@@ -1328,7 +1328,7 @@ function castGenericStrategy(id, ctx, deputy) {
     });
   } else {
     Dialogue.show([{ speaker: deputy.name, text: '송구합니다, 적이 계책을 미리 간파한 듯합니다...' }], () => {
-      toast(`책략이 실패했다. (성공 확률 ${Math.round(chance)}%)`);
+      toast('책략이 실패했다.');
       openWarCommandMenu(id);
     });
   }
@@ -2075,7 +2075,7 @@ function attemptDuelChallenge(id) {
     }, true, null, commanderId);
   } else {
     Dialogue.show([{ speaker: rd.name, text: '흥, 그런 도발에 넘어갈 성싶으냐! 정정당당히 전군으로 붙어보자!' }], () => {
-      toast(`${rd.name}이(가) 일기토를 거절했다. (수락 확률 ${Math.round(chance)}%)`);
+      toast(`${rd.name}이(가) 일기토를 거절했다.`);
       openWarCommandMenu(id);
     });
   }
