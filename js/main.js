@@ -307,7 +307,7 @@ function getObjectives() {
     };
     list.push(objectives[gs.flags.hanaePhase]);
   } else if (stage === 'takhyeon_free') {
-    if (gs.flags.takhyeonOpening === 'rescue') return ['장터 골목으로 가서 주민들을 구하라'];
+    if (gs.flags.takhyeonOpening === 'rescue') return ['황건적으로부터 주민들을 구하라'];
     const jeongwonjiDone = ['recruited', 'resolved'].includes(gs.npcStatus['jeongwonji']);
     const goseungDone = ['recruited', 'resolved'].includes(gs.npcStatus['goseung']);
     if (!jeongwonjiDone && !gs.flags.act1Briefed) list.push('유비를 찾아가자');
@@ -1307,16 +1307,28 @@ function strategySuccessChance(deputyGrade, enemyGrade) {
   const diff = GRADE_RANK[enemyGrade] - GRADE_RANK[deputyGrade]; // 양수면 내 책사가 우위
   return Math.max(10, Math.min(90, 50 + 10 * diff));
 }
-// 이름 붙은 책략이 아직 없는(또는 아직 효과가 구현되지 않은) 책사가 쓰는
-// 범용 책략 - 지력 등급차 기반 성공률로 적의 이번 교전 고정 피해량을 30% 깎는다.
+function chanceDescription(chance) {
+  if (chance >= 70) return '높은 확률로';
+  if (chance < 40) return '낮은 확률로';
+  return '일정한 확률로';
+}
+
+function genericStrategyChance(id, deputy) {
+  if (StatusEffects.isConfused(id)) return 100;
+  const grade = shiftGrade(gradeFor(deputy.stats.int, JIRYEOK_GRADES), StatusEffects.gradeBoostAmount(deputy.id));
+  const baseChance = strategySuccessChance(grade, enemyJiryeokGrade(ROSTER[id]));
+  return Math.max(0, Math.min(100, baseChance * StatusEffects.stratSuccessMult(deputy.id)));
+}
+
+function genericStrategyLabel(id, deputy) {
+  const label = '기본 계책 (적 공격력 약화)';
+  return id ? `${label} · ${chanceDescription(genericStrategyChance(id, deputy))} 성공` : label;
+}
+
+// 이름 붙은 책략이 아직 없는 책사가 쓰는 범용 책략.
 function castGenericStrategy(id, ctx, deputy) {
   const rd = ROSTER[id];
-  const grade = shiftGrade(gradeFor(deputy.stats.int, JIRYEOK_GRADES), StatusEffects.gradeBoostAmount(deputy.id));
-  // 혼란에 빠진 적에게는 어떤 책략을 걸든 반드시 통한다. 견벽거수/팔문금쇄진
-  // 같은 "적 책사 성공률 감소" 효과는 이미 계산된 성공률의 마지막 단계에서
-  // stratSuccessMult로 한 번 더 곱한다(받는피해 배율과 같은 방식).
-  const baseChance = strategySuccessChance(grade, enemyJiryeokGrade(rd));
-  const chance = StatusEffects.isConfused(id) ? 100 : Math.max(0, Math.min(100, baseChance * StatusEffects.stratSuccessMult(deputy.id)));
+  const chance = genericStrategyChance(id, deputy);
   const roll = Math.random() * 100;
   if (roll < chance) {
     Dialogue.show([{ speaker: deputy.name, text: '계책이 통했습니다! 적진이 크게 흔들리고 있습니다.' }], () => {
@@ -1957,12 +1969,11 @@ function attemptStrategy(id) {
     return;
   }
   // 실제 효과가 구현된 책략 중, 지금 쓸 수 있는(전투당/월 1회 제한에 걸리지
-  // 않은) 것만 골라 선택지로 보여준다 - 없으면 기존 범용 책략으로 바로 나간다.
+  // 않은) 것만 골라 범용 책략과 함께 선택지로 보여준다.
   const castable = strategiesFor(deputyId).filter((sid) => STRATEGY_EFFECTS[sid] && strategyIsUsable(sid));
   const basic = () => {
     if (spendCombatAP(STRATEGY_AP_COST)) castGenericStrategy(id, ctx, deputy);
   };
-  if (!castable.length) { basic(); return; }
   const options = castable.map((sid) => ({
     label: `${STRATEGIES[sid].name}(${STRATEGIES[sid].grade}급)`,
     cb: () => {
@@ -1971,7 +1982,7 @@ function attemptStrategy(id) {
       castNamedStrategy(sid, target, deputyId, ctx.commanderId, id);
     },
   }));
-  options.push({ label: '기본 계책 (적 공격력 약화)', cb: basic });
+  options.push({ label: genericStrategyLabel(id, deputy), cb: basic });
   options.push({ label: '그만두기', cb: () => {} });
   showChoice(`${deputy.name}의 책략 - 무엇을 쓰시겠습니까?`, options);
 }
@@ -2031,7 +2042,7 @@ function attemptStrategySelf(commanderId) {
     },
   }));
   options.push({
-    label: '기본 계책 (적 공격력 약화)',
+    label: genericStrategyLabel(nearestEnemyInRange(commanderId), deputy),
     cb: () => withNearbyEnemy((target) => {
       if (!spendCombatAP(STRATEGY_AP_COST)) return;
       castGenericStrategy(target, { army, commanderId }, deputy);
@@ -2041,9 +2052,19 @@ function attemptStrategySelf(commanderId) {
   showChoice(`${deputy.name}의 책략 - 무엇을 쓰시겠습니까?`, options);
 }
 
+function warDuelAcceptance(id) {
+  if (id === 'jangsun') return 0;
+  if (StatusEffects.isTaunted(id)) return 100;
+  const rd = ROSTER[id];
+  const ctx = resolveWarArmy(rd);
+  return duelAcceptChance(ctx?.army ? warArmyGrade(ctx) : 'D', enemyArmyGrade(rd));
+}
+
 function warDuelOption(commanderId, id) {
   if (inAttackRange(mapPosOf(commanderId), mapPosOf(id), 1)) {
-    return { label:`일기토 (행동력 ${DUEL_AP_COST})`, cb:() => attemptDuelChallenge(id) };
+    const chance = warDuelAcceptance(id);
+    const hint = chance ? `${chanceDescription(chance)} 수락` : '상대가 수락하지 않음';
+    return { label:`일기토 (행동력 ${DUEL_AP_COST}) · ${hint}`, cb:() => attemptDuelChallenge(id) };
   }
   return null;
 }
@@ -2061,11 +2082,7 @@ function attemptDuelChallenge(id) {
     });
     return;
   }
-  const ctx = resolveWarArmy(rd);
-  const challengerGrade = ctx ? warArmyGrade(ctx) : 'D';
-  const defenderGrade = enemyArmyGrade(rd);
-  // 도발에 걸린 상대에게 거는 일기토는 반드시 성사된다.
-  const chance = StatusEffects.isTaunted(id) ? 100 : duelAcceptChance(challengerGrade, defenderGrade);
+  const chance = warDuelAcceptance(id);
   const roll = Math.random() * 100;
   if (roll < chance) {
     startFreeBattle(id, () => {
