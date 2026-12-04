@@ -28,6 +28,7 @@ const Battle = (function () {
       maxHp: mh,
       gauge: 0,
       defending: false,
+      passiveStreak: 0,
       evasionBuff: 0, // 선풍참류 - 다음 피격 판정에 1회만 더해지고 소모된다
       dmgReduceBuff: 0, // 철벽태세류 - 다음에 받는 피해 1회에 곱해지고 소모된다
     };
@@ -240,6 +241,7 @@ const Battle = (function () {
     const fatalPenalty = (damage, hp = e.hp) => damage >= hp ? strike * .9 : 0;
     const gaugeValue = gain => {
       const needed = Math.max(0, cheapestSkillCost(e) - e.gauge);
+      if (!Number.isFinite(needed)) return 0;
       const unlock = needed > 0 && gain >= needed ? strike * .24 : 0;
       return Math.min(needed, gain) * strike / 75 + unlock;
     };
@@ -254,9 +256,8 @@ const Battle = (function () {
     const actions = [
       {action:'attack', score:(strike + finishValue(strike, !playerCanLead)) * (1 - targetEvasion)
         + gaugeValue(10) - fatalPenalty(threat) * (playerCanLead ? 1 : .4)},
-      {action:'defend', score:guardSaving * urgency + gaugeValue(30) - fatalPenalty(guardedThreat)},
     ];
-    if (heal > 0) actions.push({action:'skill', score:heal * urgency + gaugeValue(15)
+    if (heal > 0 && e.passiveStreak < 2) actions.push({action:'skill', score:heal * urgency + gaugeValue(15)
       - fatalPenalty(threat, playerCanLead ? e.hp : e.hp + heal) - (incoming < heal ? strike * .15 : 0)});
 
     for (const skillId of readyUltimates(e)) {
@@ -270,11 +271,22 @@ const Battle = (function () {
         + (skill?.nextDmgReducePct || 0) * incoming * .6
         + (skill?.nextEvasionBonus || 0) * playerStrike / 100
         - e.hp * (skill?.selfCostPct || 0);
-      actions.push({action:'ultimate', skillId, score:(damage * .8 + guarded * .2) + utility
+      const finishesFirst = leads && damageFor(e, p, 'ultimate', skill, .85, true) >= p.hp;
+      actions.push({action:'ultimate', skillId, finishesFirst, score:(damage * .8 + guarded * .2) + utility
         + finishValue(damage, leads) - (skill?.cost ?? 100) * strike / 140
-        - fatalPenalty(threat) * (leads ? .35 : 1)});
+        - (finishesFirst ? 0 : fatalPenalty(threat) * (leads ? .35 : 1))});
     }
 
+    const canSurviveByGuarding = guardedThreat < e.hp && playerCanLead && threat >= e.hp;
+    const finishers = actions.filter(move => move.finishesFirst);
+    if (finishers.length) return finishers.reduce((best, move) => move.score > best.score ? move : best);
+    // 방어와 회복을 번갈아 하더라도 두 합 뒤엔 공격 기회를 잡는다. 세 번째 방어는 당장 쓰러질
+    // 공격을 한 합 버틸 수 있고 먼저 끝낼 필살기도 없을 때만 허용한다.
+    if (e.passiveStreak < 2 || (e.passiveStreak === 2 && canSurviveByGuarding)) {
+      const repetitionCost = canSurviveByGuarding ? 0 : e.passiveStreak * Math.max(5,strike*.35);
+      actions.push({action:'defend', score:guardSaving * urgency + gaugeValue(30)
+        - fatalPenalty(guardedThreat) - repetitionCost});
+    }
     // 점수가 비슷한 수는 섞되, 확실히 유리한 수는 흔들지 않는다.
     const best = Math.max(...actions.map(move => move.score));
     const plausible = actions.filter(move => best - move.score <= Math.max(2, strike * .12));
@@ -292,6 +304,7 @@ const Battle = (function () {
     if (locked) return;
     locked = true;
     const {action:eAction, skillId:eSkillId} = enemyChoose();
+    e.passiveStreak = eAction === 'defend' || eAction === 'skill' ? e.passiveStreak + 1 : 0;
 
     BattleEvents.emit('actionStart', { side: 'player', action: playerAction, actorId: p.data.id });
     BattleEvents.emit('actionStart', { side: 'enemy', action: eAction, actorId: e.data.id });
