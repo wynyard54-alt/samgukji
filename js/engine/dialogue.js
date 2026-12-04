@@ -347,6 +347,8 @@ const Dialogue = (function () {
     }
     onLine?.(line);
     setScene(line.scene);
+    const nextScene = queue[idx+1]?.scene;
+    if (nextScene && nextScene !== line.scene) new Image().src = nextScene;
     CoalitionMap.show(line.coalitionBeat,line.nangyaBeat);
     clearAutoTimer();
     snapVisible(box);

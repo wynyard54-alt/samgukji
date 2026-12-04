@@ -449,7 +449,7 @@ async function stepHabiEpisode() {
   const f = GameState.flags;
   f.habiChaseSteps++;
   if (isBesideHabiCart()) { checkHabiCartContact(); return; }
-  updateHUD();
+  renderLocationBanner();
   if (f.habiChaseSteps % 10 !== 0) return;
   habiSceneBusy = true;
   MapView.lockMovement(true);
@@ -539,7 +539,7 @@ function loadHabiSopaeCouncil() {
         else prepareHabiSopaeArmy();
       } else if (id === 'jingung' || GameState.recruited.includes(id)) interactRecruitedGeneral(id);
     },
-    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
+    onApSpent:updateActionHud,onApBlocked,onStep:renderMinimap,
   });
   for (const [id,x,y] of HABI_SOPAE_COUNCIL) addHabiStoryPerson(id,x,y);
   if (['habi_after_envoy','habi_after_envoy_free','nangya_muster'].includes(habiPhase())) addHabiStoryPerson('habi_muster_guard',16,12);
@@ -671,7 +671,7 @@ async function finishJangryoSopaeSiege() {
   GameState.flags.habiSopaeCaptured = true;
   GameState.flags.jangryoSopaeSiege = 'won';
   GameState.flags.jangryoHabiPhase = 'sopae_complete';
-  centerAlert('소패성이 여포군의 영토가 되었습니다.');
+  showSopaeOwnership('yubi','yeopo');
   habiSceneBusy = false;
   updateHUD();
 }
@@ -765,7 +765,9 @@ async function openHabiAfterEnvoyCouncil() {
   GameState.flags.habiYubiInSopae = true;
   GameState.flags.habiSopaeCaptured = false;
   endHabiScene();
-  startNangyaCouncil();
+  showSopaeOwnership('yeopo','yubi');
+  await bogyangWait(2100);
+  if (habiPhase() === 'habi_after_envoy') startNangyaCouncil();
 }
 
 function returnFromJangryoSopaeSiege() {
@@ -862,7 +864,7 @@ function loadNangyaBattle() {
   }
   MapView.load('nangya',{
     onInteract:interactNPC,onAllyEngage:handleAllyEngage,
-    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
+    onApSpent:updateActionHud,onApBlocked,onStep:renderMinimap,
   });
   for (const id of Object.keys(NANGYA_TROOPS)) {
     if (!Object.hasOwn(enemyTroops,id)) MapView.removeNpc(id);
@@ -931,7 +933,7 @@ async function startNangyaCouncil() {
   await bogyangTalk(bogyangLines(
     ['여포','우리도 군사를 다섯 갈래로 나누어 맞서 싸운다!'],
     ['여포','고순은 소패로, 진궁은 기도로! 송헌과 위속은 갈석으로 향하라!'],
-    ['여포',`장료는 장패를 비롯한 태산파 장수들과 군세 ${nangyaCommanders().length}부대를 꾸려 낭야를 지켜라! 뇌박군을 물리쳐야 한다!`],
+    ['여포',`장료는 장패를 비롯한 태산파 장수들과 군세 ${nangyaCommanders().length}부대를 꾸려 낭야를 지켜라! 뇌박이 이끄는 원술군 일곱 부대를 모두 물리쳐라!`],
     ['장패','낭야라면 우리 태산군의 근거지입니다. 반드시 지켜내겠습니다!'],
     ['장료','주공, 승전 소식을 기다려 주십시오!'],
   ));
@@ -963,7 +965,7 @@ function prepareNangyaArmies() {
     excludeIds:[...commanders,...usedOfficers,'yeopo','gosun','songheon','wisok','jingung'],
     reserveTroops,reserveRice:monthlyRiceUpkeep(reserveTroops),
     initialTroops:Math.floor(GameState.resources.troop / missing.length / 100) * 100,
-    desc:`낭야 출정 · ${commanders.length - missing.length + 1} / ${commanders.length}부대 편성`,
+    desc:`낭야 출정 · ${commanders.length - missing.length + 1} / ${commanders.length}부대 편성 · 승리 목표: 원술군 7부대 격파`,
     priorArmy:army && {label:'장료군',troop:army.troop,rice:army.rice,onCancel:()=>{
       dissolveNangyaArmies();
       document.getElementById('army-box').classList.add('hidden');
@@ -1000,7 +1002,10 @@ async function departNangya() {
   await new Promise(resolve=>MapView.panCameraTo(17,7,420,resolve));
   await bogyangWait(550);
   await new Promise(resolve=>MapView.panCameraTo(17,18,1050,resolve));
-  await bogyangTalk(NANGYA_FIRST_CLASH.slice(0,1));
+  await bogyangTalk([
+    ...NANGYA_FIRST_CLASH.slice(0,1),
+    ...bogyangLines(['내레이션','목책 사이의 좁은 길로 돌파하거나 양쪽으로 우회할 수 있다. 목책을 부수면 그 자리로도 진군할 수 있다.']),
+  ]);
   await new Promise(resolve=>MapView.panCameraTo(17,7,1050,resolve));
   await bogyangTalk([
     ...NANGYA_FIRST_CLASH.slice(1),

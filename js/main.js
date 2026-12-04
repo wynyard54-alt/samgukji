@@ -1,67 +1,9 @@
-// ---------------- 시작 전 그림 미리 불러오기 ----------------
-(async function preloadAssets() {
-  const screen = document.getElementById('preload-screen');
-  const fill = document.getElementById('preload-bar-fill');
-  const status = document.getElementById('preload-percent');
-  const retry = document.getElementById('preload-retry');
-  const title = document.getElementById('screen-title');
-  const mapKeys = [...new Set(Object.values(MAPS).map((map) => map.backgroundKey).filter(Boolean))];
-  const extraUrls = [
-    'assets/illust/dowon_market.jpg', 'assets/illust/dowon_oath.jpg', 'assets/illust/pyeongwon_urgent.jpg',
-    'assets/illust/anhee_dokwoo.jpg', 'assets/illust/sasugwan_pledge.jpg', 'assets/illust/sasugwan_victory.jpg',
-    'assets/illust/hogwan_yeopo_retreat.jpg', 'assets/illust/worldmap.jpg',
-    'assets/ui/renewal/title.webp',
-    BOGYANG_ILLUST, BOGYANG_GATE_ILLUST, BOGYANG_DEPARTURE_ILLUST, HABI_ENTRY_ILLUST, HABI_LETTER_ILLUST,
-    ...new Set([...STORY.changan_coup, ...STORY.hanae_intro, ...STORY.hanae_family].map((line) => line.scene).filter(Boolean)),
-    'assets/ui/portrait_gwanwoo.png', 'assets/battle/duel_generic_officer_v2.png',
-    ...new Set(Object.values(ROSTER).map((officer) => officer.battleArt?.src).filter(Boolean)),
-  ];
-  const total = mapKeys.length + 1;
-  let done = 0;
-  let timer;
-  let failed = false;
+// 지도와 장면 그림은 선택한 이야기에서 필요한 시점에 불러온다.
+function warmFieldMap(id) {
+  const key = MAPS[id]?.backgroundKey;
+  if (key) FieldAssets.get(key);
+}
 
-  function loadImage(src) {
-    const img = new Image();
-    img.src = src;
-    return img;
-  }
-
-  async function prepare(img) {
-    await img.decode();
-    if (failed) return;
-    done++;
-    const pct = Math.round(done / total * 100);
-    fill.style.width = pct + '%';
-    status.textContent = `불러오는 중… ${pct}%`;
-  }
-
-  retry.addEventListener('click', () => location.reload());
-  const required = [
-    ...mapKeys.map((key) => prepare(FieldAssets.get(key))),
-    prepare(loadImage('assets/battle/duel_bg_hulao_v1.jpg')),
-  ];
-  const optional = [
-    ...FieldAssets.keys().filter((key) => !mapKeys.includes(key)).map((key) => FieldAssets.get(key).decode()),
-    ...extraUrls.map((src) => loadImage(src).decode()),
-  ];
-  const optionalReady = Promise.allSettled(optional);
-  try {
-    await Promise.race([
-      Promise.all(required),
-      new Promise((_, reject) => { timer = setTimeout(reject, 45000); }),
-    ]);
-    await Promise.race([optionalReady, new Promise((resolve) => setTimeout(resolve, 1500))]);
-    screen.classList.add('hidden');
-    title.inert = false;
-  } catch {
-    failed = true;
-    status.textContent = '지도 또는 일기토 배경을 불러오지 못했어요.';
-    retry.hidden = false;
-  } finally {
-    clearTimeout(timer);
-  }
-})();
 
 let stage = 'title';
 let changanPursuerMarching = false;
@@ -119,6 +61,23 @@ function centerAlert(msg, holdMs) {
 }
 
 // 기존 안내만 먼저 닫아, 같은 입력이 새 안내를 띄우면 화면에 남긴다.
+function showSopaeOwnership(from, to) {
+  centerAlert('소패 소유권 변경',3200);
+  const el = document.getElementById('center-alert');
+  const line = document.createElement('span');
+  line.className = 'center-ownership-change';
+  for (const [index,id] of [from,to].entries()) {
+    if (index) line.append(' → ');
+    const faction = document.createElement('span');
+    const flag = document.createElement('span');
+    flag.className = 'center-ownership-flag';
+    flag.style.backgroundColor = WORLDMAP_FACTION_COLORS[id];
+    faction.append(flag,WORLDMAP_FACTION_NAMES[id]+'군');
+    line.append(faction);
+  }
+  el.append(line);
+}
+
 function dismissCenterAlert() {
   clearTimeout(centerAlertTimer);
   document.getElementById('center-alert').classList.add('hidden');
@@ -587,22 +546,27 @@ function renderPlayerPanel() {
   });
 }
 
-function updateHUD() {
+function updateActionHud() {
   const gs = GameState;
-  updateHabiCouncilEntrance();
-  document.getElementById('screen-explore').classList.toggle('changan-crisis', stage === 'changan' && !!gs.flags.changanAlarm);
-  // 소패 "장수 등용 (0/3)" 임무는 여러 갈래(일기토 등용/책사 친밀도 등용/
-  // 포로 설득/간옹 재회 등)에서 완료될 수 있어, 매 갈래마다 따로 확인하는
-  // 대신 등용 뒤 항상 불리는 updateHUD 한 곳에서만 확인한다(idempotent -
-  // checkSopaeInvasionTrigger 자체가 이미 시작됐으면 곧바로 반환한다).
-  if (stage === 'sopae_free') checkSopaeInvasionTrigger();
-  if (stage === 'jangryo_sopae') checkJangryoSopaeRecruitment();
-  document.getElementById('hud-date').textContent = gs.dateLabel();
-  // 전쟁 지도의 속도순 전투에서 유비군 차례일 때는 관우군과 별개인 allyAp를 보여준다.
   const showAllyAp = !!MapView.controlledUnitId;
   const apCur = showAllyAp ? gs.allyAp : gs.ap;
   const apMax = showAllyAp ? gs.allyApMax : effectiveApMax();
   document.getElementById('hud-ap').textContent = `행동력 ${Math.floor(Math.min(apCur, apMax))}/${apMax}`;
+}
+
+function checkRecruitmentProgress() {
+  if (stage === 'sopae_free') checkSopaeInvasionTrigger();
+  if (stage === 'jangryo_sopae') checkJangryoSopaeRecruitment();
+}
+
+window.addEventListener('officer-recruited',()=>queueMicrotask(checkRecruitmentProgress));
+
+function updateHUD() {
+  const gs = GameState;
+  updateHabiCouncilEntrance();
+  document.getElementById('screen-explore').classList.toggle('changan-crisis', stage === 'changan' && !!gs.flags.changanAlarm);
+  document.getElementById('hud-date').textContent = gs.dateLabel();
+  updateActionHud();
   document.getElementById('hud-gold').textContent = `금 ${gs.resources.gold}(+${scholarGoldIncome()})`;
   document.getElementById('hud-rice').textContent = `쌀 ${gs.resources.rice.toLocaleString()}(+${territoryRiceIncome()})`;
   const shownTroops = stage === 'changan' && gs.army ? gs.army.troop : gs.resources.troop;
@@ -618,13 +582,13 @@ function updateHUD() {
   }
 
   const armyEl = document.getElementById('hud-army');
-  if (gs.army?.troop > 0) {
-    const deputy = gs.army.deputy ? ROSTER[gs.army.deputy] : null;
-    const jiryeokGrade = gradeFor(deputy ? deputy.stats.int : 0, JIRYEOK_GRADES);
-    armyEl.textContent = `아군 군세 — 병력 ${gs.army.troop} · 무력 ${playerArmyGrade()} · 지력 ${jiryeokGrade}`;
-    armyEl.classList.remove('hidden');
-  } else {
-    armyEl.classList.add('hidden');
+  const commanderId = MapView.controlledUnitId || gs.mainHero;
+  const army = playerArmyFor(commanderId);
+  armyEl.classList.toggle('hidden',!(army?.troop > 0));
+  if (army?.troop > 0) {
+    const jiryeokGrade = gradeFor(ROSTER[army.deputy]?.stats.int || 0, JIRYEOK_GRADES);
+    const grade = warArmyGrade({commanderId,army});
+    armyEl.textContent = `${ROSTER[commanderId].name}군 · 병력 ${army.troop.toLocaleString()} · 무력 ${grade} · 지력 ${jiryeokGrade}`;
   }
 
   renderLocationBanner();
@@ -2632,7 +2596,7 @@ function goPyeongwonFree() {
   MapView.load('pyeongwon', {
     onInteract: interactNPC,
     spawnDeadlineAbsMonth: pyeongwonDeadlineAbsMonth(),
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onAmbientInteract: runAmbientEvent,
     onStep: renderMinimap,
@@ -2681,7 +2645,7 @@ function goSeojuFree() {
   GameState.flags.seojuArrived = true;
   MapView.load('seoju_siege', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onAmbientInteract: runAmbientEvent,
     onStep: renderMinimap,
@@ -2743,7 +2707,7 @@ function startJangbiVsUgeumDuel() {
             // dogyeom_disband가 끝날 때까지 계속 잠겨 있다.
             MapView.load('seoju', {
               onInteract: interactNPC,
-              onApSpent: updateHUD,
+              onApSpent: updateActionHud,
               onApBlocked,
               onAmbientInteract: runAmbientEvent,
               onStep: renderMinimap,
@@ -2775,7 +2739,7 @@ function goHabiCamp() {
   showScreen('screen-explore');
   MapView.load('habi', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onAmbientInteract: runAmbientEvent,
     onStep: renderMinimap,
@@ -3096,7 +3060,7 @@ function goCoalitionCamp() {
   showScreen('screen-explore');
   MapView.load('camp', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onStep: renderMinimap,
   });
@@ -3137,7 +3101,7 @@ function goWarmap() {
   showScreen('screen-explore');
   MapView.load('warmap', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onStep: renderMinimap,
   });
@@ -3177,7 +3141,7 @@ function goHoenamBattle() {
   showScreen('screen-explore');
   MapView.load('hoenam', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onStep: renderMinimap,
     onAllyEngage: handleAllyEngage,
@@ -3481,7 +3445,7 @@ function goGwangneungRetreat() {
   GameState.flags.hoesuGwanwooDown = false;
   MapView.load('hoesu', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onStep: () => { renderMinimap(); checkHoesuRetreat(); },
     onAllyEngage: handleAllyEngage,
@@ -3567,7 +3531,7 @@ function goSopaeCamp() {
   showScreen('screen-explore');
   MapView.load('sopae', {
     onInteract: interactNPC,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onAmbientInteract: runAmbientEvent,
     onStep: () => { renderMinimap(); checkJegalgeunEscort(); },
@@ -3889,8 +3853,9 @@ function leaveSopae() {
       GameState.flags.sopaeLost = true;
       stage = 'heodo_departure';
       updateHUD();
-      Dialogue.show(STORY.sopae_heodo_departure, () => goEnding(2));
+      showSopaeOwnership('yubi','yeopo');
       explore.classList.remove('sopae-blackout', 'sopae-night');
+      setTimeout(()=>Dialogue.show(STORY.sopae_heodo_departure, () => goEnding(2)),1300);
     }, 550);
   }, 300);
 }
@@ -3964,7 +3929,10 @@ function handleYuwoo() {
 }
 
 function startJangsunCampaign() {
-  Dialogue.show(STORY.jangsun_yubi_depart, () => {
+  Dialogue.show([
+    ...STORY.jangsun_yubi_depart,
+    {speaker:'유비',text:'군세를 이끌 땐 이동에도 행동력이 든다. 적에게 닿기 전에 싸울 여력을 남겨두게.'},
+  ], () => {
     MAPS.pyeongwon.apMovement = true; // 군세로 전환되면 이동에 행동력을 소모한다
     GameState.ap = effectiveApMax();
     GameState.flags.jangsunAppeared = true;
@@ -4134,7 +4102,11 @@ for (const choice of chapterChoices) {
       }
     }
     chapterNextButton.disabled = false;
-    chapterNextButton.onclick = () => showScreen(choice.next);
+    chapterNextButton.onclick = () => {
+      const startingMaps = choice.id === 'chapter-card-1' ? ['takhyeon'] : ['seoju','changan'];
+      startingMaps.forEach(warmFieldMap);
+      showScreen(choice.next);
+    };
   };
 }
 document.querySelectorAll('#screen-chapter .pick-card[data-ready="false"]').forEach((btn) => {
@@ -4291,7 +4263,7 @@ function loadChangan() {
   MapView.load('changan', {
     onInteract: interactChangan,
     onAmbientInteract: runAmbientEvent,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked: () => centerAlert('행동력이 부족하다. 휴식해서 회복하자.'),
     onStep: () => {
       renderMinimap();
@@ -4615,7 +4587,7 @@ function loadHanae() {
   MapView.load('hanae', {
     onInteract: interactHanae,
     onAmbientInteract: runAmbientEvent,
-    onApSpent: updateHUD,
+    onApSpent: updateActionHud,
     onApBlocked,
     onStep: renderMinimap,
   });
@@ -5424,7 +5396,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
   if (targetStage !== 'changan' && MapView.currentMapId === 'changan') restoreChanganEnemyArmies();
   stage = targetStage;
   showScreen('screen-explore');
-  const opts = { onInteract: interactNPC, onApSpent: updateHUD, onApBlocked, onStep: renderMinimap };
+  const opts = { onInteract: interactNPC, onApSpent: updateActionHud, onApBlocked, onStep: renderMinimap };
   if (targetStage === 'jangryo_seoju') {
     startJangryoHabiReception();
     return;
@@ -5474,6 +5446,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     (GameState.flags.changanPhase === 'escape' || playerPos.x < MAPS.changan.sceneGates.east.tiles[0])
   ))) MapView.setPlayerPos(playerPos.x, playerPos.y);
   updateHUD();
+  checkRecruitmentProgress();
   if (stage === 'jangryo_habi_taken' && habiPhase() === 'sopae_complete') announceHabiEdict();
 }
 

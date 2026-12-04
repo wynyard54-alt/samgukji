@@ -104,7 +104,7 @@ function loadBogyang() {
   MAPS.bogyang.battleShade = ['approach','defense','rescue'].includes(flags.bogyangPhase);
   MAPS.bogyang.apMovement = !!GameState.army && !flags.bogyangTown;
   MapView.load('bogyang',{onInteract:interactBogyang,onAmbientInteract:runAmbientEvent,
-    onApSpent:updateHUD,onApBlocked:() => {
+    onApSpent:updateActionHud,onApBlocked:() => {
       if (warRoundActive) centerAlert('행동력이 부족합니다. 군세 행동종료를 눌러 다음 차례를 진행하세요.');
       else onApBlocked();
     },onStep:renderMinimap,
@@ -960,7 +960,7 @@ function loadJangryoSopae() {
     npcFilter:npc => npc.id === 'sangin' ||
       (recruitOpen && SOPAE_SCHOLARS.includes(npc.id) && !flags.jangryoSopaePriorRecruits.includes(npc.id)),
     onInteract:interactJangryoSopae,
-    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
+    onApSpent:updateActionHud,onApBlocked,onStep:renderMinimap,onAmbientInteract:runAmbientEvent,
   });
   const officerRow = ['council','ready'].includes(phase) ? 10 : 14;
   addHabiStoryPerson('yeopo',17,officerRow);
@@ -1047,7 +1047,7 @@ function loadJangryoHabiCity() {
         else challengeWarrior(id,context);
       }
     },
-    onApSpent:updateHUD,onApBlocked,onStep:stepHabiEpisode,onAmbientInteract:runAmbientEvent,
+    onApSpent:updateActionHud,onApBlocked,onStep:stepHabiEpisode,onAmbientInteract:runAmbientEvent,
     freeFootMovement:() => ['chase','return'].includes(habiPhase()),
   });
   if (!['chase','return','done'].includes(habiPhase())) addHabiStoryPerson('yeopo',25,6);

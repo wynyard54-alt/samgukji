@@ -140,9 +140,11 @@ const GameState = {
   },
 
   recruit(id, troopGain) {
-    if (!this.recruited.includes(id)) this.recruited.push(id);
+    const isNew = !this.recruited.includes(id);
+    if (isNew) this.recruited.push(id);
     this.npcStatus[id] = 'recruited';
     this.resources.troop += (troopGain == null ? 15 : troopGain);
     this.addFame(10);
+    if (isNew) window.dispatchEvent(new Event('officer-recruited'));
   },
 };

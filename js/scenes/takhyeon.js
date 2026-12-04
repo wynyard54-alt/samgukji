@@ -12,7 +12,7 @@ function loadTakhyeon() {
       interactNPC(id,context);
     },
     spawnDeadlineAbsMonth:absMonth(DEADLINES.takhyeon,12)+1,
-    onAmbientInteract:runAmbientEvent,onApSpent:updateHUD,onApBlocked,
+    onAmbientInteract:runAmbientEvent,onApSpent:updateActionHud,onApBlocked,
     onStep:() => {
       renderMinimap();
       if (GameState.flags.takhyeonOpening !== 'rescue') return;

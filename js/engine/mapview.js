@@ -69,6 +69,7 @@ const MapView = (function () {
   let frameTime = 0;
   let walkingOnScreen = false;
   const FOOT_STEP_MS = 140;
+  const PLAYER_FOOT_STEP_MS = 165;
   const ARMY_STEP_MS = { infantry:190, archer:165, cavalry:115 };
 
   // 논리 좌표는 정수 타일로 유지하고, 화면에서만 발 위치를 보간한다.
@@ -230,7 +231,7 @@ const MapView = (function () {
     onApBlocked = (opts && opts.onApBlocked) || null;
     onApSpent = (opts && opts.onApSpent) || null;
     freeFootMovement = opts?.freeFootMovement || null;
-    onStep = (opts && opts.onStep) || null;
+    onStep = opts?.onStep || renderMinimap;
     onAmbientInteract = (opts && opts.onAmbientInteract) || null;
     onAllyEngage = (opts && opts.onAllyEngage) || null;
     spawnDeadlineAbs = (opts && opts.spawnDeadlineAbsMonth) || null;
@@ -1257,6 +1258,7 @@ const MapView = (function () {
       else render();
       return;
     }
+    let apSpent = false;
     if (map.apMovement) {
       // 적 AI 행동력(computeAiPath)과 동일한 moveCostMult 배율을 플레이어
       // 이동에도 적용한다 - 나중에 적 책사가 플레이어 쪽에 이 디버프를
@@ -1268,18 +1270,19 @@ const MapView = (function () {
       // 그래야 관우가 이번 라운드에 쓴 행동력과 무관하게 유비군도 자기 몫을 쓸 수 있다.
       const spent = controlledId ? GameState.spendAllyAP(cost) : GameState.spendAP(cost);
       if (!spent) { if (onApBlocked) onApBlocked(); render(); return; }
-      if (onApSpent) onApSpent();
+      apSpent = true;
     } else if (!map.freeFootMovement && !freeFootMovement?.() && footTileCount + 1 >= FOOT_TILES_PER_AP) {
       // 완전히 무제한으로 돌아다니지는 못하도록, 장수 혼자 걷는 이동도 10칸째마다 행동력을 쓴다.
       if (!GameState.spendAP(1)) { if (onApBlocked) onApBlocked(); render(); return; }
       footTileCount = 0;
-      if (onApSpent) onApSpent();
+      apSpent = true;
     } else if (!map.freeFootMovement && !freeFootMovement?.()) {
       footTileCount++;
     }
-    const duration = activeArmy ? (ARMY_STEP_MS[unitTypeOf(activeArmy)] ?? ARMY_STEP_MS.infantry) : FOOT_STEP_MS;
+    const duration = activeArmy ? (ARMY_STEP_MS[unitTypeOf(activeArmy)] ?? ARMY_STEP_MS.infantry) : PLAYER_FOOT_STEP_MS;
     moveFieldActor(mover, nx, ny, duration);
     render();
+    if (apSpent && onApSpent) onApSpent();
     if (onStep) onStep();
     checkProximityDiscovery();
     return true;
@@ -1567,7 +1570,7 @@ const MapView = (function () {
   // 생략하면 기존처럼 인접(1)까지 다가간다.
   function shortestAiRoute(start, target, range) {
     const occupied = new Set(liveNpcs.filter(npc => npc !== start && npcOnField(npc)).map(({ x, y }) => y * map.width + x));
-    if (mapId === 'bogyang' && mainHeroOnField()) occupied.add(player.y * map.width + player.x);
+    if (mainHeroOnField()) occupied.add(player.y * map.width + player.x);
     const startKey = start.y * map.width + start.x;
     const best = new Map([[startKey, 0]]);
     const buckets = [[{ x:start.x, y:start.y, previous:null }]];

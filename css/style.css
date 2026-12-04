@@ -19,18 +19,6 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 .screen{ display:none; width:100vw; height:100vh; }
 .screen.active{ display:flex; }
 
-/* 불러오는 중 화면 - 지도 배경/삽화 같은 큰 그림들을 미리 받아둔 뒤에
-   타이틀 화면을 보여줘서, 게임 중간에 그림이 하나씩 늦게 뜨는 것을 막는다. */
-#preload-screen{
-  position:fixed; inset:0; z-index:200; background:var(--paper);
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
-}
-#preload-screen.hidden{ display:none; }
-#preload-title{ font-family:"Song Myung",serif; font-size:28px; color:var(--ink); letter-spacing:.04em; }
-#preload-bar-track{ width:min(280px,60vw); height:10px; border-radius:6px; background:var(--panel); border:1px solid var(--panel-border); overflow:hidden; }
-#preload-bar-fill{ width:0%; height:100%; background:var(--accent); transition:width .15s ease; }
-#preload-percent{ font-size:13px; color:var(--ink-soft); }
-
 /* 세로로 든 모바일/작은 화면에서는 안내문구 없이 body 자체를 90도 회전시켜
    처음부터 가로 게임 화면으로 보여준다 - 사용자가 화면을 보고 자연스럽게
    기기를 돌리면(실제 방향이 landscape가 되면) 이 규칙이 해제되어 정방향으로 보인다. */
@@ -1364,4 +1352,14 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
 
 #dialogue-portrait[src*="/madae.webp"] {
   object-view-box: inset(0 13% 24% 11%);
+}
+
+.center-ownership-change { display:block; margin-top:.4em; }
+.center-ownership-flag {
+  display:inline-block;
+  width:.75em;
+  height:.58em;
+  margin-right:.3em;
+  border:1px solid currentColor;
+  vertical-align:.05em;
 }

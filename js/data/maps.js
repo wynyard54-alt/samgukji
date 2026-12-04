@@ -1132,7 +1132,7 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
   for (const {blocked} of fieldProps) rectFill(tiles,...blocked,2);
 
   MAPS.nangya = {
-    name:'낭야 방어전', width,height,tiles,fieldProps,apMovement:true,backgroundKey:'nangya_overview',
+    name:'낭야 방어전', width,height,tiles,fieldProps,apMovement:true,aiPathfinding:'shortest',backgroundKey:'nangya_overview',
     playerStart:{x:15,y:6}, camera:{viewportW:800,viewportH:480},
     npcs:[
       {id:'jangpae',x:20,y:6,label:'장패군'},
