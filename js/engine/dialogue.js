@@ -33,15 +33,15 @@ const CoalitionMap = (() => {
     ['wonsul','wan',[58.2,41.7],[60.5,41],[55.3,40.6],null],
     ['dongtak','nakyang',[51,32.7],[53,32.8],null,null],
   ];
-  // 대지도에 따로 표시되지 않는 기도·갈석·준산은 주변 지형에 전선 위치를 표시한다.
+  // 전선 좌표는 보이는 성의 위치를 기준으로 잡고, 표기가 없는 지명은 인근 육지에 둔다.
   const nangyaFronts = [
-    ['서주','장훈','여포',[74.8,35.9],[75.6,39.5]],
-    ['소패','교유','고순',[69.8,35.5],[68.4,33.7]],
-    ['기도','진기','진궁',[73.5,32.5],[72.4,30.7]],
-    ['낭야','뇌박','장료·장패',[77.0,34.4],[77.6,35.5]],
-    ['갈석','진란','송헌·위속',[79.8,30.4],[78.3,28.4]],
-    ['하비','한섬',null,[73.2,38.1]],
-    ['준산','양봉',null,[65.8,41]],
+    ['서주','장훈','여포',[73.9,37.1],[74.9,40.5]],
+    ['소패','교유','고순','sopae',[69.4,39.3]],
+    ['기도','진기','진궁',[72.0,32.3],[71.6,35.0]],
+    ['낭야','뇌박','장료·장패','nangya',[76.8,38.5]],
+    ['갈석','진란','송헌·위속',[76.9,29.5],[76.1,32.1]],
+    ['하비','한섬',null,'habi',[72.5,40.3]],
+    ['준산','양봉',null,[66.2,39.4],[66.2,41.4]],
   ];
 
   function point(id) {
@@ -82,14 +82,19 @@ const CoalitionMap = (() => {
       const sujun = point('sujun');
       const habi = point('habi');
       landmark('수춘',sujun);
-      for (const [name,enemy,ally,front,position] of nangyaFronts) {
+      for (const [name,enemy,ally,site,approach] of nangyaFronts) {
+        const front = typeof site === 'string' ? point(site) : site;
         landmark(name,front);
-        const approach = [front[0]-.75,front[1]+.9];
-        const route = nangyaBeat === 'invasion'
-          ? [sujun,[(sujun[0]+approach[0])/2,(sujun[1]+approach[1])/2+.5],approach]
-          : [approach,approach];
-        actors.push(token('wonsul',enemy,route,true,true));
-        if (nangyaBeat === 'defense' && ally) actors.push(token('yeopo',ally,[habi,position],true));
+        if (nangyaBeat === 'invasion') {
+          const staging = [approach[0],(sujun[1]+approach[1])/2];
+          actors.push(token('wonsul',enemy,[sujun,staging,approach],true,true));
+        } else {
+          actors.push(token('wonsul',enemy,[approach,approach],true,true));
+          if (ally) {
+            const defense = [front[0],front[1]-.55];
+            actors.push(token('yeopo',ally,[habi,defense],true));
+          }
+        }
       }
     } else {
       for (const id of ['jangan','nakyang','hogwan']) {

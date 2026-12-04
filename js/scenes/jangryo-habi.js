@@ -681,7 +681,7 @@ function placeHabiAfterSopae() {
   addHabiStoryPerson('habi_resident',23,8);
   for (const [id,x,y,discoveryText] of [
     ['eomjun',8,9,'서쪽 수문에서 물길을 살피던 선비가 자신을 엄준이라고 밝혔다.'],
-    ['wangsang',12,14,'남서쪽 담장집 앞에서 낭야 출신의 젊은 왕상을 만났다.'],
+    ['wangsang',14,14,'남서쪽 담장집 앞에서 낭야 출신의 젊은 왕상을 만났다.'],
   ]) {
     if (['dead','fled','resolved'].includes(GameState.npcStatus[id])) continue;
     MapView.addNpc(id,{x,y,personOnly:true,fixed:true,discoverable:true,appearWithin:4,discoveryRange:1,
