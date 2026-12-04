@@ -1363,3 +1363,15 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
   border:1px solid currentColor;
   vertical-align:.05em;
 }
+
+#army-box.army-guide-preview {
+  top: 8px;
+  transform: translateX(-50%);
+  max-height: var(--army-guide-height, 65vh);
+  z-index: 49;
+}
+.army-guide-highlight {
+  outline: 2px solid #e3b759;
+  outline-offset: 2px;
+  box-shadow: 0 0 9px #e3b75999;
+}

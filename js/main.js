@@ -907,7 +907,7 @@ function handleYubi() {
     }
   } else if (stage === 'pyeongwon_free') {
     if (GameState.flags.jangsunStarted && !GameState.army && GameState.npcStatus['jangsun'] !== 'resolved') {
-      Dialogue.show(STORY.jangsun_yubi_join, () => { openArmyBox(startJangsunCampaign); });
+      Dialogue.show(STORY.jangsun_yubi_join, offerJangsunArmyGuide);
     } else if (GameState.army && GameState.npcStatus['jangsun'] === 'resolved') {
       showChoice('유비: "수고했네, 아우! 이제 군세를 물리세."', [
         { label: '군세 해산', cb: () => disbandJangsunArmy() },
@@ -3928,6 +3928,76 @@ function handleYuwoo() {
   }
 }
 
+function offerJangsunArmyGuide() {
+  const openFormation = () => openArmyBox(startJangsunCampaign);
+  if (GameState.flags.jangsunArmyGuideDone) { openFormation(); return; }
+  const finish = () => {
+    GameState.flags.jangsunArmyGuideDone = true;
+    openFormation();
+  };
+  Dialogue.show([{
+    speaker:'공손찬',
+    text:'관우, 혼자 무기를 들고 나설 때와 군사를 이끌 때는 다르네. 출정하기 전에 군세를 꾸리는 법부터 짚어주랴?',
+    choices:[
+      {label:'설명을 듣는다',cb:()=>showJangsunArmyGuide(finish)},
+      {label:'설명을 생략한다',cb:finish},
+    ],
+  }]);
+}
+
+function showJangsunArmyGuide(onDone) {
+  const box = document.getElementById('army-box');
+  const scroll = document.getElementById('army-formation-body');
+  const dialogue = document.getElementById('dialogue-box');
+  const explore = document.getElementById('screen-explore');
+  const line = (text, target) => ({speaker:'공손찬',text,target});
+  let highlighted = null;
+  const highlight = id => {
+    highlighted?.classList.remove('army-guide-highlight');
+    highlighted = id ? document.getElementById(id) : null;
+    highlighted?.classList.add('army-guide-highlight');
+  };
+
+  openArmyBox(null,{preview:true});
+  Dialogue.show([
+    line('보병은 활이나 말 없이도 꾸릴 수 있네. 궁병은 떨어진 곳에서도 적을 쏠 수 있고, 기병은 같은 행동력으로 더 멀리 움직이지.','army-unittype-list'),
+    line('궁병 한 명에 활 하나, 기병 한 명에 말 한 필이 필요하네. 장터 상인에게서 마련할 수 있으니, 원하는 만큼 편성되지 않으면 보유한 활과 군마를 살펴보게.','army-unittype-list'),
+    line('보병은 궁병에게, 궁병은 기병에게, 기병은 보병에게 유리하네. 사거리와 이동 거리도 함께 살펴서 유리한 자리에서 맞붙게.','army-unittype-list'),
+    line('군세장은 부대를 직접 이끄는 장수일세. 통솔이 높을수록 더 많은 병사를 거느릴 수 있지.','army-title'),
+    line('부장은 군세장과 함께 싸우네. 무예가 뛰어난 부장은 군세의 무력을 높이고, 발 빠른 부장은 먼저 공격하는 데도 보탬이 되지.','army-generals-list'),
+    line('책사는 계책을 맡네. 누구를 데려가느냐에 따라 전장에서 쓸 수 있는 책략이 달라지지. 후보 이름 옆에 어떤 책략을 쓰는지 살펴보게.','army-deputy-toggle'),
+    line('무력 등급은 맞붙었을 때의 전력, 지력 등급은 책략을 다루는 데 얼마나 유리한지 보여주네. 등급이 같아도 병력과 사기에 따라 싸움은 달라지지.','army-power'),
+  ],()=>{
+    highlight();
+    box.classList.add('hidden');
+    box.classList.remove('army-guide-preview');
+    box.style.removeProperty('--army-guide-height');
+    box.inert = false;
+    Dialogue.show([
+      line('군세는 움직일 때도, 싸울 때도 행동력을 쓰네. 적 앞에 닿았을 때 싸울 여력을 남겨두게.','hud-ap'),
+      line('바닥에 빛나는 칸이 그대 군세의 사거리일세. 적군이 그 안에 들어오면 맞붙을 수 있지.','game-canvas'),
+      line('그럼, 승전보를 기다리지!'),
+    ],()=>{
+      highlight();
+      explore.classList.remove('army-range-guide');
+      MapView.render();
+      onDone();
+    },({target})=>{
+      highlight(target === 'game-canvas' ? null : target);
+      explore.classList.toggle('army-range-guide',target === 'game-canvas');
+      MapView.render();
+    });
+  },({target})=>{
+    const height = MapView.isRotatedPresentation() ? window.innerWidth : window.innerHeight;
+    box.style.setProperty('--army-guide-height',`${height-dialogue.offsetHeight-48}px`);
+    highlight(target);
+    if (scroll.contains(highlighted)) {
+      const row = highlighted.closest('.army-formation-row');
+      if (row) scroll.scrollTop = row.offsetTop - scroll.offsetTop;
+    }
+  });
+}
+
 function startJangsunCampaign() {
   Dialogue.show([
     ...STORY.jangsun_yubi_depart,
@@ -5262,14 +5332,18 @@ function openArmyBox(onConfirm, opts) {
   document.getElementById('army-hint').textContent = '';
   updateArmyPower();
 
-  document.getElementById('army-box').classList.remove('hidden');
+  const box = document.getElementById('army-box');
+  box.classList.remove('hidden');
+  box.classList.toggle('army-guide-preview',!!opts.preview);
+  box.inert = !!opts.preview;
   document.getElementById('army-formation-body').scrollTop = 0;
 
   document.getElementById('army-close').onclick = () => {
-    document.getElementById('army-box').classList.add('hidden');
+    if (!opts.preview) box.classList.add('hidden');
   };
 
   document.getElementById('army-confirm').onclick = () => {
+    if (opts.preview) return;
     const troop = armySliders['army-troop'].get();
     const rice = armySliders['army-rice'].get();
     if (troop < ARMY_MIN_TROOP) {

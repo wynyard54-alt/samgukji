@@ -485,7 +485,8 @@ const MapView = (function () {
   // 칸이 어긋날 수가 없다(하나가 달라 보이면 그 자체가 진짜 버그를 잡을
   // 단서가 된다). 이동에 행동력을 쓰는 전쟁 지도(apMovement)에서만 표시한다.
   function drawAttackRangeOverlay() {
-    if (!map.apMovement) return;
+    const guide = document.getElementById('screen-explore').classList.contains('army-range-guide');
+    if (!map.apMovement && !guide) return;
     const mover = activeMover();
     if (!mover) return;
     const range = controlledArmyRange();
@@ -496,8 +497,8 @@ const MapView = (function () {
     // 진단용으로 넣었을 때의 진하고 눈에 확 띄는 색(불투명도 0.38 채움 +
     // 굵은 2px 테두리)은 실제 UI로 계속 쓰기엔 촌스럽다는 피드백을 받아
     // 옅고 은은하게 낮췄다.
-    ctx.fillStyle = 'rgba(120, 205, 245, 0.16)';
-    ctx.strokeStyle = 'rgba(90, 180, 225, 0.4)';
+    ctx.fillStyle = guide ? 'rgba(120, 205, 245, 0.4)' : 'rgba(120, 205, 245, 0.16)';
+    ctx.strokeStyle = guide ? '#a3ddf4' : 'rgba(90, 180, 225, 0.4)';
     ctx.lineWidth = 1;
     for (let dy = -range; dy <= range; dy++) {
       for (let dx = -range; dx <= range; dx++) {
