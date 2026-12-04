@@ -1375,3 +1375,13 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
   outline-offset: 2px;
   box-shadow: 0 0 9px #e3b75999;
 }
+
+
+#army-box.army-guide-preview #army-close,
+#army-box.army-guide-preview #army-desc,
+#army-box.army-guide-preview #army-confirm { display: none; }
+#army-box.army-guide-preview #army-title { font-size: 20px; margin-bottom: 4px; }
+#army-box.army-guide-preview #army-portrait { width: clamp(50px,14vmin,90px); }
+#army-box.army-guide-preview #army-formation-fields { gap: 3px; }
+#army-box.army-guide-preview .army-formation-row { min-height: 28px; }
+#army-box.army-guide-preview #army-power { margin: 5px 0 0; }

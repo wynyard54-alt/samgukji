@@ -393,7 +393,6 @@ function renderMinimap() {
 
   if (map && map.npcs) {
     const liveIds = new Set(MapView.liveNpcIds);
-    ctx.fillStyle = '#3fcf5a';
     const questIds = stage === 'takhyeon_free' && GameState.flags.takhyeonOpening === 'rescue'
       ? ['deungmu'] : [...MINIMAP_QUEST_NPC_IDS];
     if (stage === 'seoju_free' && mapId === 'seoju' && !GameState.flags.dogyeomDied) {
@@ -403,6 +402,7 @@ function renderMinimap() {
       if (!liveIds.has(id)) continue;
       const npc = MapView.npcPos(id);
       if (!npc) continue;
+      ctx.fillStyle = id === 'jeongwonji' ? '#5bbaf5' : '#3fcf5a';
       const nx = (npc.x / Math.max(1, size.w)) * w;
       const ny = (npc.y / Math.max(1, size.h)) * h;
       ctx.beginPath();
@@ -3961,7 +3961,8 @@ function showJangsunArmyGuide(onDone) {
   openArmyBox(null,{preview:true});
   Dialogue.show([
     line('보병은 활이나 말 없이도 꾸릴 수 있네. 궁병은 떨어진 곳에서도 적을 쏠 수 있고, 기병은 같은 행동력으로 더 멀리 움직이지.','army-unittype-list'),
-    line('궁병 한 명에 활 하나, 기병 한 명에 말 한 필이 필요하네. 장터 상인에게서 마련할 수 있으니, 원하는 만큼 편성되지 않으면 보유한 활과 군마를 살펴보게.','army-unittype-list'),
+    line('궁병 한 명에 활 하나, 기병 한 명에 말 한 필이 필요하네.','army-unittype-list'),
+    line('활과 군마는 장터 상인에게서 살 수 있네. 원하는 만큼 편성되지 않으면 여기 적힌 보유량을 살펴보게.','army-unittype-list'),
     line('보병은 궁병에게, 궁병은 기병에게, 기병은 보병에게 유리하네. 사거리와 이동 거리도 함께 살펴서 유리한 자리에서 맞붙게.','army-unittype-list'),
     line('군세장은 부대를 직접 이끄는 장수일세. 통솔이 높을수록 더 많은 병사를 거느릴 수 있지.','army-title'),
     line('부장은 군세장과 함께 싸우네. 무예가 뛰어난 부장은 군세의 무력을 높이고, 발 빠른 부장은 먼저 공격하는 데도 보탬이 되지.','army-generals-list'),
@@ -3999,10 +4000,7 @@ function showJangsunArmyGuide(onDone) {
 }
 
 function startJangsunCampaign() {
-  Dialogue.show([
-    ...STORY.jangsun_yubi_depart,
-    {speaker:'유비',text:'군세를 이끌 땐 이동에도 행동력이 든다. 적에게 닿기 전에 싸울 여력을 남겨두게.'},
-  ], () => {
+  Dialogue.show(STORY.jangsun_yubi_depart, () => {
     MAPS.pyeongwon.apMovement = true; // 군세로 전환되면 이동에 행동력을 소모한다
     GameState.ap = effectiveApMax();
     GameState.flags.jangsunAppeared = true;

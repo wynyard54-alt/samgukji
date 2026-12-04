@@ -61,11 +61,11 @@ const STORY = {
 
   // 안희현위가 된 유비가 감찰관 독우에게 뇌물을 요구받고, 장비가 매질하는 사건.
   act1_dokwoo: [
-    { speaker: '내레이션', text: '안희현위가 된 유비는 백성들을 잘 챙겼지만, 감찰관 독우가 뇌물을 요구하며 괴롭히기 시작했다.', scene: 'assets/illust/anhee_dokwoo.jpg' },
-    { speaker: '내레이션', text: '이를 참다못한 장비가 크게 화를 내며 독우를 버드나무에 묶고 매질하였다.', scene: 'assets/illust/anhee_dokwoo.jpg' },
-    { speaker: '유비', text: '놓아 주거라, 모든 것이 이 벼슬로부터 난 일이다. 차라리 내가 벼슬을 내려놓겠다.', scene: 'assets/illust/anhee_dokwoo.jpg' },
-    { speaker: '장비', text: '어렵게 얻은 우리 형님 관직인데…', scene: 'assets/illust/anhee_dokwoo.jpg' },
-    { speaker: '관우', text: '네 잘못이 아니다. 저런 탐관오리는 다시는 허튼짓 못하게 엄히 다스리는 게 맞다.', scene: 'assets/illust/anhee_dokwoo.jpg' },
+    { speaker: '내레이션', text: '안희현위가 된 유비는 백성들을 잘 챙겼지만, 감찰관 독우가 뇌물을 요구하며 괴롭히기 시작했다.', scene: 'assets/illust/anhee_dokwoo.jpg?v=3' },
+    { speaker: '내레이션', text: '이를 참다못한 장비가 크게 화를 내며 독우를 버드나무에 묶고 매질하였다.', scene: 'assets/illust/anhee_dokwoo.jpg?v=3' },
+    { speaker: '유비', text: '놓아 주거라, 모든 것이 이 벼슬로부터 난 일이다. 차라리 내가 벼슬을 내려놓겠다.', scene: 'assets/illust/anhee_dokwoo.jpg?v=3' },
+    { speaker: '장비', text: '어렵게 얻은 우리 형님 관직인데…', scene: 'assets/illust/anhee_dokwoo.jpg?v=3' },
+    { speaker: '관우', text: '네 잘못이 아니다. 저런 탐관오리는 다시는 허튼짓 못하게 엄히 다스리는 게 맞다.', scene: 'assets/illust/anhee_dokwoo.jpg?v=3' },
     { speaker: '유비', text: '대주성으로 가서 우선 몸을 피하자.' },
     { speaker: '내레이션', text: '대주성으로 피신한 유비 일행은 대주 태수 유회의 병력 지원을 받아 어양으로 향했다.' },
   ],

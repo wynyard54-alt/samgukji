@@ -1,5 +1,5 @@
 const TAKHYEON_MARKET_ENEMY = {x:21,y:16};
-const TAKHYEON_MARKET_YUBI = {x:20,y:17};
+const TAKHYEON_MARKET_YUBI = {x:20,y:16};
 let takhyeonOpeningBusy = false;
 
 function loadTakhyeon() {
@@ -124,8 +124,10 @@ async function finishTakhyeonMarket() {
   if (!MapView.npcPos('takhyeon_resident')) addHabiStoryPerson('takhyeon_resident',17,17);
   await bogyangWalk('takhyeon_resident',[{x:18,y:17},{x:19,y:17}],true);
   await bogyangTalk(STORY.takhyeon_market_tip);
-  addHabiStoryPerson('yubi',24,17);
-  await bogyangWalk('yubi',[23,22,21,20].map(x=>({x,y:17})),true);
+  MapView.setPlayerPos(19,16,'right');
+  addHabiStoryPerson('yubi',24,16);
+  await bogyangWalk('yubi',[23,22,21,20].map(x=>({x,y:16})));
+  await bogyangPan(19.5,16);
   await bogyangTalk(STORY.takhyeon_market_order);
   GameState.flags.takhyeonOpening = 'rescued';
   GameState.flags.act1Briefed = true;
