@@ -485,7 +485,8 @@ const STORY = {
     {speaker:'조조',text:'유비에게 밀서를 보내라. 함께 여포를 도모하자고 전하라.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'pact',holdMs:4100},
     {speaker:'내레이션',text:'그러나 조조와 유비가 손을 잡았다는 사실이 하비의 여포에게 알려졌다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery'},
     {speaker:'여포',text:'함께 원술을 물리친 게 얼마 전인데, 조조와 유비가 이제 나를 도모한다고?!',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold'},
-    {speaker:'내레이션',text:'어제의 동맹이 오늘의 적이 되는 시대, 서주에 다시 전운이 감돌았다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold',holdMs:7200},
+    {speaker:'내레이션',text:'원술로부터 독립한 손책도 강동에서 독자적인 세력을 확장해 갔다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'gangdong',holdMs:4800},
+    {speaker:'내레이션',text:'어제의 편이 오늘의 적이 되는 군웅의 시대. 서주에 다시 전운이 감돌았다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold',holdMs:7200},
   ],
 
   habi_sopae_victory: [

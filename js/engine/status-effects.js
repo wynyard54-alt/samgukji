@@ -150,8 +150,7 @@ const StatusEffects = (function () {
   // id가 플레이어가 직접 지휘하는 군세(본대 관우군이든, 따로 편성한 유비군이든)인지 -
   // 두 경우 모두 같은 GameState.morale 하나를 공유해서 쓴다(getWarLock 참고).
   function isPlayerCommander(id) {
-    return !!((GameState.army && GameState.army.commanderId === id) ||
-      (GameState.allyArmy && GameState.allyArmy.commanderId === id));
+    return !!playerArmyFor(id);
   }
   function drainMorale(id, amount) {
     if (isPlayerCommander(id)) GameState.changeMorale(-amount);

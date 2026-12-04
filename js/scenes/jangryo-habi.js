@@ -59,7 +59,7 @@ function habiObjectives() {
     case 'habi_after_envoy':
     case 'habi_after_envoy_free': return ['원술의 움직임을 살피기 위해 군의에 참석하라'];
     case 'nangya_muster':
-    case 'nangya_resupply': return ['낭야에 출정할 장료군과 장패군을 편성하라'];
+    case 'nangya_resupply': return [`낭야에 출정할 군세 ${nangyaCommanders().length}부대를 편성하라`];
     case 'nangya_won': return ['낭야를 지켜냈다'];
     default: return ['여포를 찾아가 대화하라'];
   }
@@ -503,11 +503,12 @@ function habiSopaeProgressAction() {
   if (habiPhase() === 'habi_envoy_departed') return ['관청으로',openHabiAfterEnvoyCouncil];
   if (['habi_after_envoy','habi_after_envoy_free'].includes(habiPhase())) return ['군의에 참석',startNangyaCouncil];
   if (habiPhase() === 'nangya_muster') {
-    if (GameState.allyArmy?.troop && GameState.army?.troop) return ['낭야 출진',departNangya];
-    const min = GameState.army ? ARMY_MIN_TROOP : 2 * ARMY_MIN_TROOP;
+    const missing = nangyaCommanders().filter(id=>!playerArmyFor(id)?.troop);
+    if (!missing.length) return ['낭야 출진',departNangya];
+    const min = missing.length * ARMY_MIN_TROOP;
     if (GameState.resources.troop >= min) return ['군세 편성',prepareNangyaArmies];
     return ['하비성에서 병력 정비',()=>{
-      dissolveArmy('army');
+      dissolveNangyaArmies();
       GameState.flags.jangryoHabiPhase = 'nangya_resupply';
       loadJangryoHabiCity();
       MapView.setPlayerPos(27,6,'down');
@@ -776,11 +777,17 @@ function returnFromJangryoSopaeSiege() {
   announceHabiEdict();
 }
 
-const NANGYA_TROOPS = {ipung:7000,yanggang:7000,akchwi:7000,noebak:10000};
+const NANGYA_TROOPS = {ipung:4500,yanggang:4500,akchwi:4500,yuhun:4500,janggae:3000,wonyun:3000,noebak:10000};
+const NANGYA_LEGACY_TROOPS = {ipung:7000,yanggang:7000,akchwi:7000,noebak:10000};
+const NANGYA_ADVISORS = {noebak:'yeomsang',yuhun:'yanghong'};
 const NANGYA_ORIGINAL_ARMIES = Object.fromEntries(Object.keys(NANGYA_TROOPS).map(id => {
-  const {troop,rice,morale} = ROSTER[id];
-  return [id,{troop,rice,morale}];
+  const {kind,troop,rice,morale,deputy,commanderCaptured,_duelOfferRolled} = ROSTER[id];
+  return [id,{kind,troop,rice,morale,deputy,commanderCaptured,_duelOfferRolled}];
 }));
+
+function nangyaEnemyTroops() {
+  return GameState.flags.nangyaSevenArmies ? NANGYA_TROOPS : NANGYA_LEGACY_TROOPS;
+}
 
 function isNangyaBattle() {
   return stage === 'warmap' && MapView.currentMapId === 'nangya';
@@ -790,16 +797,76 @@ function restoreNangyaArmies() {
   for (const [id,army] of Object.entries(NANGYA_ORIGINAL_ARMIES)) Object.assign(ROSTER[id],army);
 }
 
+function nangyaPalisadeAt(x, y) {
+  return MAPS.nangya.fieldProps.find(prop=>prop.durability &&
+    y === prop.blocked[1] && x >= prop.blocked[0] && x <= prop.blocked[2]);
+}
+
+function nangyaPalisadeHp(prop, x) {
+  return GameState.flags.nangyaPalisadeHp?.[x] ?? prop.durability;
+}
+
+function openNangyaPalisadeAttack(x, y) {
+  const prop = nangyaPalisadeAt(x,y);
+  const commanderId = activeCommanderId;
+  const army = playerArmyFor(commanderId);
+  const canAttack = ()=>isNangyaBattle() && warRoundActive && !habiSceneBusy &&
+    activeCommanderId === commanderId && army?.troop > 0 &&
+    !StatusEffects.isConfused(commanderId) && prop && nangyaPalisadeHp(prop,x) > 0 &&
+    inAttackRange(mapPosOf(commanderId),{x,y},armyAttackRange(commanderId,army));
+  if (!canAttack() || warUiBusy()) return;
+  showChoice('목책을 공격하시겠습니까?',[
+    {label:'목책 공격',cb:()=>{
+      if (!canAttack() || !spendCombatAP(ARMY_BATTLE_AP_COST)) return;
+      const key = `nangya-palisade:${x}:${commanderId}`;
+      const lock = GameState.warLocks[key] ??= {
+        playerHit:fixedHitDamage(army.troop,warArmyGrade({commanderId,army}),moraleOf(commanderId),false),
+      };
+      const damage = Math.max(1,Math.round(lock.playerHit * StatusEffects.dmgDealtMult(commanderId)));
+      const hp = GameState.flags.nangyaPalisadeHp ??= {};
+      hp[x] = Math.max(0,nangyaPalisadeHp(prop,x)-damage);
+      MapView.showAttackBump(commanderId);
+      MapView.render();
+      renderMinimap();
+    }},
+    {label:'취소'},
+  ]);
+}
+
+function nangyaCommanders() {
+  const support = ['songgwan','odon','yunrye'].filter(id=>GameState.recruited.includes(id)).slice(0,2);
+  return ['jangryo','jangpae',...support];
+}
+
+function dissolveNangyaArmies() {
+  dissolveArmy('army');
+  dissolveArmy('allyArmy');
+  const support = GameState.flags.nangyaSupportArmies || {};
+  for (const id of Object.keys(support)) dissolveArmy(id,support);
+  delete GameState.flags.nangyaSupportArmies;
+}
+
 function ensureNangyaAlly() {
-  if (GameState.allyArmy?.commanderId !== 'jangpae' || GameState.allyArmy.troop <= 0) return;
-  MapView.addNpc('jangpae');
+  const spots = [{x:20,y:6},{x:12,y:8},{x:23,y:8}];
+  const allies = playerArmies().filter(army=>army !== GameState.army);
+  allies.forEach(({commanderId,troop},index)=>{
+    if (troop > 0) MapView.addNpc(commanderId,{...spots[index],label:`${ROSTER[commanderId].name}군`});
+  });
 }
 
 function loadNangyaBattle() {
+  const enemyTroops = nangyaEnemyTroops();
+  for (const id of Object.keys(enemyTroops)) {
+    ROSTER[id].kind = 'enemy';
+    ROSTER[id].deputy = GameState.flags.nangyaSevenArmies ? NANGYA_ADVISORS[id] : NANGYA_ORIGINAL_ARMIES[id].deputy;
+  }
   MapView.load('nangya',{
     onInteract:interactNPC,onAllyEngage:handleAllyEngage,
-    onApSpent:updateHUD,onApBlocked,onStep:checkNangyaApproach,
+    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
   });
+  for (const id of Object.keys(NANGYA_TROOPS)) {
+    if (!Object.hasOwn(enemyTroops,id)) MapView.removeNpc(id);
+  }
   ensureNangyaAlly();
 }
 
@@ -809,21 +876,8 @@ const NANGYA_FIRST_CLASH = bogyangLines(
   ['장료','적의 수가 많다고 두려워할 것 없다! 장패 장군, 함께 적을 물리칩시다!'],
 );
 
-function checkNangyaApproach() {
-  renderMinimap();
-  if (!warRoundActive || GameState.flags.nangyaFirstClash || habiSceneBusy || warUiBusy()) return;
-  const scouts = playerArmies().filter(army=>army.troop > 0);
-  const near = scouts.some(army=>Object.keys(NANGYA_TROOPS).some(id=>
-    tileDist(mapPosOf(army.commanderId),MapView.npcPos(id)) <= 4));
-  if (!near) return;
-  GameState.flags.nangyaFirstClash = true;
-  MapView.lockMovement(true);
-  Dialogue.show(NANGYA_FIRST_CLASH,()=>MapView.lockMovement(false));
-}
-
 function runNangyaEnemyTurn(id, done) {
   const flags = GameState.flags;
-  if (!flags.nangyaFirstClash) { done(false); return; }
   if (id === 'noebak' && !flags.nangyaRearGuardWaited) {
     flags.nangyaRearGuardWaited = true;
     done(false);
@@ -877,7 +931,7 @@ async function startNangyaCouncil() {
   await bogyangTalk(bogyangLines(
     ['여포','우리도 군사를 다섯 갈래로 나누어 맞서 싸운다!'],
     ['여포','고순은 소패로, 진궁은 기도로! 송헌과 위속은 갈석으로 향하라!'],
-    ['여포','장료와 장패는 낭야로 가서 뇌박군을 물리쳐라!'],
+    ['여포',`장료는 장패를 비롯한 태산파 장수들과 군세 ${nangyaCommanders().length}부대를 꾸려 낭야를 지켜라! 뇌박군을 물리쳐야 한다!`],
     ['장패','낭야라면 우리 태산군의 근거지입니다. 반드시 지켜내겠습니다!'],
     ['장료','주공, 승전 소식을 기다려 주십시오!'],
   ));
@@ -888,22 +942,30 @@ async function startNangyaCouncil() {
 
 function prepareNangyaArmies() {
   if (habiPhase() !== 'nangya_muster' || habiSceneBusy || warUiBusy()) return;
-  const excluded = ['yeopo','gosun','songheon','wisok','jingung'];
-  if (GameState.resources.troop < (GameState.army ? ARMY_MIN_TROOP : 2 * ARMY_MIN_TROOP)) return;
-  if (!GameState.army) {
-    const initialTroops = Math.floor(GameState.resources.troop / 200) * 100;
-    openArmyBox(prepareNangyaArmies,{
-      excludeIds:[...excluded,'jangpae'],reserveTroops:ARMY_MIN_TROOP,initialTroops,
-    });
-    return;
+  const commanders = nangyaCommanders();
+  const support = GameState.flags.nangyaSupportArmies ??= {};
+  // 예전 저장에서 지휘관으로 낙점된 장수가 이미 부장인 군세는 환불하고 다시 편성한다.
+  for (const [field, slots] of [['army',GameState],['allyArmy',GameState],...Object.keys(support).map(id=>[id,support])]) {
+    const army = slots[field];
+    if (army && (!commanders.includes(army.commanderId) ||
+        [army.deputy,...(army.generals || [])].some(id=>commanders.includes(id)))) dissolveArmy(field,slots);
   }
+  const missing = commanders.filter(id=>!playerArmyFor(id)?.troop);
+  if (!missing.length) { departNangya(); return; }
+  if (GameState.resources.troop < missing.length * ARMY_MIN_TROOP) return;
+  const commanderId = missing[0];
+  const field = commanderId === 'jangryo' ? 'army' : commanderId === 'jangpae' ? 'allyArmy' : commanderId;
+  const reserveTroops = (missing.length - 1) * ARMY_MIN_TROOP;
+  const usedOfficers = playerArmies().flatMap(army=>[army.deputy,...(army.generals || [])]);
   const army = GameState.army;
-  openArmyBox(departNangya,{
-    commanderId:'jangpae',field:'allyArmy',
-    excludeIds:[...excluded,'jangryo',army.deputy,...army.generals].filter(Boolean),
-    desc:'낭야로 함께 출정할 장패군을 편성하세요.',
-    priorArmy:{label:'장료군',troop:army.troop,rice:army.rice,onCancel:()=>{
-      dissolveArmy('army');
+  openArmyBox(prepareNangyaArmies,{
+    commanderId,field,slots:field === commanderId ? support : GameState,
+    excludeIds:[...commanders,...usedOfficers,'yeopo','gosun','songheon','wisok','jingung'],
+    reserveTroops,reserveRice:monthlyRiceUpkeep(reserveTroops),
+    initialTroops:Math.floor(GameState.resources.troop / missing.length / 100) * 100,
+    desc:`낭야 출정 · ${commanders.length - missing.length + 1} / ${commanders.length}부대 편성`,
+    priorArmy:army && {label:'장료군',troop:army.troop,rice:army.rice,onCancel:()=>{
+      dissolveNangyaArmies();
       document.getElementById('army-box').classList.add('hidden');
       updateHUD();
       prepareNangyaArmies();
@@ -912,38 +974,56 @@ function prepareNangyaArmies() {
 }
 
 async function departNangya() {
-  if (habiSceneBusy || !GameState.army?.troop || !GameState.allyArmy?.troop) return;
+  if (habiSceneBusy || nangyaCommanders().some(id=>!playerArmyFor(id)?.troop)) return;
   habiSceneBusy = true;
   MapView.lockMovement(true);
   const checkpoint = buildSaveSnapshot();
   await bogyangTalk([{
-    speaker:'내레이션',text:'여포군은 다섯 갈래로 출정했다. 장료와 장패는 낭야로 향했다.',
+    speaker:'내레이션',text:`여포군은 다섯 갈래로 출정했다. 장료와 장패는 ${nangyaCommanders().length}부대를 이끌고 낭야로 향했다.`,
     scene:'assets/illust/worldmap.jpg',nangyaBeat:'defense',holdMs:3600,
   }]);
   GameState.flags.nangyaCheckpoint = checkpoint;
   stage = 'warmap';
+  GameState.flags.nangyaSevenArmies = true;
+  delete GameState.flags.nangyaPalisadeHp;
+  delete GameState.flags.nangyaRearGuardWaited;
+  delete GameState.flags.nangyaDefection;
   for (const [id,troop] of Object.entries(NANGYA_TROOPS)) {
     delete GameState.npcStatus[id];
-    Object.assign(ROSTER[id],{troop,rice:monthlyRiceUpkeep(troop)*10,morale:100});
+    Object.assign(ROSTER[id],{troop,rice:monthlyRiceUpkeep(troop)*10,morale:100,
+      commanderCaptured:false,_duelOfferRolled:null});
   }
   GameState.warLocks = {};
   loadNangyaBattle();
   MapView.lockMovement(true);
   updateHUD();
-  await bogyangTalk(bogyangLines(
-    ['전령','진등 선생의 소식입니다! 한섬과 양봉이 우리를 돕기로 하였다고 합니다!'],
-    ['장료','진등 선생이 큰일을 해내었군! 우리도 우리의 일을 하자, 진격하라!'],
-  ));
+  await new Promise(resolve=>MapView.panCameraTo(17,7,420,resolve));
+  await bogyangWait(550);
+  await new Promise(resolve=>MapView.panCameraTo(17,18,1050,resolve));
+  await bogyangTalk(NANGYA_FIRST_CLASH.slice(0,1));
+  await new Promise(resolve=>MapView.panCameraTo(17,7,1050,resolve));
+  await bogyangTalk([
+    ...NANGYA_FIRST_CLASH.slice(1),
+    ...bogyangLines(['전령','진등 선생의 소식입니다! 한섬과 양봉이 우리를 돕기로 하였다고 합니다!']),
+  ]);
+  await new Promise(resolve=>MapView.panCameraTo(15,6,350,resolve));
+  MapView.clearCameraFocus();
+  centerAlert('원술군을 섬멸하라!');
+  await bogyangWait(800);
   habiSceneBusy = false;
   startWarRound();
 }
 
 function checkNangyaBattle(next = () => {}) {
   if (!isNangyaBattle() || habiSceneBusy || !warRoundActive) { next(); return; }
-  for (const id of Object.keys(NANGYA_TROOPS)) {
+  const enemyTroops = nangyaEnemyTroops();
+  const enemyIds = Object.keys(enemyTroops);
+  for (const id of enemyIds) {
     if (ROSTER[id].troop <= 0) MapView.removeNpc(id);
   }
-  if (GameState.allyArmy?.troop <= 0) MapView.removeNpc('jangpae');
+  for (const army of playerArmies()) {
+    if (army !== GameState.army && army.troop <= 0) MapView.removeNpc(army.commanderId);
+  }
   if (!GameState.army?.troop) {
     endWarInitiative();
     MapView.lockMovement(true);
@@ -951,14 +1031,16 @@ function checkNangyaBattle(next = () => {}) {
       {label:'출진 전으로 돌아간다',cb:()=>{
         const checkpoint = GameState.flags.nangyaCheckpoint;
         applySaveSnapshot(checkpoint);
-        departNangya();
+        prepareNangyaArmies();
       }},
     ]);
     return;
   }
-  const routed = !MapView.liveNpcIds.includes('noebak');
-  const initial = Object.values(NANGYA_TROOPS).reduce((sum,n)=>sum+n,0);
-  const remaining = Object.keys(NANGYA_TROOPS).reduce((sum,id)=>
+  const routed = GameState.flags.nangyaSevenArmies
+    ? enemyIds.every(id=>!MapView.liveNpcIds.includes(id))
+    : !MapView.liveNpcIds.includes('noebak');
+  const initial = Object.values(enemyTroops).reduce((sum,n)=>sum+n,0);
+  const remaining = enemyIds.reduce((sum,id)=>
     sum+(MapView.liveNpcIds.includes(id) ? ROSTER[id].troop : 0),0);
   if (remaining <= initial / 2 && !GameState.flags.nangyaDefection) {
     GameState.flags.nangyaDefection = true;
@@ -969,7 +1051,7 @@ function checkNangyaBattle(next = () => {}) {
       ['전령','여포 장군께서도 장훈군을 크게 물리치셨습니다!'],
       ['장료','적의 군심이 흔들리고 있다! 지금이다! 전군 진격하라!'],
     ),()=>{
-      boostSideMorale(Object.keys(NANGYA_TROOPS).filter(id=>MapView.liveNpcIds.includes(id)),-20);
+      boostSideMorale(enemyIds.filter(id=>MapView.liveNpcIds.includes(id)),-20);
       boostSideMorale(['jangryo'],15);
       GameState.warLocks = {};
       habiSceneBusy = false;
@@ -997,10 +1079,10 @@ function finishNangyaBattle() {
   ),async ()=>{
     await bogyangTalk(STORY.nangya_epilogue);
     GameState.flags.nangyaEpilogueComplete = true;
-    dissolveArmy('army');
-    dissolveArmy('allyArmy');
+    dissolveNangyaArmies();
     restoreNangyaArmies();
     delete GameState.flags.nangyaCheckpoint;
+    delete GameState.flags.nangyaPalisadeHp;
     GameState.flags.jangryoHabiPhase = 'nangya_won';
     stage = 'jangryo_habi_taken';
     loadJangryoHabiCity();

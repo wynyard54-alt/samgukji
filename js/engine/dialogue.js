@@ -86,9 +86,11 @@ const CoalitionMap = (() => {
   function epilogueMarches(beat) {
     const home = point('habi'), sopae = point('sopae'), sujun = point('sujun');
     const blockade = [70.9,38.8], retreatFrom = [73.9,37.1];
-    landmark('하비',home);
-    landmark('소패',sopae);
-    landmark('수춘',sujun);
+    if (beat !== 'north' && beat !== 'gangdong') {
+      landmark('하비',home);
+      landmark('소패',sopae);
+      landmark('수춘',sujun);
+    }
     const pieces = [];
     const campaignLink = (d,color,attrs = {}) => add('path',{
       d,fill:'none',stroke:color,'stroke-width':1.7,...attrs,
@@ -121,12 +123,13 @@ const CoalitionMap = (() => {
         addPiece(faction,WORLDMAP_FACTION_NAMES[faction],[start,point(city)],{left:faction==='jojo',alliance});
       }
     } else if (beat === 'north') {
-      const north = point('bukpyeong');
-      landmark('북평',north);
-      landmark('허도',point('heochang'));
-      addPiece('wonso','원소',[point('nampi'),[75.1,14.6],[78.5,10.8]],{left:true});
-      addPiece('gongsonchan','공손찬',[north,north]);
-      addPiece('jojo','조조',[point('heochang'),point('heochang')]);
+      const eop = point('eop'), gye = point('gye');
+      landmark('업',eop);
+      landmark('계',gye);
+      landmark('소패',sopae);
+      landmark('하비',home);
+      addPiece('wonso','원소',[eop,[gye[0]-1.1,gye[1]+2]],{left:true});
+      addPiece('gongsonchan','공손찬',[gye,gye]);
     } else if (beat === 'pact') {
       const capital = point('heochang');
       landmark('허도',capital);
@@ -146,6 +149,14 @@ const CoalitionMap = (() => {
       const alarm = add('circle',{cx:home[0]*10,cy:home[1]*7.5,r:12,fill:'none',
         stroke:'#ff9970','stroke-width':2},markers);
       addPiece('yeopo','여포',[home,home],{alarm,tension});
+    } else if (beat === 'gangdong') {
+      const geoneop = point('geoneop'), hoegye = point('hoegye');
+      landmark('하비',home);
+      landmark('수춘',sujun);
+      landmark('건업',geoneop);
+      landmark('회계',hoegye);
+      landmark('강동',[77.5,55.2]);
+      addPiece('sunce','손책',[[geoneop[0],geoneop[1]+.8],[79.8,51.2],[hoegye[0],hoegye[1]-.9]],{left:true});
     }
     return pieces;
   }
@@ -156,7 +167,8 @@ const CoalitionMap = (() => {
     markers.replaceChildren();
     if (beat == null && !nangyaBeat) return;
     const march = nangyaBeat?.replace(/_hold$/,'');
-    const viewBox = march === 'north' ? '550 50 320 290'
+    const viewBox = march === 'north' ? '600 64 208 226'
+      : march === 'gangdong' ? '652 255 203 179'
       : nangyaBeat ? '585 194 279 171' : '390 66 420 294';
     map.setAttribute('viewBox',viewBox);
     map.classList.toggle('nangya-campaign',!!nangyaBeat);

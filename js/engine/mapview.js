@@ -320,12 +320,13 @@ const MapView = (function () {
   function npcOnField(npc) {
     if (npc.appearWithin != null && !GameState.npcStatus[npc.id] &&
         Math.abs(npc.x-player.x)+Math.abs(npc.y-player.y) > npc.appearWithin) return false;
-    return npc.id !== GameState.allyArmy?.commanderId || GameState.allyArmy.troop > 0;
+    const army = playerArmyFor(npc.id);
+    return !army || army.troop > 0;
   }
 
   function activeMover() {
     if (controlledId) {
-      return GameState.allyArmy?.troop > 0 ? liveNpcs.find(n => n.id === controlledId) : null;
+      return playerArmyFor(controlledId)?.troop > 0 ? liveNpcs.find(n => n.id === controlledId) : null;
     }
     return mainHeroOnField() ? player : null;
   }
@@ -451,7 +452,11 @@ const MapView = (function () {
   function isWalkable(x, y) {
     if (!map || x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const tile = map.tiles[Math.round(y)] && map.tiles[Math.round(y)][Math.round(x)];
-    if (TILE_BLOCKED[tile]) return false;
+    if (TILE_BLOCKED[tile]) {
+      const tx = Math.round(x), ty = Math.round(y);
+      const palisade = mapId === 'nangya' && nangyaPalisadeAt(tx,ty);
+      if (!palisade || nangyaPalisadeHp(palisade,tx) > 0) return false;
+    }
     for (const gate of closedSceneGates) {
       const [left, right, top, bottom = top] = map.sceneGates[gate].tiles;
       if (Math.round(y) >= top && Math.round(y) <= bottom &&
@@ -505,6 +510,33 @@ const MapView = (function () {
     }
   }
 
+  function drawFieldProp(prop) {
+    const {key,x,y,w,h,durability} = prop;
+    if (!durability) {
+      FieldAssets.draw(ctx,key,worldX(x),worldY(y),w*TILE,h*TILE,undefined,undefined,undefined,undefined,true);
+      return;
+    }
+    const img = FieldAssets.get(key);
+    if (!FieldAssets.ready(img)) return;
+    for (let i = 0; i < w; i++) {
+      const hp = nangyaPalisadeHp(prop,x+i);
+      if (hp <= 0) continue;
+      const sx = Math.round(i * img.naturalWidth / w);
+      const right = Math.round((i+1) * img.naturalWidth / w);
+      const px = worldX(x+i), py = worldY(y);
+      FieldAssets.draw(ctx,key,px,py,TILE,h*TILE,sx,0,right-sx,img.naturalHeight,true);
+      if (hp < durability) {
+        const barWidth = Math.round(TILE * .68);
+        const barX = px + (TILE-barWidth)/2;
+        const barY = py + TILE*.36;
+        ctx.fillStyle = '#261c17';
+        ctx.fillRect(barX-1,barY-1,barWidth+2,6);
+        ctx.fillStyle = '#8ac35e';
+        ctx.fillRect(barX,barY,Math.max(1,Math.round(barWidth * hp/durability)),4);
+      }
+    }
+  }
+
   function render() {
     if (!map) return;
     frameTime = performance.now();
@@ -545,12 +577,16 @@ const MapView = (function () {
     for (const crop of foregroundCrops) {
       actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
     }
+    for (const prop of map.fieldProps || []) {
+      actors.push({type:'prop', y:prop.blocked[3], data:prop});
+    }
     actors.sort((a,b) => a.y - b.y);
 
     for (const a of actors) {
       if (a.type === 'ambient') drawAmbient(a.data, ambientEvents.some((e) => e.index === a.idx));
       else if (a.type === 'npc') drawNpc(a.data);
       else if (a.type === 'foreground') drawMapForegroundCrops([a.data]);
+      else if (a.type === 'prop') drawFieldProp(a.data);
       else drawHero(a.data);
     }
 
@@ -803,10 +839,10 @@ const MapView = (function () {
     }
     const fires = StatusEffects.fireTilesForMap(mapId);
     for (const {type,data} of actors) {
-      if (type === 'ambient' || type === 'foreground') continue;
+      if (type === 'ambient' || type === 'foreground' || type === 'prop') continue;
       const id = type === 'player' ? GameState.mainHero : data.id;
       const army = type === 'player' ? GameState.army : data.personOnly ? null
-        : id === GameState.allyArmy?.commanderId ? GameState.allyArmy : ROSTER[id];
+        : playerArmyFor(id) || ROSTER[id];
       if (!(army?.troop > 0)) continue;
       const deputy = army.deputy;
       const statuses = [...StatusEffects.activeStatuses(id), ...StatusEffects.activeStatuses(deputy)]
@@ -854,7 +890,7 @@ const MapView = (function () {
       }
     } else {
       const caster = effect.sourceId && liveNpcs.find(n => n.id === effect.sourceId || ROSTER[n.id]?.deputy === effect.sourceId ||
-        (n.id === GameState.allyArmy?.commanderId && GameState.allyArmy.deputy === effect.sourceId));
+        (playerArmyFor(n.id)?.deputy === effect.sourceId));
       const source = caster || (effect.sourceId && [GameState.mainHero,GameState.army?.deputy].includes(effect.sourceId) ? player : null);
       ctx.rotate(source ? Math.atan2(source.y-data.y,source.x-data.x) : -Math.PI/2);
       ctx.translate(progress*12,0);
@@ -984,7 +1020,8 @@ const MapView = (function () {
     const spec = n.sprite || (!hidden && rd.sprite) || { key:`npc_${role}`, fw:96, fh:96, sx:.67, sy:.70 };
     const dir = n._dir || n.dir || 'down';
     const frame = n._walkFrame || 0;
-    if (n.sceneArmy) {
+    const fieldArmy = !n.personOnly && playerArmyFor(n.id);
+    if (n.sceneArmy || (mapId === 'nangya' && fieldArmy)) {
       for (const offset of [-.45,.45]) {
         drawAmbient({x:n.x+offset,y:n.y-.2,archetype:'guard',_dir:dir,_walkFrame:frame},false);
       }
@@ -1014,7 +1051,7 @@ const MapView = (function () {
     // 얼굴에 이름표가 겹쳐 보였다.
     if (n.sceneArmy) {
       drawTag(x,worldY(n.y)-20,n.label,'#40372c');
-    } else if (GameState.npcStatus[n.id] === 'recruited' && n.id !== GameState.allyArmy?.commanderId) {
+    } else if (GameState.npcStatus[n.id] === 'recruited' && !fieldArmy) {
       drawTag(x, worldY(n.y)-20, `${rd.name} · ${scholar ? '모병' : '훈련'}`, '#2f4d33');
     } else if (n._atResidence) {
       drawTag(x, worldY(n.y)-20, n._label || `${rd.name}의 집`, '#72542f');
@@ -1024,15 +1061,8 @@ const MapView = (function () {
       // 빈 값이면 이름표가 영영 안 뜬다 - 그 경우 본명(rd.name)으로 대신한다.
       // 적 군세는 이름표 대신 [잔여병사/무력등급/지력등급]을 표기해 교전 전 전력을 가늠할 수 있게 한다.
       // rd.troop/능력치는 전투 결과에 따라 실시간으로 바뀌므로 매 프레임 다시 계산한다.
-      // 유비 마커는 GameState.allyArmy(별도로 편성한 유비군)를 같은 형식으로 보여준다 -
-      // 유비 본인(ROSTER.yubi)에는 troop 필드가 없으므로 rd.troop 분기로는 못 잡는다.
-      // 특정 지도로 한정하지 않는다 - 유비군이 등장하는 지도라면 어디서든 보여야 한다.
       const baseLabel = n.label || rd.name;
-      const label = n.labelFromArmy ? n.labelFromArmy() : (n.formation || n.personOnly) ? baseLabel : (rd.kind === 'enemy' && rd.troop != null)
-        ? `${baseLabel} · 병${rd.troop} · 무${enemyArmyGrade(rd)} · 지${gradeFor(rd.stats.int, JIRYEOK_GRADES)}`
-        : (n.id === GameState.allyArmy?.commanderId)
-          ? `${baseLabel} · 병${GameState.allyArmy.troop} · 무${warArmyGrade({ commanderId:n.id, army:GameState.allyArmy })} · 지${gradeFor(GameState.allyArmy.deputy && ROSTER[GameState.allyArmy.deputy] ? ROSTER[GameState.allyArmy.deputy].stats.int : 0, JIRYEOK_GRADES)}`
-          : baseLabel;
+      const label = n.formation ? baseLabel : clickableLabelFor(n,rd);
       drawTag(x, worldY(n.y)-20, label, '#40372c');
       drawDamageFloat(n.id, x, worldY(n.y)-35);
     } else if (hidden && Math.abs(n.x-player.x)+Math.abs(n.y-player.y)<=3) {
@@ -1264,8 +1294,7 @@ const MapView = (function () {
   // "붙지 않으면 궁병 사거리가 있으나 마나"인 문제가 안 생긴다.
   function controlledArmyRange() {
     const facingId = controlledId || GameState.mainHero;
-    const facingArmy = facingId === GameState.mainHero ? GameState.army
-      : (GameState.allyArmy && GameState.allyArmy.commanderId === facingId ? GameState.allyArmy : null);
+    const facingArmy = playerArmyFor(facingId);
     return (facingArmy && typeof armyAttackRange === 'function') ? armyAttackRange(facingId, facingArmy) : 1;
   }
 
@@ -1281,8 +1310,11 @@ const MapView = (function () {
     // 이 버튼보다, 지도에서 적을 직접 클릭하는 쪽이 더 직관적이라 그쪽으로만
     // 열어준다(canvas 클릭 핸들러가 controlledArmyRange()를 그대로 쓴다).
     for (const [dx,dy] of dirs) {
-      const npc = npcAt(mover.x+dx, mover.y+dy);
+      const x = mover.x+dx, y = mover.y+dy;
+      const npc = npcAt(x,y);
       if (npc) { interact(npc,false); return; }
+      const palisade = mapId === 'nangya' && nangyaPalisadeAt(x,y);
+      if (palisade && nangyaPalisadeHp(palisade,x) > 0) { openNangyaPalisadeAttack(x,y); return; }
     }
     for (const ev of ambientEvents) {
       const p = crowd[ev.index];
@@ -1344,8 +1376,7 @@ const MapView = (function () {
   }
 
   function npcStepDuration(npc, interval) {
-    const ally = GameState.allyArmy;
-    const unitType = ally && ally.commanderId === npc.id ? ally.unitType : ROSTER[npc.id]?.unitType;
+    const unitType = playerArmyFor(npc.id)?.unitType || ROSTER[npc.id]?.unitType;
     return Math.min(interval, ARMY_STEP_MS[unitType] || interval);
   }
 
@@ -1860,17 +1891,19 @@ const MapView = (function () {
   function clickableLabelFor(n, rd) {
     const met = !!GameState.npcStatus[n.id];
     const hidden = n.discoverable && !met;
-    if (GameState.npcStatus[n.id] === 'recruited') return `${rd.name} · ${isScholarType(rd) ? '모병' : '훈련'}`;
+    if (GameState.npcStatus[n.id] === 'recruited' && !playerArmyFor(n.id)) return `${rd.name} · ${isScholarType(rd) ? '모병' : '훈련'}`;
     if (n._atResidence) return n._label || `${rd.name}의 집`;
     if (hidden) return null;
     if (n.labelFromArmy) return n.labelFromArmy();
     const baseLabel = n.label || rd.name;
     if (n.personOnly) return baseLabel;
+    const army = playerArmyFor(n.id);
+    if (army) {
+      const intelligence = ROSTER[army.deputy]?.stats.int || 0;
+      return `${baseLabel} · 병${army.troop} · 무${warArmyGrade({ commanderId:n.id, army })} · 지${gradeFor(intelligence, JIRYEOK_GRADES)}`;
+    }
     if (rd.kind === 'enemy' && rd.troop != null) {
       return `${baseLabel} · 병${rd.troop} · 무${enemyArmyGrade(rd)} · 지${gradeFor(rd.stats.int, JIRYEOK_GRADES)}`;
-    }
-    if (n.id === GameState.allyArmy?.commanderId) {
-      return `${baseLabel} · 병${GameState.allyArmy.troop} · 무${warArmyGrade({ commanderId:n.id, army:GameState.allyArmy })} · 지${gradeFor(GameState.allyArmy.deputy && ROSTER[GameState.allyArmy.deputy] ? ROSTER[GameState.allyArmy.deputy].stats.int : 0, JIRYEOK_GRADES)}`;
     }
     return baseLabel;
   }
@@ -1936,7 +1969,16 @@ const MapView = (function () {
       wy = (clientY-rect.top)*sy + camera.y;
     }
     const x=Math.floor(wx/TILE), y=Math.floor(wy/TILE);
-    const npc=npcAt(x,y) || npcAtLabel(wx,wy);
+    const tileNpc=npcAt(x,y);
+    if (mapId === 'nangya' && !movementLocked && !tileNpc) {
+      const wallY = nangyaPalisadeAt(x,y) ? y : y+1;
+      const palisade = nangyaPalisadeAt(x,wallY);
+      if (palisade && wy >= (palisade.y + .55)*TILE && nangyaPalisadeHp(palisade,x) > 0) {
+        openNangyaPalisadeAttack(x,wallY);
+        return;
+      }
+    }
+    const npc=tileNpc || npcAtLabel(wx,wy);
     const mover=activeMover();
     const range=controlledArmyRange();
     const inRange = !!(npc && mover && inAttackRange(npc, mover, range));

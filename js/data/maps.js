@@ -1117,15 +1117,32 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
     rectFill(tiles,right,y,width-1,y,4);
     rectFill(tiles,17,y,18,y,1);
   }
+  const fieldProps = [
+    {key:'nangyaYeopoTent',x:8.2,y:1.2,w:3.6,h:3.1,blocked:[9,3,10,4]},
+    {key:'nangyaYeopoTent',x:12.6,y:.2,w:3.5,h:3.0,blocked:[13,2,15,3]},
+    {key:'nangyaYeopoBanner',x:11.3,y:.2,w:1.4,h:2.4,blocked:[11,2,11,2]},
+    {key:'nangyaSupplyCart',x:12.3,y:3.3,w:1.9,h:1.4,blocked:[12,4,13,4]},
+    {key:'nangyaPalisade',durability:3000,x:11,y:12,w:6,h:2,blocked:[11,13,16,13]},
+    {key:'nangyaPalisade',durability:3000,x:19,y:12,w:6,h:2,blocked:[19,13,24,13]},
+    {key:'nangyaWonsulTent',x:20.8,y:19.9,w:3.5,h:3.2,blocked:[21,22,23,22]},
+    {key:'nangyaWonsulTent',x:24.5,y:18.5,w:3.4,h:3.0,blocked:[25,20,26,21]},
+    {key:'nangyaWonsulBanner',x:20.1,y:18.4,w:1.4,h:2.4,blocked:[20,20,20,20]},
+    {key:'nangyaSupplyCart',x:24.4,y:21.8,w:2.0,h:1.5,blocked:[25,22,26,22]},
+  ];
+  for (const {blocked} of fieldProps) rectFill(tiles,...blocked,2);
+
   MAPS.nangya = {
-    name:'낭야 방어전', width,height,tiles,apMovement:true,backgroundKey:'nangya_overview',
+    name:'낭야 방어전', width,height,tiles,fieldProps,apMovement:true,backgroundKey:'nangya_overview',
     playerStart:{x:15,y:6}, camera:{viewportW:800,viewportH:480},
     npcs:[
       {id:'jangpae',x:20,y:6,label:'장패군'},
       {id:'ipung',x:11,y:15},
+      {id:'janggae',x:12,y:18},
       {id:'yanggang',x:24,y:15},
-      {id:'akchwi',x:16,y:19},
-      {id:'noebak',x:19,y:21},
+      {id:'wonyun',x:23,y:18},
+      {id:'akchwi',x:16,y:14},
+      {id:'yuhun',x:19,y:16},
+      {id:'noebak',x:17,y:21},
     ],
   };
 }

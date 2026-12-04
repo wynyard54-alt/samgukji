@@ -233,7 +233,7 @@ function spendCombatAP(n) {
     engagementBudget -= n;
     return true;
   }
-  const useAlly = activeCommanderId != null && activeCommanderId === GameState.allyArmy?.commanderId;
+  const useAlly = activeCommanderId !== GameState.mainHero && isPlayerSide(activeCommanderId);
   const ok = useAlly ? GameState.spendAllyAP(n) : GameState.spendAP(n);
   if (!ok) {
     const commander = ROSTER[activeCommanderId || GameState.mainHero].name;
@@ -424,6 +424,8 @@ function renderMinimap() {
       const row = map.tiles[ty];
       for (let tx = 0; tx < row.length; tx++) {
         if (row[tx] === 2 || row[tx] === 3 || row[tx] === 4) {
+          const palisade = mapId === 'nangya' && nangyaPalisadeAt(tx,ty);
+          if (palisade && nangyaPalisadeHp(palisade,tx) === 0) continue;
           ctx.fillRect(tx * tileW, ty * tileH, Math.ceil(tileW), Math.ceil(tileH));
         }
       }
@@ -1361,15 +1363,18 @@ function castGenericStrategy(id, ctx, deputy) {
 // 기존 코드는 전혀 손대지 않아도 항상 같은 값을 본다. 이 덕분에 책략
 // 효과들이 "상대가 플레이어냐 적이냐"를 가리지 않고 armyFor(id) 하나로
 // 병력/군량/부장을 다룰 수 있다.
-function playerArmies() { return [GameState.army, GameState.allyArmy].filter(Boolean); }
+function playerArmies() {
+  return [GameState.army, GameState.allyArmy, ...Object.values(GameState.flags.nangyaSupportArmies || {})].filter(Boolean);
+}
+function playerArmyFor(id) { return playerArmies().find(army => army.commanderId === id); }
 // 관우군/유비군의 역할이 끝나면(미션 완료든, 더는 그 군세를 쓰지 않는
 // 지도/장면으로 넘어가든) 남은 병력·군량을 세력 자원(GameState.resources)
 // 으로 돌려주고 그 군세 슬롯을 비운다. 새로 "군세의 임무가 끝나는" 지점을
 // 만들 때는 항상 이 함수를 거쳐야 한다 - 안 그러면 병력이 군세 객체 안에
 // 갇힌 채 조용히 사라진다(예: 예전엔 호로관을 평정한 뒤 관우군에 남은
 // 병력이 챕터1 엔딩까지 계속 방치되다 사라졌다).
-function dissolveArmy(field) {
-  const army = GameState[field];
+function dissolveArmy(field, slots = GameState) {
+  const army = slots[field];
   if (!army) return;
   const refund = { troop: army.troop, rice: army.rice };
   // 궁병/기병으로 편성했던 만큼의 활/군마도 같이 돌려준다 - 전투로 병력이
@@ -1381,7 +1386,7 @@ function dissolveArmy(field) {
     StatusEffects.clearArmyStatus(id);
     StatusEffects.unlinkChain(id);
   }
-  GameState[field] = null;
+  slots[field] = null;
 }
 
 // ---------------- 병종(보병/궁병/기병) ----------------
@@ -1432,7 +1437,7 @@ function composeEnemyArmy(rd) {
   };
 }
 function armyFor(commanderId) {
-  const found = playerArmies().find((a) => a.commanderId === commanderId);
+  const found = playerArmyFor(commanderId);
   if (found) return found;
   const rd = ROSTER[commanderId];
   if (!rd) return null;
@@ -1483,7 +1488,7 @@ function alliedCasterIds() {
   return [...new Set(ids)];
 }
 function enemiesInScene() {
-  return MapView.liveNpcIds.filter((nid) => { const r = ROSTER[nid]; return r?.kind === 'enemy' && (stage !== 'bogyang' || !!bogyangUnits()[nid]); });
+  return MapView.liveNpcIds.filter((nid) => { const r = ROSTER[nid]; return r?.kind === 'enemy' && !isPlayerSide(nid) && (stage !== 'bogyang' || !!bogyangUnits()[nid]); });
 }
 function enemyCasterIds() {
   const ids = [];
@@ -2190,11 +2195,6 @@ function resolveArmyBattle(id, opts) {
   const ctx = opts.commanderId ? {army:armyFor(opts.commanderId),commanderId:opts.commanderId} : resolveWarArmy(rd);
   if (!ctx?.army?.troop) { toast(`${rd.name}과(와) 싸우려면 먼저 맞설 군세를 편성해야 합니다.`); return; }
   if (!opts.freeAction && !spendCombatAP(ARMY_BATTLE_AP_COST)) return;
-  if (nangya && !GameState.flags.nangyaFirstClash) {
-    GameState.flags.nangyaFirstClash = true;
-    Dialogue.show(NANGYA_FIRST_CLASH,()=>resolveArmyBattle(id,{...opts,freeAction:true,commanderId:ctx.commanderId}));
-    return;
-  }
   if (opts.initiator === 'enemy' && engagementBudget >= STRATEGY_AP_COST && maybeEnemyCastsStrategy(rd,ctx)) {
     engagementBudget -= STRATEGY_AP_COST;
   }
@@ -3253,7 +3253,8 @@ const WAR_AI_MOVE_BUDGET = 8;
 
 function warCombatantSpeed(id) {
   if (id === GameState.mainHero) return armySpeedValue(GameState.heroData(), (GameState.army && GameState.army.generals) || []);
-  if (id === GameState.allyArmy?.commanderId) return armySpeedValue(GameState.officerData(id), GameState.allyArmy.generals);
+  const army = playerArmyFor(id);
+  if (army) return armySpeedValue(GameState.officerData(id), army.generals);
   return ROSTER[id].stats.spd;
 }
 
@@ -3295,13 +3296,13 @@ function activateWarUnit({ preserveAp = false } = {}) {
     // 회수평야에서 관우가 미끼로 쓰이다 군세가 무너지면(handleHoesuArmyDown)
     // 더 이상 차례를 받지 않는다 - 유비군만으로 계속 진행한다.
     if (id === GameState.mainHero && GameState.flags.hoesuGwanwooDown) { warIndex++; continue; }
-    if (playerArmies().some(army => army.commanderId === id && army.troop > 0) ||
-        (id !== GameState.allyArmy?.commanderId && id !== GameState.mainHero && MapView.liveNpcIds.includes(id))) break;
+    const army = playerArmyFor(id);
+    if (army ? army.troop > 0 : id === GameState.mainHero || MapView.liveNpcIds.includes(id)) break;
     warIndex++; // 이번 라운드 도중 이미 격파/포획된 대상은 건너뛴다
   }
   if (warIndex >= warOrder.length) { monthAdvanceClick(); return; }
   const id = warOrder[warIndex];
-  if (id === GameState.mainHero || id === GameState.allyArmy?.commanderId) {
+  if (id === GameState.mainHero || isPlayerSide(id)) {
     const isAlly = id !== GameState.mainHero;
     // 여기서 null 대신 항상 GameState.mainHero를 명시해야 한다 - null로
     // 두면 resolveWarArmy가 activeCommanderId를 못 본 걸로 취급해 정적인
@@ -5315,7 +5316,8 @@ function openArmyBox(onConfirm, opts) {
     GameState.resources.rice -= rice;
     if (armySelectedUnitType === 'archer') GameState.resources.bow -= troop;
     else if (armySelectedUnitType === 'cavalry') GameState.resources.horse -= troop;
-    GameState[targetField] = { commanderId, deputy, generals: armySelectedGenerals.slice(), troop, rice, unitType: armySelectedUnitType };
+    const slots = opts.slots || GameState;
+    slots[targetField] = { commanderId, deputy, generals: armySelectedGenerals.slice(), troop, rice, unitType: armySelectedUnitType };
     if (targetField === 'army') {
       GameState.morale = 100; // 출정시 사기 초기화 (유비군 등 보조 군세는 별도 사기를 추적하지 않는다)
       GameState.capturedCommanders = [];
@@ -5377,7 +5379,7 @@ function canSaveNow() {
   if (isScriptedScenePlaying()) return false;
   if (!document.getElementById('screen-explore').classList.contains('active')) return false;
   if (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden')) return false;
-  if (stage === 'warmap' && warRoundActive && ![GameState.mainHero, GameState.allyArmy?.commanderId].includes(warOrder[warIndex])) return false;
+  if (stage === 'warmap' && warRoundActive && !isPlayerSide(warOrder[warIndex])) return false;
   // 일기토 화면은 #screen-explore 위에 별도로 떠 있는 오버레이라 화면 전환
   // 시스템(showScreen)을 거치지 않는다 - 전투 중인지는 직접 확인해야 한다.
   if (!document.getElementById('battle-screen').classList.contains('hidden')) return false;
@@ -5409,7 +5411,7 @@ function buildSaveSnapshot() {
       order:[...warOrder], index:warIndex,
       npcs: MapView.liveNpcIds.map((id) => {
         const rd = ROSTER[id];
-        const army = rd.kind === 'enemy' ? {
+        const army = rd.kind === 'enemy' && !isPlayerSide(id) ? {
           troop:rd.troop, rice:rd.rice ?? null, morale:rd.morale ?? null, commanderCaptured:!!rd.commanderCaptured,
           _duelOfferRolled:rd._duelOfferRolled ?? null,
         } : null;
@@ -5508,7 +5510,7 @@ function restoreSavedWarTurn(turn) {
       if (status === 'routed' || (status === 'captured' && !ROSTER[id].deputy)) MapView.removeNpc(id);
     }
     const order = computeWarOrder();
-    const firstPlayer = order.findIndex((id) => id === GameState.mainHero || id === GameState.allyArmy?.commanderId);
+    const firstPlayer = order.findIndex(isPlayerSide);
     if (firstPlayer < 0) return;
     warOrder = order;
     warIndex = firstPlayer;
@@ -6323,7 +6325,7 @@ function monthAdvanceClick() {
   // 적 군세도 아군과 같은 기준(1인당 월 2석)으로 군량을 소모한다 - 로스터
   // 데이터에 미리 값을 넣어두는 대신, 이 전장에서 처음 맞닥뜨리는 순간
   // 자기 병력 기준 10달치를 스스로 챙겨온 것으로 본다.
-  const additionalArmies = isNangyaBattle() ? [GameState.allyArmy].filter(Boolean) : inBogyangBattle ? playerArmies() : [];
+  const additionalArmies = isNangyaBattle() ? playerArmies().filter(army => army !== GameState.army) : inBogyangBattle ? playerArmies() : [];
   for (const army of additionalArmies) {
     army.rice = Math.max(0, army.rice - monthlyRiceUpkeep(army.troop));
     if (army.rice <= 0) StatusEffects.drainMorale(army.commanderId, 1);
