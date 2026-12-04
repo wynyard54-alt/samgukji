@@ -470,9 +470,10 @@ const STORY = {
     {speaker:'내레이션',text:'한섬과 양봉은 원술군의 깃발을 내리고 여포에게 합류했다. 각지에서 원술의 군세가 무너졌다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'collapse',holdMs:4500},
     {speaker:'내레이션',text:'관우가 소패에서 나와 퇴로를 끊었다. 원술의 이십만 대군은 크게 패했고, 원술은 남은 병사를 거두어 수춘성으로 물러났다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'retreat',holdMs:5100},
 
-    {speaker:'원술',text:'손책에게 원군을 청하라. 내가 군사를 내준 은혜를 기억한다면 모른 체하지는 못할 것이다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
-    {speaker:'손책',text:'한실의 신하로서 황제를 자칭한 이를 도울 수는 없습니다. 앞으로는 장군의 명도 받들지 않겠습니다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
-    {speaker:'내레이션',text:'결별한 손책에 조조·여포·유비까지 가세했다. 사방에서 공격을 받은 원술은 수춘성마저 잃고, 남은 사람들을 이끌고 회수를 건너 피신했다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
+    {speaker:'원술',text:'손책에게 원군을 청하라. 내가 군사를 내준 은혜를 기억한다면 모른 체하지는 못할 것이다.',scene:'assets/illust/shouchun_four_armies.jpg'},
+    {speaker:'손책',text:'한실의 신하로서 황제를 자칭한 이를 도울 수는 없습니다. 앞으로는 장군의 명도 받들지 않겠습니다.',scene:'assets/illust/shouchun_four_armies.jpg'},
+    {speaker:'내레이션',text:'원술과 결별한 손책은 강동의 군사를 이끌고 나섰다. 조조·여포·유비의 군세도 진격하여 사방에서 수춘성을 포위했다.',scene:'assets/illust/shouchun_four_armies.jpg'},
+    {speaker:'내레이션',text:'수춘성마저 잃은 원술은 남은 사람들을 이끌고 회수를 건너 피신했다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
 
     {speaker:'내레이션',text:'원술을 물리친 네 세력은 군사를 거두어 각자의 땅으로 돌아갔다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'dispersal',holdMs:4100},
     {speaker:'전령',text:'원소가 북쪽의 공손찬을 치려고 군사를 일으켰습니다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'north',holdMs:3900},
