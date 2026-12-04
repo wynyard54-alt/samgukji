@@ -3990,21 +3990,14 @@ function animateYubiDeparture(onDone) {
   const n = MAPS.pyeongwon.npcs.find((npc) => npc.id === 'yubi');
   if (!n) { if (onDone) onDone(); return; }
   const homeX = n.x, homeY = n.y;
+  MapView.removeNpc('yubi');
+  MapView.addNpc('yubi',{x:homeX,y:homeY,sceneArmy:true,label:'유비군'});
   const steps = Math.max(1, Math.min(8, MAPS.pyeongwon.height - 1 - homeY));
-  let step = 0;
-  const tick = () => {
-    step++;
-    n.y = homeY + step; // 남쪽(출정로) 방향으로 이동
-    MapView.render();
-    if (step < steps) {
-      setTimeout(tick, 150);
-    } else {
-      MapView.removeNpc('yubi');
-      n.x = homeX; n.y = homeY; // 나중에 재등장할 때는 원래 막사 자리로
-      if (onDone) onDone();
-    }
-  };
-  setTimeout(tick, 150);
+  const path = Array.from({length:steps},(_,i)=>({x:homeX,y:homeY+i+1}));
+  MapView.walkNpcPath('yubi',path,150,()=>{
+    MapView.removeNpc('yubi');
+    if (onDone) onDone();
+  });
 }
 
 function disbandJangsunArmy() {

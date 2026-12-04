@@ -255,7 +255,7 @@ async function playHabiWonmun() {
   updateHUD();
   function place(army,y) {
     MapView.addNpc(army.id,{
-      x:army.x,y,fixed:true,personOnly:true,label:`${ROSTER[army.id].name}군 · 병${army.troop}`,
+      x:army.x,y,fixed:true,personOnly:true,sceneArmy:true,label:`${ROSTER[army.id].name}군 · 병${army.troop}`,
     });
   }
   for (const army of SOPAE_WONSUL_ARMIES) place(army,army.startY);

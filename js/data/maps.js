@@ -418,7 +418,7 @@ const SEOJU_AREA_LABELS = [
       // 리젠되는 우측 하단 언덕길과 이어지는 진형 가장 오른쪽 끝에 둔다.
       // 가운데 5부대(조조 중군·조인·조홍·악진·이전)는 배경 그림의 막사
       // 구조물 위가 아니라 그 사이 트인 잔디밭에 서도록 좌표를 잡았다.
-      { id:'jojo_jungong', x:14, y:19, label:'조조 군세', fixed:true },
+      { id:'jojo_jungong', x:14, y:19, label:'조조 군세', sceneArmy:true, fixed:true },
       { id:'habudon_seoju', x:4, y:17, label:'하후돈 군세', fixed:true },
       { id:'habuyeon_seoju', x:3, y:19, label:'하후연 군세', fixed:true },
       { id:'join_seoju', x:9, y:19, label:'조인 군세', fixed:true },
@@ -700,8 +700,8 @@ const SEOJU_AREA_LABELS = [
       { id:'giryeong', x:19, y:24, label:'기령 군세', fixed:true, storyGate:'sopaeWonsulInvasion' },
       { id:'noebak', x:20, y:26, label:'뇌박 군세', fixed:true, storyGate:'sopaeWonsulInvasion' },
       { id:'janghun', x:21, y:24, label:'장훈 군세', fixed:true, storyGate:'sopaeWonsulInvasion' },
-      { id:'yeopo', x:18, y:25, label:'여포 군세', fixed:true, storyGate:'sopaeWonsulInvasion' },
-      { id:'jangryo', x:22, y:25, label:'장료 군세', fixed:true, storyGate:'sopaeWonsulInvasion' },
+      { id:'yeopo', x:18, y:25, label:'여포 군세', sceneArmy:true, fixed:true, storyGate:'sopaeWonsulInvasion' },
+      { id:'jangryo', x:22, y:25, label:'장료 군세', sceneArmy:true, fixed:true, storyGate:'sopaeWonsulInvasion' },
     ],
     // 소패 지도는 길(타일값 1)을 따로 구분해두지 않고 전부 0(흙바닥)으로만
     // 되어있어, roadOnly:true를 주면 이동 가능한 타일이 하나도 없어 제자리에
@@ -845,8 +845,8 @@ const SEOJU_AREA_LABELS = [
       { type:'mapLabel', x:20, y:25.5, label:'출정로' },
     ],
     npcs: [
-      { id:'jojo', x:17, y:25, label:'조조 군세', fixed:true },
-      { id:'wonso', x:23, y:25, label:'원소 군세', fixed:true },
+      { id:'jojo', x:17, y:25, label:'조조 군세', sceneArmy:true, fixed:true },
+      { id:'wonso', x:23, y:25, label:'원소 군세', sceneArmy:true, fixed:true },
       { id:'hojin', x:20, y:20, label:'호진 군세', fixed:true },
       { id:'jangje', x:20, y:15, label:'장제 군세', fixed:true },
       { id:'beonjo', x:20, y:11, label:'번조 군세', fixed:true },
@@ -900,7 +900,7 @@ const SEOJU_AREA_LABELS = [
       { id:'giryeong', x:9, y:7, label:'기령 군세', fixed:true },
       { id:'yanghong', x:11, y:7, label:'양홍', fixed:true },
       { id:'gyoyu', x:9, y:18, label:'교유 군세', fixed:true },
-      { id:'wonsul', x:17, y:12, label:'원술 군세', fixed:true },
+      { id:'wonsul', x:17, y:12, label:'원술 군세', sceneArmy:true, fixed:true },
       { id:'noebak', x:12, y:10, label:'뇌박 군세', fixed:true },
       { id:'jinran', x:12, y:14, label:'진란 군세', fixed:true },
       // 유비군은 자기 차례에 플레이어가 직접 조종한다(main.js hoenamActivateUnit +
@@ -1025,7 +1025,7 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
       { id:'changan_refugee', x:24, y:54, label:'피란민', fixed:true },
       { id:'changan_soldier', x:74, y:20, label:'여포군 병사', fixed:true },
       { id:'isuk', x:77, y:20, label:'이숙', fixed:true, storyGate:'changanReportReady' },
-      { id:'gosun', x:80, y:20, label:'고순', fixed:true, storyGate:'changanOrdersReady' },
+      { id:'gosun', x:80, y:20, label:'고순', fixed:true, personOnly:true, storyGate:'changanOrdersReady' },
       { id:'seongryeom', x:83, y:20, label:'', discoverable:true, discoveryRange:1, chance:.85,
         discoveryText:'병영 쪽에 낯익은 깃발을 든 장수가 보인다.' },
       { id:'changan_market_guard', x:63, y:54, label:`남쪽 수비대 · ${CHANGAN_GUARD_TROOPS.changan_market_guard}명`, fixed:true, storyGate:'changanGuardReady' },

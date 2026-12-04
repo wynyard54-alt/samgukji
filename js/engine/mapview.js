@@ -995,6 +995,18 @@ const MapView = (function () {
     }
   }
 
+  function drawArmyEscort(actor, dir, frame, bump) {
+    const side = dir === 'left' ? 1 : dir === 'right' ? -1 : 0;
+    const depth = dir === 'up' ? .34 : -.34;
+    for (const offset of [-.37,.37]) {
+      const x = worldX(actor.x + (side ? side * .43 : offset)) + TILE/2;
+      const y = worldY(actor.y + (side ? offset * .72 : depth)) + TILE*.9 - bump;
+      if (!FieldAssets.sprite(ctx,'npc_guard',x,y,dir,frame,96,96,.42,3,.44)) {
+        drawPersonSprite(x,y,{palette:PALETTES.ash,archetype:'guard',scale:.67,dir});
+      }
+    }
+  }
+
   function drawNpc(n) {
     const rd=ROSTER[n.id]; if(!rd) return;
     const x=worldX(n.x)+TILE/2, y=worldY(n.y)+TILE*.9-attackBumpOffset(n.id);
@@ -1021,10 +1033,11 @@ const MapView = (function () {
     const dir = n._dir || n.dir || 'down';
     const frame = n._walkFrame || 0;
     const fieldArmy = !n.personOnly && playerArmyFor(n.id);
-    if (n.sceneArmy || (mapId === 'nangya' && fieldArmy)) {
-      for (const offset of [-.45,.45]) {
-        drawAmbient({x:n.x+offset,y:n.y-.2,archetype:'guard',_dir:dir,_walkFrame:frame},false);
-      }
+    const enemyArmy = !hidden && !n.personOnly && rd.kind === 'enemy' &&
+      GameState.npcStatus[n.id] !== 'recruited' && rd.troop > 0;
+    const scriptedFieldArmy = n.labelFromArmy && armyFor(n.id)?.troop > 0;
+    if (n.sceneArmy || fieldArmy?.troop > 0 || enemyArmy || scriptedFieldArmy) {
+      drawArmyEscort(n,dir,frame,attackBumpOffset(n.id));
     }
     const drawn=FieldAssets.sprite(ctx,spec.key,x,y,dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy);
     if (!drawn) {
@@ -1077,6 +1090,8 @@ const MapView = (function () {
     const spriteY=y-attackBumpOffset(id);
     const key=id==='gwanwoo' ? 'hero_gwanwoo' : 'hero_jangbi';
     const frame=hero._walkFrame || 0;
+    const army = GameState.army;
+    if (army?.troop > 0) drawArmyEscort(hero,hero.dir,frame,attackBumpOffset(id));
     const spec = ROSTER[id]?.sprite;
     const drawn = spec?.directional
       ? FieldAssets.sprite(ctx,spec.key,x,spriteY,hero.dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy)
@@ -1091,7 +1106,6 @@ const MapView = (function () {
     }
     // Named hero marker stays subtle: unique color/weapon should do most of the work.
     // 출정 중(군세 편성 완료)에는 적 군세와 같은 형식으로 [병력/무력/지력]을 함께 표기한다.
-    const army = GameState.army;
     if (army) {
       const deputy = army.deputy ? ROSTER[army.deputy] : null;
       const jiryeok = gradeFor(deputy ? deputy.stats.int : 0, JIRYEOK_GRADES);
