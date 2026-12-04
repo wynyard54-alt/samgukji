@@ -5494,7 +5494,11 @@ function restoreSavedWarTurn(turn) {
       MapView.addNpc(id, pos);
     }
     warRoundActive = true;
-    warOrder = turn.order;
+    warOrder = [...turn.order];
+    if (isNangyaBattle()) {
+      ensureNangyaAlly();
+      if (MapView.npcPos('jangpae') && !warOrder.includes('jangpae')) warOrder.push('jangpae');
+    }
     warIndex = turn.index;
     activateWarUnit({ preserveAp:true });
   } else {

@@ -1,3 +1,4 @@
+const HABI_JINDEUNG_SPRITE = {key:'npc_scholar',fw:96,fh:96,sx:.67,sy:.70};
 const HABI_RETURNING_OFFICERS = ['songheon', 'wisok'];
 const HABI_LOCAL_OFFICERS = ['jingyu', 'jindeung'];
 const HABI_EDICT = {x:28,y:6};
@@ -143,7 +144,7 @@ function placeHabiChenFamily() {
   });
   MapView.addNpc('jindeung',{
     x:24,y:10,fixed:true,personOnly:true,discoverable:true,discoveryRange:1,appearWithin:4,
-    sprite:{key:'npc_scholar',fw:96,fh:96,sx:.67,sy:.70},
+    sprite:HABI_JINDEUNG_SPRITE,
     discoveryText:'저잣거리에서 상인들과 이야기를 나누던 젊은 선비가 진규의 아들 진등이라고 밝혔다.',
   });
 }
@@ -170,7 +171,7 @@ function interactHabiEpisode(id, context) {
     return;
   }
   if (id === 'habi_resident' && HABI_AFTER_SOPAE.includes(phase)) {
-    Dialogue.show(bogyangLines(['주민','서쪽 수문엔 물길을 살피는 선비가 있고, 남서쪽 담장집 부근엔 낭야에서 온 젊은이가 있더군요.']));
+    Dialogue.show(bogyangLines(['주민','서쪽 수문엔 물길을 살피는 선비가 있고, 남서쪽 담장집으로 가는 돌다리 북쪽엔 낭야에서 온 젊은이가 있더군요.']));
     return;
   }
   if (phase === 'chase') {
@@ -681,7 +682,7 @@ function placeHabiAfterSopae() {
   addHabiStoryPerson('habi_resident',23,8);
   for (const [id,x,y,discoveryText] of [
     ['eomjun',8,9,'서쪽 수문에서 물길을 살피던 선비가 자신을 엄준이라고 밝혔다.'],
-    ['wangsang',14,14,'남서쪽 담장집 앞에서 낭야 출신의 젊은 왕상을 만났다.'],
+    ['wangsang',16,11,'남서쪽 담장집으로 가는 돌다리 북쪽에서 낭야 출신의 젊은 왕상을 만났다.'],
   ]) {
     if (['dead','fled','resolved'].includes(GameState.npcStatus[id])) continue;
     MapView.addNpc(id,{x,y,personOnly:true,fixed:true,discoverable:true,appearWithin:4,discoveryRange:1,
@@ -789,11 +790,17 @@ function restoreNangyaArmies() {
   for (const [id,army] of Object.entries(NANGYA_ORIGINAL_ARMIES)) Object.assign(ROSTER[id],army);
 }
 
+function ensureNangyaAlly() {
+  if (GameState.allyArmy?.commanderId !== 'jangpae' || GameState.allyArmy.troop <= 0) return;
+  MapView.addNpc('jangpae');
+}
+
 function loadNangyaBattle() {
   MapView.load('nangya',{
     onInteract:interactNPC,onAllyEngage:handleAllyEngage,
     onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
   });
+  ensureNangyaAlly();
 }
 
 const NANGYA_FIRST_CLASH = bogyangLines(

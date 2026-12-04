@@ -981,7 +981,8 @@ function loadJangryoSopae() {
 }
 
 function addHabiStoryPerson(id,x,y) {
-  MapView.addNpc(id,{x,y,label:ROSTER[id].name,personOnly:true,fixed:true});
+  MapView.addNpc(id,{x,y,label:ROSTER[id].name,personOnly:true,fixed:true,
+    sprite:id === 'jindeung' ? HABI_JINDEUNG_SPRITE : undefined});
 }
 
 function setJangryoSopaePhase(phase) {
