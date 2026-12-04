@@ -842,7 +842,7 @@ async function startNangyaCouncil() {
   }
   MapView.lockMovement(true);
   updateHUD();
-  const enthronement = 'assets/illust/wonsul_enthronement.jpg';
+  const enthronement = 'assets/illust/wonsul_enthronement.jpg?v=2';
   await bogyangTalk([
     ...bogyangLines(
       ['원술','한나라의 운수는 이미 다하였다! 내게 전국옥새가 있으니 어찌 하늘의 뜻을 거역하겠느냐!'],
