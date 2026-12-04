@@ -798,7 +798,7 @@ function ensureNangyaAlly() {
 function loadNangyaBattle() {
   MapView.load('nangya',{
     onInteract:interactNPC,onAllyEngage:handleAllyEngage,
-    onApSpent:updateHUD,onApBlocked,onStep:renderMinimap,
+    onApSpent:updateHUD,onApBlocked,onStep:checkNangyaApproach,
   });
   ensureNangyaAlly();
 }
@@ -808,6 +808,29 @@ const NANGYA_FIRST_CLASH = bogyangLines(
   ['장패','원술 따위가 무슨 황제란 말이냐! 감히 우리 태산군의 땅을 넘보다니!'],
   ['장료','적의 수가 많다고 두려워할 것 없다! 장패 장군, 함께 적을 물리칩시다!'],
 );
+
+function checkNangyaApproach() {
+  renderMinimap();
+  if (!warRoundActive || GameState.flags.nangyaFirstClash || habiSceneBusy || warUiBusy()) return;
+  const scouts = playerArmies().filter(army=>army.troop > 0);
+  const near = scouts.some(army=>Object.keys(NANGYA_TROOPS).some(id=>
+    tileDist(mapPosOf(army.commanderId),MapView.npcPos(id)) <= 4));
+  if (!near) return;
+  GameState.flags.nangyaFirstClash = true;
+  MapView.lockMovement(true);
+  Dialogue.show(NANGYA_FIRST_CLASH,()=>MapView.lockMovement(false));
+}
+
+function runNangyaEnemyTurn(id, done) {
+  const flags = GameState.flags;
+  if (!flags.nangyaFirstClash) { done(false); return; }
+  if (id === 'noebak' && !flags.nangyaRearGuardWaited) {
+    flags.nangyaRearGuardWaited = true;
+    done(false);
+    return;
+  }
+  MapView.runAiTurn(done,[id],WAR_AI_MOVE_BUDGET);
+}
 
 async function startNangyaCouncil() {
   if (stage !== 'jangryo_habi_taken' ||

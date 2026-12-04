@@ -1125,7 +1125,7 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
       {id:'ipung',x:11,y:15},
       {id:'yanggang',x:24,y:15},
       {id:'akchwi',x:16,y:19},
-      {id:'noebak',x:19,y:17},
+      {id:'noebak',x:19,y:21},
     ],
   };
 }

@@ -2118,7 +2118,7 @@ function handleEnemyInitiatedEngagement(id, budget) {
   // 육탄전이라 실제로 붙어 있을 때만 신청할 수 있어야 한다 - 플레이어가
   // 직접 메뉴를 여는 openWarCommandMenu와 같은 조건(inAttackRange range 1)
   // 이다. 안 붙어 있으면 신청 자체를 굴리지 않고 바로 원거리 자동전투로.
-  if (!inAttackRange(mapPosOf(ctx.commanderId), mapPosOf(id), 1)) {
+  if ((isNangyaBattle() && id === 'noebak') || !inAttackRange(mapPosOf(ctx.commanderId), mapPosOf(id), 1)) {
     handleAllyEngage(activeCommanderId, id, budget);
     return;
   }
@@ -3338,6 +3338,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
       })();
     };
     if (stage === 'bogyang') runBogyangUnitTurn(id, next);
+    else if (isNangyaBattle()) runNangyaEnemyTurn(id, next);
     else MapView.runAiTurn(next, [id], WAR_AI_MOVE_BUDGET);
   }
 }
