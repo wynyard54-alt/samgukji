@@ -485,8 +485,7 @@ const STORY = {
     {speaker:'조조',text:'유비에게 밀서를 보내라. 함께 여포를 도모하자고 전하라.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'pact',holdMs:4100},
     {speaker:'내레이션',text:'그러나 조조와 유비가 손을 잡았다는 사실이 하비의 여포에게 알려졌다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery'},
     {speaker:'여포',text:'함께 원술을 물리친 게 얼마 전인데, 조조와 유비가 이제 나를 도모한다고?!',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold'},
-    {speaker:'내레이션',text:'도겸에게 서주를 물려받은 유비는 여포에게 하비를 빼앗겼고, 이제 소패에 머물고 있었다. 원술을 치던 동맹은 승리와 함께 흩어졌다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold'},
-    {speaker:'내레이션',text:'군웅은 힘을 키우기 위해 손을 잡고, 이해가 어긋나면 다시 갈라졌다. 조조·유비·여포의 이해가 맞부딪히는 서주에 다시 전운이 감돌았다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold',holdMs:7200},
+    {speaker:'내레이션',text:'어제의 동맹이 오늘의 적이 되는 시대, 서주에 다시 전운이 감돌았다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'discovery_hold',holdMs:7200},
   ],
 
   habi_sopae_victory: [

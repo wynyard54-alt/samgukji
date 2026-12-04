@@ -78,6 +78,10 @@ const CoalitionMap = (() => {
     landmark('소패',sopae);
     landmark('수춘',sujun);
     const pieces = [];
+    const campaignLink = (d,color,attrs = {}) => add('path',{
+      d,fill:'none',stroke:color,'stroke-width':1.7,...attrs,
+    },markers);
+    const pactRoute = 'M621 284 Q660 260 696 266';
     const addPiece = (faction,name,route,opts = {}) => {
       pieces.push({...token(faction,name,route,true,!!opts.left),...opts});
     };
@@ -102,7 +106,11 @@ const CoalitionMap = (() => {
       for (const [faction,city,start] of [
         ['jojo','heochang',[68.2,40.5]],['sunce','geoneop',[72.5,44.8]],
         ['yeopo','habi',[72.2,41.5]],['yubi','sopae',[69.1,40.6]],
-      ]) addPiece(faction,WORLDMAP_FACTION_NAMES[faction],[start,point(city)],{left:faction==='jojo'});
+      ]) {
+        const alliance = add('line',{x1:sujun[0]*10,y1:sujun[1]*7.5,stroke:'#f3d89b',
+          'stroke-width':1.3,'stroke-dasharray':'4 3'},markers);
+        addPiece(faction,WORLDMAP_FACTION_NAMES[faction],[start,point(city)],{left:faction==='jojo',alliance});
+      }
     } else if (beat === 'north') {
       const north = point('bukpyeong');
       landmark('북평',north);
@@ -114,19 +122,21 @@ const CoalitionMap = (() => {
       const capital = point('heochang');
       landmark('허도',capital);
       addPiece('jojo','조조',[capital,capital],{left:true});
-      addPiece('jojo','사자',[capital,[65.7,36.8],[69.3,36.0]]);
+      const pact = campaignLink(pactRoute,'#f3d89b',{pathLength:1,'stroke-dasharray':1});
+      addPiece('jojo','사자',[capital,[65.7,36.8],[69.3,36.0]],{pact});
       addPiece('yubi','유비',[[70.1,34.5],[70.1,34.5]]);
       addPiece('yeopo','여포',[[73.8,37.7],[73.8,37.7]]);
     } else if (beat === 'discovery') {
       const capital = point('heochang');
       landmark('허도',capital);
-      add('path',{d:'M621 284 Q649 266 666 270 M674 269 Q686 267 698 266',
-        fill:'none',stroke:'#ecd28f','stroke-width':1.3,'stroke-dasharray':'4 3'},markers);
+      campaignLink(pactRoute,'#f3d89b');
+      const tension = campaignLink('M701 269 L711 273 M720 277 L729 281','#ff9970',
+        {'stroke-dasharray':'3 2'});
       addPiece('jojo','조조',[capital,capital],{left:true});
       addPiece('yubi','유비',[[69.5,34.5],[69.5,34.5]],{left:true});
       const alarm = add('circle',{cx:home[0]*10,cy:home[1]*7.5,r:12,fill:'none',
         stroke:'#ff9970','stroke-width':2},markers);
-      addPiece('yeopo','여포',[home,home],{alarm});
+      addPiece('yeopo','여포',[home,home],{alarm,tension});
     }
     return pieces;
   }
@@ -179,11 +189,18 @@ const CoalitionMap = (() => {
     const duration = beat === 3 || nangyaBeat?.endsWith('_hold') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : nangyaBeat ? 2350 : 1650;
     function update(now) {
       const t = duration ? Math.min(1,(now-startTime)/duration) : 1;
-      for (const {group,route,flag,turncoat,rout,alarm} of actors) {
+      for (const {group,route,flag,turncoat,rout,alarm,alliance,pact,tension} of actors) {
         const progress = t*t*(3-2*t)*(route.length-1);
         const index = Math.min(route.length-2,Math.floor(progress));
         const [x,y] = route[index].map((value,axis) => value+(route[index+1][axis]-value)*(progress-index));
         group.setAttribute('transform',`translate(${x*10} ${y*7.5})`);
+        if (alliance) {
+          alliance.setAttribute('x2',x*10);
+          alliance.setAttribute('y2',y*7.5);
+          alliance.setAttribute('opacity',Math.max(0,1-t*1.7));
+        }
+        if (pact) pact.setAttribute('stroke-dashoffset',1-t);
+        if (tension) tension.setAttribute('opacity',Math.min(1,t*2));
         if (turncoat && t >= .26) flag.setAttribute('fill','#fff');
         if (rout && t >= .48) group.style.opacity = Math.max(0,(1-t)/.52);
         if (alarm) {
