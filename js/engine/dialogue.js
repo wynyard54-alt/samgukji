@@ -72,7 +72,8 @@ const CoalitionMap = (() => {
 
   function epilogueMarches(beat) {
     const home = point('habi'), sopae = point('sopae'), sujun = point('sujun');
-    const blockade = [69.9,38.0], camp = [71.1,40.5];
+    const blockade = [70.9,38.8], retreatFrom = [73.9,37.1];
+    const camp = [71.1,40.5];
     landmark('하비',home);
     landmark('소패',sopae);
     landmark('수춘',sujun);
@@ -92,10 +93,11 @@ const CoalitionMap = (() => {
         }
       }
       addPiece('yeopo','여포군',[home,home]);
-    } else if (beat === 'retreat') {
-      addPiece('yubi','관우',[sopae,blockade],{left:true});
-      addPiece('wonsul','원술군',[camp,[68.8,39.1],[68.0,41.4],sujun]);
-      addPiece('yeopo','여포군',[home,[73.8,39.8]]);
+    } else if (beat === 'blockade' || beat === 'retreat') {
+      landmark('서주 방면',retreatFrom);
+      addPiece('yubi','관우',beat === 'blockade' ? [sopae,[70.1,37.0],blockade] : [blockade,blockade],{left:true});
+      addPiece('wonsul','원술군',beat === 'blockade'
+        ? [retreatFrom,retreatFrom] : [retreatFrom,[71.5,38.6],[71.6,40.3],sujun]);
     } else if (beat === 'dispersal') {
       for (const [faction,city,start] of [
         ['jojo','heochang',[68.2,40.5]],['sunce','geoneop',[72.5,44.8]],
@@ -115,12 +117,16 @@ const CoalitionMap = (() => {
       addPiece('jojo','사자',[capital,[65.7,36.8],[69.3,36.0]]);
       addPiece('yubi','유비',[[70.1,34.5],[70.1,34.5]]);
       addPiece('yeopo','여포',[[73.8,37.7],[73.8,37.7]]);
-    } else {
+    } else if (beat === 'discovery') {
       const capital = point('heochang');
       landmark('허도',capital);
+      add('path',{d:'M621 284 Q649 266 666 270 M674 269 Q686 267 698 266',
+        fill:'none',stroke:'#ecd28f','stroke-width':1.3,'stroke-dasharray':'4 3'},markers);
       addPiece('jojo','조조',[capital,capital],{left:true});
       addPiece('yubi','유비',[[69.5,34.5],[69.5,34.5]],{left:true});
-      addPiece('yeopo','여포',[home,[72.7,36.3],[70.9,35.9]]);
+      const alarm = add('circle',{cx:home[0]*10,cy:home[1]*7.5,r:12,fill:'none',
+        stroke:'#ff9970','stroke-width':2},markers);
+      addPiece('yeopo','여포',[home,home],{alarm});
     }
     return pieces;
   }
@@ -173,13 +179,17 @@ const CoalitionMap = (() => {
     const duration = beat === 3 || nangyaBeat?.endsWith('_hold') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : nangyaBeat ? 2350 : 1650;
     function update(now) {
       const t = duration ? Math.min(1,(now-startTime)/duration) : 1;
-      for (const {group,route,flag,turncoat,rout} of actors) {
+      for (const {group,route,flag,turncoat,rout,alarm} of actors) {
         const progress = t*t*(3-2*t)*(route.length-1);
         const index = Math.min(route.length-2,Math.floor(progress));
         const [x,y] = route[index].map((value,axis) => value+(route[index+1][axis]-value)*(progress-index));
         group.setAttribute('transform',`translate(${x*10} ${y*7.5})`);
         if (turncoat && t >= .26) flag.setAttribute('fill','#fff');
         if (rout && t >= .48) group.style.opacity = Math.max(0,(1-t)/.52);
+        if (alarm) {
+          alarm.setAttribute('r',9+5*Math.sin(t*Math.PI*2)**2);
+          alarm.setAttribute('opacity',.55+.4*Math.sin(t*Math.PI*2)**2);
+        }
       }
       if (t < 1) frame = requestAnimationFrame(update);
     }
