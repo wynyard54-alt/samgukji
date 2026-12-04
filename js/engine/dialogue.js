@@ -1,13 +1,19 @@
 const RenewalPortraits = (() => {
   const ids = {
-    관우:'gwanwoo', 장비:'jangbi', 장료:'jangryo', 유비:'yubi',
+    관우:'gwanwoo', 장료:'jangryo', 장합:'janghap', 감녕:'gamnyeong', 조운:'jowoon', 주태:'jutae',
+    장비:'jangbi', 유비:'yubi',
     여포:'yeopo', 고순:'gosun', 진궁:'jingung', 이숙:'isuk',
     공손찬:'gongsonchan', 원소:'wonso', 손견:'songyeon',
+    곽가:'gwakga', 순욱:'sunuk', 원술:'wonsul', 손책:'sonchaek',
     조조:'jojo', 화웅:'hwaung', 도겸:'dogyeom',
     미축:'michuk', 동탁:'dongtak', 허저:'heojeo', 마대:'madae',
   };
   function url(id) {
-    const revision = id === 'yeopo' || id === 'jangryo' ? '?v=3' : '';
+    const revisions = {
+      yeopo:5, jojo:3, jangryo:3, janghap:2, gamnyeong:2, jowoon:2, jutae:2,
+      gwakga:2, sunuk:2, wonsul:2, sonchaek:2,
+    };
+    const revision = revisions[id] ? `?v=${revisions[id]}` : '';
     return Object.values(ids).includes(id) ? `assets/ui/renewal/portraits/${id}.webp${revision}` : '';
   }
   function set(img, id) {
@@ -17,7 +23,7 @@ const RenewalPortraits = (() => {
     if (!src) img.removeAttribute('src');
     return !!src;
   }
-  return {url,set,forSpeaker:(img,name) => set(img,ids[name])};
+  return {url,set,forSpeaker:(img,name) => set(img,ids[name?.trim().replace(/\(\?\)$/, '')])};
 })();
 
 const CoalitionMap = (() => {
@@ -25,6 +31,10 @@ const CoalitionMap = (() => {
   const markers = document.getElementById('coalition-markers');
   const ns = 'http://www.w3.org/2000/svg';
   let frame;
+  const flagColors = {
+    wonsul:'#ff68b0', yubi:'#29ed54', jojo:'#308aff',
+    yeopo:'#282328', wonso:'#ffdf27', gongsonchan:'#ff861e',
+  };
   const armies = [
     ['wonso','nampi',[58,30.8],[57.1,32.5],[54.9,31.8],null],
     ['jojo','bogyang',[63,32.6],[59,35.3],[56,34.8],null],
@@ -64,16 +74,18 @@ const CoalitionMap = (() => {
     const group = add('g',{},markers);
     const marker = compact ? add('g',{transform:'scale(.72)'},group) : group;
     add('ellipse',{cx:0,cy:0,rx:6,ry:2.8,fill:'#705333',stroke:'#edc994'},marker);
-    add('path',{d:'M0 0V-19',stroke:'#f2cf91','stroke-width':1.5},marker);
-    const flag = add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',fill:WORLDMAP_FACTION_COLORS[faction],stroke:'#261e19','stroke-width':.7},marker);
+    const banner = add('g',{},marker);
+    add('path',{d:'M0 0V-19',stroke:'#f2cf91','stroke-width':1.5},banner);
+    const flag = add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',
+      fill:flagColors[faction] || WORLDMAP_FACTION_COLORS[faction],
+      stroke:faction === 'yeopo' ? '#f2cf91' : '#261e19','stroke-width':.7},banner);
     add('text',{x:facingLeft?-3:15,y:-12,'text-anchor':facingLeft?'end':'start'},marker).textContent = name;
-    return {group,route,flag};
+    return {group,route,banner,flag};
   }
 
   function epilogueMarches(beat) {
     const home = point('habi'), sopae = point('sopae'), sujun = point('sujun');
     const blockade = [70.9,38.8], retreatFrom = [73.9,37.1];
-    const camp = [71.1,40.5];
     landmark('하비',home);
     landmark('소패',sopae);
     landmark('수춘',sujun);
@@ -88,13 +100,10 @@ const CoalitionMap = (() => {
     if (beat === 'collapse') {
       landmark('낭야',point('nangya'));
       for (const [,enemy,,,approach] of nangyaFronts) {
-        if (['한섬','양봉'].includes(enemy)) {
-          const joined = [enemy === '한섬' ? 73.6 : 72.0,36.2];
-          addPiece('wonsul',enemy,[approach,joined],{turncoat:true,left:enemy==='양봉'});
-        } else {
-          const campward = [(approach[0]+camp[0])/2,Math.max(approach[1]+1.4,39.4)];
-          addPiece('wonsul',enemy,[approach,campward],{rout:true,left:true});
-        }
+        const turncoat = enemy === '한섬' || enemy === '양봉';
+        addPiece('wonsul',enemy,[approach,approach],{
+          turncoat,rout:!turncoat,left:enemy !== '한섬',
+        });
       }
       addPiece('yeopo','여포군',[home,home]);
     } else if (beat === 'blockade' || beat === 'retreat') {
@@ -189,7 +198,7 @@ const CoalitionMap = (() => {
     const duration = beat === 3 || nangyaBeat?.endsWith('_hold') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : nangyaBeat ? 2350 : 1650;
     function update(now) {
       const t = duration ? Math.min(1,(now-startTime)/duration) : 1;
-      for (const {group,route,flag,turncoat,rout,alarm,alliance,pact,tension} of actors) {
+      for (const {group,route,banner,flag,turncoat,rout,alarm,alliance,pact,tension} of actors) {
         const progress = t*t*(3-2*t)*(route.length-1);
         const index = Math.min(route.length-2,Math.floor(progress));
         const [x,y] = route[index].map((value,axis) => value+(route[index+1][axis]-value)*(progress-index));
@@ -202,7 +211,10 @@ const CoalitionMap = (() => {
         if (pact) pact.setAttribute('stroke-dashoffset',1-t);
         if (tension) tension.setAttribute('opacity',Math.min(1,t*2));
         if (turncoat && t >= .26) flag.setAttribute('fill','#fff');
-        if (rout && t >= .48) group.style.opacity = Math.max(0,(1-t)/.52);
+        if (rout) {
+          const fall = Math.min(1,Math.max(0,(t-.32)/.35));
+          banner.setAttribute('transform',`rotate(${-82*fall*fall})`);
+        }
         if (alarm) {
           alarm.setAttribute('r',9+5*Math.sin(t*Math.PI*2)**2);
           alarm.setAttribute('opacity',.55+.4*Math.sin(t*Math.PI*2)**2);
