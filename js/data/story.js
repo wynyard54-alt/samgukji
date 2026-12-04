@@ -466,6 +466,24 @@ const STORY = {
     {speaker:'위속',text:'소패의 장비가 산적으로 위장하여 저지른 일이라고 합니다.'},
     {speaker:'여포',text:'또 그놈이냐! 장료, 군사를 준비하라! 소패로 간다!'},
   ],
+  nangya_epilogue: [
+    {speaker:'내레이션',text:'한섬과 양봉은 원술군의 깃발을 내리고 여포에게 합류했다. 각지에서 원술의 군세가 무너졌다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'collapse',holdMs:4500},
+    {speaker:'내레이션',text:'관우가 소패에서 나와 퇴로를 끊었다. 원술의 이십만 대군은 크게 패했고, 원술은 남은 병사를 거두어 수춘성으로 물러났다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'retreat',holdMs:5100},
+
+    {speaker:'원술',text:'손책에게 원군을 청하라. 내가 군사를 내준 은혜를 기억한다면 모른 체하지는 못할 것이다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
+    {speaker:'손책',text:'한실의 신하로서 황제를 자칭한 이를 도울 수는 없습니다. 앞으로는 장군의 명도 받들지 않겠습니다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
+    {speaker:'내레이션',text:'결별한 손책에 조조·여포·유비까지 가세했다. 사방에서 공격을 받은 원술은 수춘성마저 잃고, 남은 사람들을 이끌고 회수를 건너 피신했다.',scene:'assets/illust/wonsul_shouchun_fall.jpg'},
+
+    {speaker:'내레이션',text:'원술을 물리친 네 세력은 군사를 거두어 각자의 땅으로 돌아갔다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'dispersal',holdMs:4100},
+    {speaker:'전령',text:'원소가 북쪽의 공손찬을 치려고 군사를 일으켰습니다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'north',holdMs:3900},
+    {speaker:'곽가',text:'원소의 군세가 북쪽으로 향한 지금이 기회입니다. 이 틈에 여포를 치시지요.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'north_hold'},
+    {speaker:'순욱',text:'소패의 유비와 뜻을 맞추십시오. 안팎에서 함께 움직이면 여포도 버티기 어려울 것입니다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'north_hold'},
+    {speaker:'조조',text:'유비에게 밀서를 보내라. 함께 여포를 도모하자고 전하라.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'pact',holdMs:4100},
+    {speaker:'내레이션',text:'그러나 조조와 유비의 밀약은 여포에게 발각되었다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'pact_hold'},
+    {speaker:'여포',text:'조조가 손을 쓰기 전에 내가 먼저 움직이겠다. 소패를 친다!',scene:'assets/illust/worldmap.jpg',nangyaBeat:'sopae',holdMs:4100},
+    {speaker:'내레이션',text:'조조의 밀서, 유비가 지키는 소패, 그곳을 향해 움직이는 여포군. 서주는 다시 격랑 속으로 빠져들었다.',scene:'assets/illust/worldmap.jpg',nangyaBeat:'sopae_hold',holdMs:5200},
+  ],
+
   habi_sopae_victory: [
     {speaker:'여포',text:'고순은 소패를 지키도록 하라! 나머지는 하비로 돌아간다!'},
   ],

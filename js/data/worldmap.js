@@ -181,6 +181,10 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
       timeline.notes.nangya = '장패가 여포군에 합류';
     }
     if (!flags.habiYubiInSopae && flags.habiSopaeCaptured) timeline.notes.sopae = '고순이 소패를 지킴';
+    if (flags.nangyaEpilogueComplete) {
+      timeline.factions.sujun = 'neutral';
+      timeline.notes.sujun = '원술이 수춘성을 잃고 회수를 건넜다';
+    }
     timeline.flag = mapId === 'nangya' ? 'nangya' : stage === 'jangryo_sopae_siege' ? 'sopae' : 'habi';
     return timeline;
   }

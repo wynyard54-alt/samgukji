@@ -65,9 +65,64 @@ const CoalitionMap = (() => {
     const marker = compact ? add('g',{transform:'scale(.72)'},group) : group;
     add('ellipse',{cx:0,cy:0,rx:6,ry:2.8,fill:'#705333',stroke:'#edc994'},marker);
     add('path',{d:'M0 0V-19',stroke:'#f2cf91','stroke-width':1.5},marker);
-    add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',fill:WORLDMAP_FACTION_COLORS[faction],stroke:'#261e19','stroke-width':.7},marker);
+    const flag = add('path',{d:'M0 -19L13 -18L10 -14L13 -10L0 -11Z',fill:WORLDMAP_FACTION_COLORS[faction],stroke:'#261e19','stroke-width':.7},marker);
     add('text',{x:facingLeft?-3:15,y:-12,'text-anchor':facingLeft?'end':'start'},marker).textContent = name;
-    return {group,route};
+    return {group,route,flag};
+  }
+
+  function epilogueMarches(beat) {
+    const home = point('habi'), sopae = point('sopae'), sujun = point('sujun');
+    const blockade = [69.9,38.0], camp = [71.1,40.5];
+    landmark('하비',home);
+    landmark('소패',sopae);
+    landmark('수춘',sujun);
+    const pieces = [];
+    const addPiece = (faction,name,route,opts = {}) => {
+      pieces.push({...token(faction,name,route,true,!!opts.left),...opts});
+    };
+    if (beat === 'collapse') {
+      landmark('낭야',point('nangya'));
+      for (const [,enemy,,,approach] of nangyaFronts) {
+        if (['한섬','양봉'].includes(enemy)) {
+          const joined = [enemy === '한섬' ? 73.6 : 72.0,36.2];
+          addPiece('wonsul',enemy,[approach,joined],{turncoat:true,left:enemy==='양봉'});
+        } else {
+          const campward = [(approach[0]+camp[0])/2,Math.max(approach[1]+1.4,39.4)];
+          addPiece('wonsul',enemy,[approach,campward],{rout:true,left:true});
+        }
+      }
+      addPiece('yeopo','여포군',[home,home]);
+    } else if (beat === 'retreat') {
+      addPiece('yubi','관우',[sopae,blockade],{left:true});
+      addPiece('wonsul','원술군',[camp,[68.8,39.1],[68.0,41.4],sujun]);
+      addPiece('yeopo','여포군',[home,[73.8,39.8]]);
+    } else if (beat === 'dispersal') {
+      for (const [faction,city,start] of [
+        ['jojo','heochang',[68.2,40.5]],['sunce','geoneop',[72.5,44.8]],
+        ['yeopo','habi',[72.2,41.5]],['yubi','sopae',[69.1,40.6]],
+      ]) addPiece(faction,WORLDMAP_FACTION_NAMES[faction],[start,point(city)],{left:faction==='jojo'});
+    } else if (beat === 'north') {
+      const north = point('bukpyeong');
+      landmark('북평',north);
+      landmark('허도',point('heochang'));
+      addPiece('wonso','원소',[point('nampi'),[75.1,14.6],[78.5,10.8]],{left:true});
+      addPiece('gongsonchan','공손찬',[north,north]);
+      addPiece('jojo','조조',[point('heochang'),point('heochang')]);
+    } else if (beat === 'pact') {
+      const capital = point('heochang');
+      landmark('허도',capital);
+      addPiece('jojo','조조',[capital,capital],{left:true});
+      addPiece('jojo','사자',[capital,[65.7,36.8],[69.3,36.0]]);
+      addPiece('yubi','유비',[[70.1,34.5],[70.1,34.5]]);
+      addPiece('yeopo','여포',[[73.8,37.7],[73.8,37.7]]);
+    } else {
+      const capital = point('heochang');
+      landmark('허도',capital);
+      addPiece('jojo','조조',[capital,capital],{left:true});
+      addPiece('yubi','유비',[[69.5,34.5],[69.5,34.5]],{left:true});
+      addPiece('yeopo','여포',[home,[72.7,36.3],[70.9,35.9]]);
+    }
+    return pieces;
   }
 
   function show(beat, nangyaBeat) {
@@ -75,10 +130,15 @@ const CoalitionMap = (() => {
     map.toggleAttribute('hidden', beat == null && !nangyaBeat);
     markers.replaceChildren();
     if (beat == null && !nangyaBeat) return;
-    map.setAttribute('viewBox',nangyaBeat ? '606 194 258 154' : '390 66 420 294');
+    const march = nangyaBeat?.replace(/_hold$/,'');
+    const viewBox = march === 'north' ? '550 50 320 290'
+      : nangyaBeat ? '585 194 279 171' : '390 66 420 294';
+    map.setAttribute('viewBox',viewBox);
     map.classList.toggle('nangya-campaign',!!nangyaBeat);
     const actors = [];
-    if (nangyaBeat) {
+    if (nangyaBeat && !['invasion','defense'].includes(nangyaBeat)) {
+      actors.push(...epilogueMarches(march));
+    } else if (nangyaBeat) {
       const sujun = point('sujun');
       const habi = point('habi');
       landmark('수춘',sujun);
@@ -110,14 +170,16 @@ const CoalitionMap = (() => {
       }
     }
     const startTime = performance.now();
-    const duration = beat === 3 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : nangyaBeat ? 2350 : 1650;
+    const duration = beat === 3 || nangyaBeat?.endsWith('_hold') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : nangyaBeat ? 2350 : 1650;
     function update(now) {
       const t = duration ? Math.min(1,(now-startTime)/duration) : 1;
-      for (const {group,route} of actors) {
+      for (const {group,route,flag,turncoat,rout} of actors) {
         const progress = t*t*(3-2*t)*(route.length-1);
         const index = Math.min(route.length-2,Math.floor(progress));
         const [x,y] = route[index].map((value,axis) => value+(route[index+1][axis]-value)*(progress-index));
         group.setAttribute('transform',`translate(${x*10} ${y*7.5})`);
+        if (turncoat && t >= .26) flag.setAttribute('fill','#fff');
+        if (rout && t >= .48) group.style.opacity = Math.max(0,(1-t)/.52);
       }
       if (t < 1) frame = requestAnimationFrame(update);
     }

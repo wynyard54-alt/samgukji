@@ -994,7 +994,9 @@ function finishNangyaBattle() {
     ['장패','하하하! 장료 장군, 우리가 낭야를 지켜냈소!'],
     ['장료','다른 전선의 승전 소식도 곧 들려오겠군요. 주공께 돌아갑시다!'],
     ['내레이션','[낭야전투 승리]'],
-  ),()=>{
+  ),async ()=>{
+    await bogyangTalk(STORY.nangya_epilogue);
+    GameState.flags.nangyaEpilogueComplete = true;
     dissolveArmy('army');
     dissolveArmy('allyArmy');
     restoreNangyaArmies();
