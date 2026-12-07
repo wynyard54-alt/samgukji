@@ -2,7 +2,7 @@ const RenewalPortraits = (() => {
   const ids = {
     관우:'gwanwoo', 장료:'jangryo', 장합:'janghap', 감녕:'gamnyeong', 조운:'jowoon', 주태:'jutae',
     장비:'jangbi', 유비:'yubi',
-    여포:'yeopo', 고순:'gosun', 진궁:'jingung', 이숙:'isuk',
+    여포:'yeopo', 고순:'gosun', 장패:'jangpae', 송헌:'songheon', 진궁:'jingung', 이숙:'isuk',
     공손찬:'gongsonchan', 원소:'wonso', 손견:'songyeon',
     곽가:'gwakga', 순욱:'sunuk', 원술:'wonsul', 손책:'sonchaek',
     조조:'jojo', 화웅:'hwaung', 도겸:'dogyeom',
@@ -10,7 +10,7 @@ const RenewalPortraits = (() => {
   };
   function url(id) {
     const revisions = {
-      yeopo:5, jojo:3, jangryo:3, janghap:2, gamnyeong:2, jowoon:2, jutae:2,
+      yeopo:5, gosun:2, jangpae:2, jojo:3, jangryo:3, janghap:2, gamnyeong:2, jowoon:2, jutae:2,
       gwakga:2, sunuk:2, wonsul:2, sonchaek:2,
     };
     const revision = revisions[id] ? `?v=${revisions[id]}` : '';

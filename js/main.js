@@ -1337,7 +1337,7 @@ function playerArmyFor(id) { return playerArmies().find(army => army.commanderId
 // 만들 때는 항상 이 함수를 거쳐야 한다 - 안 그러면 병력이 군세 객체 안에
 // 갇힌 채 조용히 사라진다(예: 예전엔 호로관을 평정한 뒤 관우군에 남은
 // 병력이 챕터1 엔딩까지 계속 방치되다 사라졌다).
-function dissolveArmy(field, slots = GameState) {
+function dissolveArmy(field, slots = GameState, {refund:refundResources = true} = {}) {
   const army = slots[field];
   if (!army) return;
   const refund = { troop: army.troop, rice: army.rice };
@@ -1345,7 +1345,7 @@ function dissolveArmy(field, slots = GameState) {
   // 줄었으면 남은 병력 수만큼만(활/군마도 병사와 1:1로 같이 소모되므로).
   if (army.unitType === 'archer') refund.bow = army.troop;
   else if (army.unitType === 'cavalry') refund.horse = army.troop;
-  GameState.addResource(refund);
+  if (refundResources) GameState.addResource(refund);
   for (const id of [army.commanderId, army.deputy].filter(Boolean)) {
     StatusEffects.clearArmyStatus(id);
     StatusEffects.unlinkChain(id);
