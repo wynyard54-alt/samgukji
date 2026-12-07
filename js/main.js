@@ -1142,11 +1142,25 @@ function fixedHitDamage(troops, grade, morale, defenderOnGate) {
 }
 
 // 교전이 시작되면(첫 [전투] 또는 [책략]) 그 시점 병력·등급·사기로 이번
-// 교전 내내 쓸 고정 피해량을 잠가둔다(GameState.warLocks[id]) - 이후 몇
+// 교전 내내 쓸 고정 피해량을 잠가둔다(GameState.warLocks) - 이후 몇
 // 번을 더 때리든 이 값을 그대로 쓴다. 병력이 줄어들 때마다 다시 계산하면
 // 대등한 싸움이 영영 안 끝나는 예전 산식의 문제가 그대로 재현되기 때문이다.
+function warLockKey(id, commanderId) {
+  if (isNangyaBattle() || (stage === 'bogyang' && commanderId !== GameState.mainHero)) {
+    return `${id}:${commanderId}`;
+  }
+  return id;
+}
+
+function clearEnemyWarLocks(id) {
+  delete GameState.warLocks[id];
+  for (const key of Object.keys(GameState.warLocks)) {
+    if (key.startsWith(`${id}:`)) delete GameState.warLocks[key];
+  }
+}
+
 function getWarLock(id, ctx, enemyMoraleOverride) {
-  const key = stage === 'bogyang' && ctx.commanderId !== GameState.mainHero ? id + ':' + ctx.commanderId : id;
+  const key = warLockKey(id, ctx.commanderId);
   let lock = GameState.warLocks[key];
   if (lock) return lock;
   const rd = ROSTER[id];
@@ -1303,7 +1317,7 @@ function castGenericStrategy(id, ctx, deputy) {
   const roll = Math.random() * 100;
   if (roll < chance) {
     Dialogue.show([{ speaker: deputy.name, text: '계책이 통했습니다! 적진이 크게 흔들리고 있습니다.' }], () => {
-      const hadLock = !!GameState.warLocks[id];
+      const hadLock = !!GameState.warLocks[warLockKey(id, ctx.commanderId)];
       const lock = getWarLock(id, ctx, hadLock ? undefined : 70);
       if (hadLock) lock.enemyHit = Math.max(1, Math.round(lock.enemyHit * 0.7));
       toast(`${rd.name}의 다음 공격력이 크게 약해졌다.`);
@@ -2272,7 +2286,7 @@ function resolveArmyBattle(id, opts) {
   if (opts.silent) {
     if (enemyDown) {
       MapView.removeNpc(id);
-      delete GameState.warLocks[id];
+      clearEnemyWarLocks(id);
       StatusEffects.clearArmyStatus(id);
       StatusEffects.unlinkChain(id);
     }
@@ -2293,7 +2307,8 @@ function resolveArmyBattle(id, opts) {
       onComplete({ concluded: false });
       return;
     }
-    delete GameState.warLocks[id];
+    if (enemyDown) clearEnemyWarLocks(id);
+    else delete GameState.warLocks[warLockKey(id, playerKey)];
     delete rd._duelOfferRolled; // 전투가 끝났으니 나중에 다시 마주치면(기령처럼) 일기토 신청 여부를 새로 굴린다
     StatusEffects.clearArmyStatus(id);
     StatusEffects.unlinkChain(id);
@@ -2402,7 +2417,7 @@ function captureCommander(id, afterCb) {
     // 남고 병력도 그대로지만, 이후 [전투]/일기토 계산에는 책사의 무력이
     // 대신 쓰여(대개 훨씬 낮다) 사실상 와해 수준으로 약해진다.
     rd.commanderCaptured = true;
-    delete GameState.warLocks[id]; // 지휘관 교체로 다음 교전 피해량을 새로 계산해야 한다
+    clearEnemyWarLocks(id); // 지휘관 교체로 다음 교전 피해량을 새로 계산해야 한다
     Dialogue.show([
       { speaker: '내레이션', text: `압도적인 실력차로 ${rd.name}을(를) 사로잡았다! 이번 전쟁이 끝나면 등용을 제안할 수 있을 것이다.` },
       { speaker: '내레이션', text: `지휘관을 잃은 ${rd.name}의 군세는 책사 ${advisor.name}이(가) 겨우 수습했지만, 사기가 크게 꺾여 오래 버티지 못할 것이다.` },
@@ -2465,7 +2480,7 @@ function onFreeBattleEnd(id, result, afterCb, persistHp) {
       // 이후 [전투] 피해 계산에 그대로 반영된다(fixedHitDamage의 사기 보정).
       StatusEffects.drainMorale(id, 10);
       if (stage === 'changan') (GameState.flags.changanEnemyMorale ??= {})[id] = rd.morale;
-      delete GameState.warLocks[id]; // 사기가 바뀌었으니 다음 교전 피해량을 새로 계산해야 한다
+      clearEnemyWarLocks(id); // 사기가 바뀌었으니 다음 교전 피해량을 새로 계산해야 한다
       Dialogue.show([{ speaker: '내레이션', text: `${rd.name}이(가) 밀려 진영으로 물러났다! 군세의 사기가 크게 떨어졌다.` }], () => {
         toast(`${rd.name}의 군세 사기가 떨어졌다(${rd.morale}). [전투]로 몰아붙이자.`);
         if (afterCb) afterCb();
