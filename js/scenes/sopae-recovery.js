@@ -19,7 +19,7 @@ const SOPAE_PASS_SCRIPTED_BREACH_HIT = 1000;
 const SOPAE_PASS_BREACH = SOPAE_PASS_ROCKS[3];
 const SOPAE_PASS_WONSUL = 'sopae_pass_wonsul';
 const SOPAE_PASS_GIRYEONG = 'sopae_pass_giryeong';
-const SOPAE_PASS_MIBANG = {x:7,y:10};
+const SOPAE_PASS_MIBANG = {x:7,y:8};
 
 let sopaeRecoveryBusy = false;
 
@@ -378,8 +378,8 @@ async function departSopaePass() {
   }
   stage = 'warmap';
   loadSopaePass({intro:true});
-  MapView.setPlayerPos(17,12,'left');
-  MapView.addNpc('mibang',{x:6,y:12});
+  MapView.setPlayerPos(17,10,'left');
+  MapView.addNpc('mibang',{x:6,y:10});
   MapView.lockMovement(true);
   updateHUD();
   await bogyangPan(12,10);
@@ -395,8 +395,8 @@ async function departSopaePass() {
   await bogyangPan(12,11);
   await rollSopaePassRocks();
   await Promise.all([
-    habiWalk('mibang',[{x:6,y:11},{x:7,y:11},SOPAE_PASS_MIBANG],180),
-    sopaeRecoveryWalkPlayer([{x:16,y:12},{x:16,y:11},{x:15,y:11}]),
+    habiWalk('mibang',[{x:6,y:9},{x:7,y:9},SOPAE_PASS_MIBANG],180),
+    sopaeRecoveryWalkPlayer([{x:16,y:10},{x:16,y:9},{x:15,y:9}]),
   ]);
   await bogyangTalk(bogyangLines(
     ['관우','역적 원술! 아직도 목숨을 부지할 수 있을 줄 알았느냐!'],

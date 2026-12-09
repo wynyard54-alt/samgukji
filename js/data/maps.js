@@ -1174,7 +1174,7 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
   rectFill(tiles,6,8,17,12,0);
   MAPS.sopae_pass = {
     name:'소패 남쪽 협곡', width:24, height:20, tiles, npcs:[],
-    playerStart:{x:16,y:11}, camera:{viewportW:800,viewportH:440},
+    playerStart:{x:15,y:9}, camera:{viewportW:800,viewportH:440},
     backgroundKey:'sopaePass', apMovement:true, aiPathfinding:'shortest',
   };
 }
