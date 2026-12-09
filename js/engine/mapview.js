@@ -453,6 +453,8 @@ const MapView = (function () {
   function isWalkable(x, y) {
     if (!map || x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const tile = map.tiles[Math.round(y)] && map.tiles[Math.round(y)][Math.round(x)];
+    const rock = mapId === 'sopae_pass' && sopaePassRockAt(Math.round(x),Math.round(y));
+    if (rock && sopaePassRockHp(rock)>0) return false;
     if (TILE_BLOCKED[tile]) {
       const tx = Math.round(x), ty = Math.round(y);
       const palisade = mapId === 'nangya' && nangyaPalisadeAt(tx,ty);
@@ -582,6 +584,11 @@ const MapView = (function () {
     for (const prop of map.fieldProps || []) {
       actors.push({type:'prop', y:prop.blocked[3], data:prop});
     }
+    if (mapId === 'sopae_pass') {
+      for (const rock of SOPAE_PASS_ROCKS) {
+        if (sopaePassRockHp(rock)>0) actors.push({type:'sopae-rock',y:rock.y,data:rock});
+      }
+    }
     actors.sort((a,b) => a.y - b.y);
 
     for (const a of actors) {
@@ -589,6 +596,7 @@ const MapView = (function () {
       else if (a.type === 'npc') drawNpc(a.data);
       else if (a.type === 'foreground') drawMapForegroundCrops([a.data]);
       else if (a.type === 'prop') drawFieldProp(a.data);
+      else if (a.type === 'sopae-rock') drawSopaePassRock(ctx,a.data,worldX(a.data.x),worldY(a.data.y),TILE);
       else drawHero(a.data);
     }
 
@@ -1333,6 +1341,8 @@ const MapView = (function () {
       const x = mover.x+dx, y = mover.y+dy;
       const npc = npcAt(x,y);
       if (npc) { interact(npc,false); return; }
+      const rock = mapId === 'sopae_pass' && sopaePassRockAt(x,y);
+      if (rock && sopaePassRockHp(rock)>0) { openSopaePassRockAttack(x,y); return; }
       const palisade = mapId === 'nangya' && nangyaPalisadeAt(x,y);
       if (palisade && nangyaPalisadeHp(palisade,x) > 0) { openNangyaPalisadeAttack(x,y); return; }
     }
@@ -1990,6 +2000,10 @@ const MapView = (function () {
     }
     const x=Math.floor(wx/TILE), y=Math.floor(wy/TILE);
     const tileNpc=npcAt(x,y);
+    if (mapId === 'sopae_pass' && !movementLocked && !tileNpc) {
+      const rock = sopaePassRockAt(x,y) || sopaePassRockAt(x,y+1);
+      if (rock && sopaePassRockHp(rock)>0) { openSopaePassRockAttack(rock.x,rock.y); return; }
+    }
     if (mapId === 'nangya' && !movementLocked && !tileNpc) {
       const wallY = nangyaPalisadeAt(x,y) ? y : y+1;
       const palisade = nangyaPalisadeAt(x,wallY);

@@ -222,6 +222,8 @@ const LOCATION_NAMES = {
   habi_river_city: '하비성',
   hoenam: '회남 벌판',
   nangya: '낭야 방어전',
+  heodo_court: '허도 · 조정',
+  sopae_pass: '소패 · 회남 퇴로',
   hoesu: '회수평야',
   sopae: '소패성',
   changan: '장안 · 도성',
@@ -313,6 +315,10 @@ function getObjectives() {
     if (gs.flags.sopaeInvasionResolved) list.push('유비와 이야기하기');
     else if (newRecruits < 3) list.push(`소패를 탐색하여 장수 등용 (${newRecruits}/3)`);
     else list.push('원술군과 여포군의 동향을 살피자');
+  } else if (stage === 'heodo_departure' && MapView.currentMapId === 'heodo_court') {
+    list.push('유비와 함께 조조를 만나라');
+  } else if (stage === 'sopae_recovery') {
+    list.push(sopaeRecoveryObjective());
   } else if (stage === 'sopae_finale') {
     list.push('유비 일행이 빠져나갈 때까지 북문을 지켜라');
   } else if (stage === 'habi_camp') {
@@ -327,6 +333,9 @@ function getObjectives() {
     const mapId = MapView.currentMapId;
     if (mapId === 'nangya') {
       list.push('원술군을 격퇴하라 · 장료군 전멸 시 패배');
+    } else if (mapId === 'sopae_pass') {
+      const remaining = SOPAE_PASS_ARMIES.filter(({id})=>MapView.npcPos(id)).length;
+      list.push(`원술군 격파 · ${7-remaining}/7부대`, '관우군이 전멸하면 패배');
     } else if (mapId === 'hoenam') {
       const done = (id) => ['resolved', 'routed', 'recruited', 'fled', 'captured'].includes(gs.npcStatus[id]);
       if (!done('giryeong')) list.push('관우군: 기령의 군세를 격파하라');
@@ -408,6 +417,26 @@ function renderMinimap() {
       ctx.beginPath();
       ctx.arc(nx, ny, 3, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  if (stage === 'sopae_recovery' || mapId === 'sopae_pass') {
+    const targets = stage === 'sopae_recovery'
+      ? (GameState.flags.sopaeRemnants?.length === 3 ? ['yubi'] : SOPAE_SCATTERED.map(group=>group.id))
+      : SOPAE_PASS_ARMIES.map(unit=>unit.id);
+    ctx.fillStyle = mapId === 'sopae_pass' ? '#ff775a' : '#5bbaf5';
+    for (const id of targets) {
+      const point = MapView.npcPos(id);
+      if (!point) continue;
+      ctx.beginPath();
+      ctx.arc((point.x+.5)/size.w*w,(point.y+.5)/size.h*h,2.6,0,Math.PI*2);
+      ctx.fill();
+    }
+    if (mapId === 'sopae_pass') {
+      ctx.fillStyle = '#c2c7cb';
+      for (const rock of SOPAE_PASS_ROCKS) {
+        if (sopaePassRockHp(rock)>0) ctx.fillRect(rock.x/size.w*w,rock.y/size.h*h,w/size.w,h/size.h);
+      }
     }
   }
 
@@ -659,6 +688,12 @@ function updateHUD() {
     progressBtn.classList.toggle('hidden', gs.flags.jangryoSopaeSiege !== 'won' || habiSceneBusy);
     progressBtn.textContent = '하비성으로 이동';
     progressBtn.onclick = returnFromJangryoSopaeSiege;
+  } else if (stage === 'sopae_recovery') {
+    const muster = gs.flags.sopaeRecoveryPhase === 'muster';
+    const ready = gs.army?.troop > 0 && gs.allyArmy?.troop > 0;
+    progressBtn.classList.toggle('hidden',!muster || sopaeRecoveryBusy);
+    progressBtn.textContent = ready ? '출진 보고 · 유비와 대화' : '군세 편성';
+    progressBtn.onclick = ready ? ()=>centerAlert('관청 앞 유비에게 출진을 보고하라.') : prepareSopaePass;
   } else if (stage === 'warmap' && MapView.currentMapId === 'hoesu') {
     if (gs.flags.hoesuCleared) {
       progressBtn.classList.remove('hidden');
@@ -674,7 +709,7 @@ function updateHUD() {
 
 // ---------------- NPC interaction ----------------
 function isScriptedScenePlaying() {
-  return takhyeonOpeningBusy || habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
+  return sopaeRecoveryBusy || takhyeonOpeningBusy || habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
     (stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && !GameState.flags.sopaeInvasionResolved);
 }
 
@@ -1146,7 +1181,7 @@ function fixedHitDamage(troops, grade, morale, defenderOnGate) {
 // 번을 더 때리든 이 값을 그대로 쓴다. 병력이 줄어들 때마다 다시 계산하면
 // 대등한 싸움이 영영 안 끝나는 예전 산식의 문제가 그대로 재현되기 때문이다.
 function warLockKey(id, commanderId) {
-  if (isNangyaBattle() || (stage === 'bogyang' && commanderId !== GameState.mainHero)) {
+  if (isNangyaBattle() || isSopaePass() || (stage === 'bogyang' && commanderId !== GameState.mainHero)) {
     return `${id}:${commanderId}`;
   }
   return id;
@@ -2049,6 +2084,7 @@ function warDuelAcceptance(id) {
 }
 
 function warDuelOption(commanderId, id) {
+  if (isSopaePass() && id === SOPAE_PASS_WONSUL) return null;
   if (inAttackRange(mapPosOf(commanderId), mapPosOf(id), 1)) {
     const chance = warDuelAcceptance(id);
     const hint = chance ? `${chanceDescription(chance)} 수락` : '상대가 수락하지 않음';
@@ -2058,7 +2094,7 @@ function warDuelOption(commanderId, id) {
 }
 
 function attemptDuelChallenge(id) {
-  const commanderId = stage === 'bogyang' && activeCommanderId === GameState.allyArmy?.commanderId
+  const commanderId = (stage === 'bogyang' || isSopaePass()) && activeCommanderId === GameState.allyArmy?.commanderId
     ? activeCommanderId : GameState.mainHero;
   if (duelCurrentHp(commanderId) <= 0) { showDuelRecoveryNotice(commanderId); return; }
   const rd = ROSTER[id];
@@ -2168,7 +2204,12 @@ function resolveArmyBattle(id, opts) {
   opts = opts || {};
   const nangya = isNangyaBattle();
   const complete = opts.onComplete || (() => {});
-  const onComplete = outcome => nangya ? checkNangyaBattle(()=>complete(outcome)) : complete(outcome);
+  const pass = isSopaePass();
+  const onComplete = outcome => {
+    if (nangya) checkNangyaBattle(()=>complete(outcome));
+    else if (pass) checkSopaePass(()=>complete(outcome));
+    else complete(outcome);
+  };
   const rd = ROSTER[id];
   const ctx = opts.commanderId ? {army:armyFor(opts.commanderId),commanderId:opts.commanderId} : resolveWarArmy(rd);
   if (!ctx?.army?.troop) { toast(`${rd.name}과(와) 싸우려면 먼저 맞설 군세를 편성해야 합니다.`); return; }
@@ -2183,10 +2224,12 @@ function resolveArmyBattle(id, opts) {
 
   const lock = opts.silent ? makeWarLock(id, ctx) : getWarLock(id, ctx);
   // 기습(forceFirstStrike)이 걸려 있으면 속도와 무관하게 반드시 선타를 친다.
-  const playerFirst = StatusEffects.hasStatus(playerKey, 'forceFirstStrike') || warArmySpeed(ctx) >= rd.stats.spd;
+  const ambushed = pass && StatusEffects.isConfused(id);
+  const playerFirst = ambushed || StatusEffects.hasStatus(playerKey, 'forceFirstStrike') || warArmySpeed(ctx) >= rd.stats.spd;
   const lines = [{
     speaker: '내레이션',
-    text: playerFirst ? `${commanderName}군이 더 빨라 선제공격!` : `${rd.name}의 군세가 더 빨라 선제공격!`,
+    text: ambushed ? `${rd.name}의 군세가 혼란에 빠졌다. ${commanderName}군의 선제공격!`
+      : playerFirst ? `${commanderName}군이 더 빨라 선제공격!` : `${rd.name}의 군세가 더 빨라 선제공격!`,
   }];
   let enemyDown = false, playerDown = false;
 
@@ -2292,7 +2335,7 @@ function resolveArmyBattle(id, opts) {
     }
     if (playerDown) MapView.removeNpc(playerKey);
     MapView.render();
-    if (nangya) onComplete({concluded:enemyDown || playerDown,enemyDown,playerDown});
+    if (nangya || pass) onComplete({concluded:enemyDown || playerDown,enemyDown,playerDown});
     return;
   }
   updateHUD();
@@ -2318,7 +2361,7 @@ function resolveArmyBattle(id, opts) {
       return;
     }
     if (enemyDown && wasGuaranteedCapture) {
-      captureCommander(id, () => { if (stage === 'warmap' && !nangya) checkWarmapClear(); onComplete({ concluded: true, enemyDown, playerDown }); });
+      captureCommander(id, () => { if (stage === 'warmap' && !nangya && !pass) checkWarmapClear(); onComplete({ concluded: true, enemyDown, playerDown }); });
     } else if (enemyDown) {
       Dialogue.show([{ speaker: '내레이션', text: `${rd.name}의 군세가 완전히 무너졌다! (아군 병력 ${army.troop}명 남음)` }], () => {
         // 포획(guaranteedCapture)이 아니라 그냥 병력이 무너져 패주한 것뿐이라
@@ -2329,7 +2372,7 @@ function resolveArmyBattle(id, opts) {
         GameState.npcStatus[id] = 'routed';
         MapView.removeNpc(id);
         toast(`${rd.name}이(가) 패주했다.`);
-        if (stage === 'warmap' && !nangya) checkWarmapClear();
+        if (stage === 'warmap' && !nangya && !pass) checkWarmapClear();
         onComplete({ concluded: true, enemyDown, playerDown });
       });
     } else {
@@ -3127,6 +3170,7 @@ function goWarmap() {
 function checkWarmapClear() {
   if (stage !== 'warmap') return;
   if (isNangyaBattle()) { checkNangyaBattle(); return; }
+  if (isSopaePass()) { checkSopaePass(); return; }
   if (MapView.currentMapId !== 'warmap') {
     checkHoenamClear();
     return;
@@ -3304,7 +3348,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
     MapView.setControlledUnit(null);
     setWarTurnUi(id, false);
     const round = warOrder;
-    if (stage === 'bogyang' || isNangyaBattle()) MapView.lockMovement(true);
+    if (stage === 'bogyang' || isNangyaBattle() || isSopaePass()) MapView.lockMovement(true);
     const next = (engaged) => {
       if (!warRoundActive || warOrder !== round) return;
       warIndex++;
@@ -3319,6 +3363,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
     };
     if (stage === 'bogyang') runBogyangUnitTurn(id, next);
     else if (isNangyaBattle()) runNangyaEnemyTurn(id, next);
+    else if (isSopaePass()) runSopaePassEnemyTurn(id,next);
     else MapView.runAiTurn(next, [id], WAR_AI_MOVE_BUDGET);
   }
 }
@@ -3870,7 +3915,7 @@ function leaveSopae() {
       updateHUD();
       showSopaeOwnership('yubi','yeopo');
       explore.classList.remove('sopae-blackout', 'sopae-night');
-      setTimeout(()=>Dialogue.show(STORY.sopae_heodo_departure, () => goEnding(2)),1300);
+      setTimeout(()=>Dialogue.show(STORY.sopae_heodo_departure, startHeodoAudience),1300);
     }, 550);
   }, 300);
 }
@@ -5400,7 +5445,7 @@ window.addEventListener('keydown', (ev) => {
 // 대사, 장순의 난 행군(군세 이동모드) 중에는 되돌릴 상태가 애매해 제외한다.
 const SAVE_KEY = 'samgukji_saves_v1';
 const SAVE_SLOT_COUNT = 10;
-const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken','jangryo_sopae_siege'];
+const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken','jangryo_sopae_siege','sopae_recovery'];
 // seoju_free는 도겸이 소환한 서주 대치(seoju_siege) 또는 그 뒤의 서주 자유탐방(seoju)
 // 둘 중 하나라 고정 매핑이 안 된다 - buildSaveSnapshot에서 MapView.currentMapId로 대신 구한다.
 const STAGE_MAP_ID = { takhyeon_free: 'takhyeon', pyeongwon_free: 'pyeongwon', camp: 'camp', warmap: 'warmap', habi_camp: 'habi' };
@@ -5514,6 +5559,7 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     // 복원되는 버그가 있었다 - 저장된 mapId가 실존하는 지도면 그대로 쓰고,
     // (없거나 옛 저장 데이터라 비어있을 때만) 호로관으로 되돌아간다.
     if (mapId === 'nangya') loadNangyaBattle();
+    else if (mapId === 'sopae_pass') loadSopaePass();
     else MapView.load(MAPS[mapId] ? mapId : 'warmap', { ...opts, onAllyEngage: handleAllyEngage });
   } else if (targetStage === 'habi_camp') {
     MapView.load('habi', { ...opts, onAmbientInteract: runAmbientEvent });
@@ -5522,6 +5568,8 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     const wasRiverCity = mapId === 'habi_river_city';
     MapView.load(mapId === 'seoju' || wasRiverCity ? 'seoju' : 'seoju_siege', { ...opts, onAmbientInteract:runAmbientEvent });
     if (wasRiverCity) playerPos = null;
+  } else if (targetStage === 'sopae_recovery') {
+    loadSopaeRecovery();
   } else if (targetStage === 'sopae_free') {
     MapView.load('sopae', { ...opts, onAmbientInteract: runAmbientEvent, onStep: () => { renderMinimap(); checkJegalgeunEscort(); } });
   }
@@ -6443,6 +6491,7 @@ function monthAdvanceClick() {
     // 전쟁 지도 어디에도 쓰지 않는다. 각 유닛의 "~의 차례다" 토스트가
     // 턴 진행 피드백을 대신하므로, 예전의 "이 달이 되었다" 안내는 여기서는 생략한다.
     if (isNangyaBattle()) checkNangyaBattle(startWarRound);
+    else if (isSopaePass()) checkSopaePass(startWarRound);
     else startWarRound();
   } else if (stage === 'changan') {
     finishTurn();

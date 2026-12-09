@@ -49,6 +49,9 @@ const FieldAssets = (function () {
     nangyaWonsulBanner:'nangya-props/wonsul-banner.webp',
     nangyaSupplyCart:'nangya-props/supply-cart.webp',
     nangya_overview:'nangya_battlefield.jpg',
+    heodoCourt:'heodo_court.jpg?v=2',
+    sopaePass:'sopae_pass.jpg?v=2',
+    sopaePassBoulder:'sopae_pass_boulder.webp?v=2',
     sopae_overview:'sopae_map_v1.jpg',
     changan_overview:'changan_map_v1.jpg?v=4',
   };

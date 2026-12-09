@@ -1146,3 +1146,28 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
     ],
   };
 }
+
+// 허도 조정 앞뜰과 소패 남쪽의 퇴로.
+{
+  const tiles = makeGrid(24,16,0);
+  rectFill(tiles,0,0,23,5,2);
+  rectFill(tiles,0,0,1,15,4);
+  rectFill(tiles,22,0,23,15,4);
+  rectFill(tiles,2,13,10,14,4);
+  rectFill(tiles,13,13,21,14,4);
+  MAPS.heodo_court = {
+    name:'허도 관청', width:24, height:16, tiles, npcs:[],
+    playerStart:{x:12,y:11}, camera:{viewportW:800,viewportH:440},
+    backgroundKey:'heodoCourt',
+  };
+}
+{
+  const tiles = makeGrid(24,20,4);
+  rectFill(tiles,9,0,14,19,1);
+  rectFill(tiles,6,8,17,12,0);
+  MAPS.sopae_pass = {
+    name:'소패 남쪽 협곡', width:24, height:20, tiles, npcs:[],
+    playerStart:{x:16,y:11}, camera:{viewportW:800,viewportH:440},
+    backgroundKey:'sopaePass', apMovement:true, aiPathfinding:'shortest',
+  };
+}
