@@ -143,7 +143,7 @@ function placeHabiChenFamily() {
     discoveryText:'담장 안 저택 앞에서 서주의 명사 진규를 만났다.',
   });
   MapView.addNpc('jindeung',{
-    x:24,y:10,fixed:true,personOnly:true,discoverable:true,discoveryRange:1,appearWithin:4,
+    x:24,y:7,fixed:true,personOnly:true,discoverable:true,discoveryRange:1,appearWithin:4,
     sprite:HABI_JINDEUNG_SPRITE,
     discoveryText:'저잣거리에서 상인들과 이야기를 나누던 젊은 선비가 진규의 아들 진등이라고 밝혔다.',
   });
@@ -250,7 +250,8 @@ function endHabiScene() {
 
 async function playHabiWonmun() {
   MapView.load('sopae',{npcFilter:() => false});
-  MapView.setPlayerPos(22,27,'up');
+  const [yeopo, jangryo] = SOPAE_YEOPO_ARMIES;
+  MapView.setPlayerPos(jangryo.x,jangryo.y,'up');
   MapView.lockMovement(true);
   updateHUD();
   function place(army,y) {
@@ -262,20 +263,19 @@ async function playHabiWonmun() {
   await bogyangPan(19,23);
   await Promise.all(SOPAE_WONSUL_ARMIES.map(a => habiWalk(a.id,
     [1,2,3].map(i => ({x:a.x,y:a.startY-i})),260)));
-  const yeopo = SOPAE_YEOPO_ARMIES.find(a => a.id === 'yeopo');
-  place(yeopo,27);
+  place(yeopo,yeopo.y);
+  await bogyangPan(19,20);
   await Promise.all([
-    habiWalk('yeopo',[{x:yeopo.x,y:26},{x:yeopo.x,y:25}],200),
-    new Promise(resolve => MapView.walkPlayerPath([{x:22,y:26},{x:22,y:25}],200,resolve)),
+    habiWalk('yeopo',yeopo.approach,145),
+    new Promise(resolve => MapView.walkPlayerPath(jangryo.approach,145,resolve)),
   ]);
-  await bogyangPan(19,22);
   await bogyangTalk(STORY.sopae_giryeong_jangbi_standoff);
   await bogyangTalk(STORY.sopae_wonmunsageuk);
-  await Promise.all([...SOPAE_WONSUL_ARMIES, yeopo].map(a => {
-    const y = a.startY == null ? a.y : a.startY-3;
-    return habiWalk(a.id,[1,2,3].map(i => ({x:a.x,y:y+i})),200);
-  }).concat(new Promise(resolve => MapView.walkPlayerPath(
-    [{x:22,y:26},{x:22,y:27},{x:22,y:28}],200,resolve))));
+  await Promise.all([
+    ...SOPAE_WONSUL_ARMIES.map(a => habiWalk(a.id,[1,2,3].map(i => ({x:a.x,y:a.startY-3+i})),200)),
+    habiWalk('yeopo',sopaeFlankRetreat(yeopo),130),
+    new Promise(resolve => MapView.walkPlayerPath(sopaeFlankRetreat(jangryo),130,resolve)),
+  ]);
 }
 
 async function runHabiMarriageStory() {
@@ -290,11 +290,17 @@ async function runHabiMarriageStory() {
   GameState.flags.habiYubiInSopae = true;
   MapView.removeNpc('gosun');
   MapView.removeNpc('habi_hanyun');
-  addHabiStoryPerson('habi_hanyun',20,8);
-  await habiWalk('habi_hanyun',[21,22,23,24,25,26].map(x=>({x,y:8})),120,true);
+  const envoyApproach = [
+    {x:20,y:17},
+    ...Array.from({length:9}, (_, i) => ({x:20,y:16-i})),
+    ...[21,22,23,24,25].map(x => ({x,y:8})),
+    {x:25,y:7},
+  ];
+  addHabiStoryPerson('habi_hanyun',20,17);
+  await habiWalk('habi_hanyun',envoyApproach.slice(1),105,true);
   await habiFocused(HABI_EPISODE.provisions);
   MapView.lockMovement(true);
-  await habiWalk('habi_hanyun',[25,24,23,22,21,20].map(x=>({x,y:8})),110,true);
+  await habiWalk('habi_hanyun',envoyApproach.slice(0,-1).reverse(),110,true);
   MapView.removeNpc('habi_hanyun');
   if (!GameState.flags.habiProvisionsReceived) {
     GameState.flags.habiProvisionsReceived = true;
@@ -316,7 +322,7 @@ async function runHabiMarriageStory() {
   addHabiStoryPerson('wisok',16,11);
   addHabiStoryPerson('habi_hanyun',15,16);
   updateHUD();
-  await habiWalk('habi_hanyun',[15,14,13,12].map(y => ({x:15,y})),130,true);
+  await habiWalk('habi_hanyun',[15,14,13,12,11,10,9,8].map(y => ({x:15,y})),130,true);
   await habiFocused(HABI_EPISODE.proposal);
   MapView.lockMovement(true);
   await Promise.all(['songheon','wisok'].map((id,i) => habiWalk(id,

@@ -386,7 +386,14 @@ function buildSeojuGrid(gateOpen) {
   // 성벽. 성문(3칸)은 조조군이 물러간 뒤에만 열린다 - 그 전에는 완전히 막혀
   // 있어 성 안으로 들어갈 수 없다.
   rectFill(grid, 0, 11, w - 1, 13, 4);
-  if (gateOpen) rectFill(grid, 17, 11, 19, 13, 0);
+  if (gateOpen) {
+    rectFill(grid, 17, 11, 19, 13, 0);
+    // 저잣거리의 돌길은 천막 앞뒤로 이어지고, 남쪽 가옥은 한 줄 아래에 있다.
+    rectFill(grid, 20, 7, 34, 8, 0);
+    rectFill(grid, 21, 7, 23, 9, 2); // 진규 저택 지붕과 몸체
+    rectFill(grid, 26, 7, 31, 8, 2); // 천막과 짐 더미
+    rectFill(grid, 27, 9, 31, 9, 2); // 남쪽 가옥 지붕
+  }
 
   return grid;
 }
@@ -452,7 +459,7 @@ const SEOJU_AREA_LABELS = [
       // 좌우로 넓게 흩어 각자 다른 가옥 앞에 세운다.
       { id:'michuk', x:8, y:9, label:'미축', fixed:true, storyGate:'seojuFreeRoam' },
       { id:'mibang', x:13, y:10, label:'미방', fixed:true, storyGate:'seojuFreeRoam' },
-      { id:'jingyu', x:22, y:9, label:'진규', fixed:true, storyGate:'seojuFreeRoam' },
+      { id:'jingyu', x:22, y:10, label:'진규', fixed:true, storyGate:'seojuFreeRoam' },
       { id:'jindeung', x:32, y:10, label:'진등', fixed:true, storyGate:'seojuFreeRoam' },
       // 손건은 도겸의 추천을 받아야만(main.js songgeonRecommended) 등장한다.
       { id:'songgeon', x:21, y:10, label:'', discoverable:true, discoveryRange:2, storyGate:'songgeonRecommended',

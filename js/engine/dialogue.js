@@ -2,7 +2,7 @@ const RenewalPortraits = (() => {
   const ids = {
     관우:'gwanwoo', 장료:'jangryo', 장합:'janghap', 감녕:'gamnyeong', 조운:'jowoon', 주태:'jutae',
     장비:'jangbi', 유비:'yubi',
-    여포:'yeopo', 고순:'gosun', 장패:'jangpae', 송헌:'songheon', 진궁:'jingung', 이숙:'isuk',
+    여포:'yeopo', 고순:'gosun', 장패:'jangpae', 송헌:'songheon', 진궁:'jingung', 한윤:'hanyun', 진규:'jingyu', 이숙:'isuk',
     공손찬:'gongsonchan', 원소:'wonso', 손견:'songyeon',
     곽가:'gwakga', 순욱:'sunuk', 원술:'wonsul', 손책:'sonchaek',
     조조:'jojo', 화웅:'hwaung', 도겸:'dogyeom',

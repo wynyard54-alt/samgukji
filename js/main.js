@@ -10,7 +10,6 @@ let changanPursuerMarching = false;
 let mapBriefingActive = false;
 let centerAlertTimer = null;
 let pyeongwonCheckpoint = null; // 어양(구 평원현 지도) 도착 시점 GameState 스냅샷 (장순전 패배시 이 시점으로 복귀)
-let coalitionDepartCheckpoint = null; // 반동탁연합 출정(군세 편성) 직전 GameState 스냅샷 (여포전 등 호로관 이후 패배시 이 시점으로 복귀)
 // 지금 실제로 "행동/전투를 거는 쪽"의 커맨더 id를 담는다 - resolveWarArmy가
 // 이걸 최우선으로 본다. 전쟁 라운드 중에는 관우/유비 자기 차례가 시작될 때
 // (activateWarUnit) 항상 명시적으로 채워지고, 적이 자동으로 관우/유비 중
@@ -237,7 +236,7 @@ function getObjectives() {
   if (stage === 'bogyang') {
     list.push(bogyangObjective());
     if (gs.flags.bogyangPhase === 'supplies') list.push('상인에게 군량 사기','미니맵의 황건적 잔당 소탕','휴식하면 소유한 성에서 군량이 들어옴');
-    if (gs.flags.bogyangPhase === 'rescue') list.push('전위·하후돈·이전 중 한 부대를 격파','여포 본대가 전멸하면 패배');
+    if (gs.flags.bogyangPhase === 'rescue') list.push('전위·하후돈·이전 중 두 부대를 격파','여포 본대가 전멸하면 패배');
   } else if (stage === 'jangryo_habi') {
     list.push('하비 관청 · 유비를 만나다');
   } else if (stage === 'jangryo_sopae') {
@@ -2770,6 +2769,10 @@ function startJangbiVsUgeumDuel() {
               onAmbientInteract: runAmbientEvent,
               onStep: renderMinimap,
             });
+            if (!GameState.flags.seojuRetainedTroops) {
+              GameState.flags.seojuRetainedTroops = true;
+              GameState.addResource({troop:1000});
+            }
             updateHUD();
             Dialogue.show(STORY.dogyeom_disband, () => {
               MapView.lockMovement(false);
@@ -3084,7 +3087,8 @@ function startTimingMinigame({ title, zones, onResult }) {
 // 반동탁연합 출정(군세 편성) 직전 시점의 GameState를 남겨둔다 - 진행 버튼과
 // 마감일 강제 이벤트, 두 출정 경로 모두에서 army-box를 열기 직전에 호출한다.
 function captureCoalitionDepartCheckpoint() {
-  coalitionDepartCheckpoint = JSON.parse(JSON.stringify(GameState));
+  const { coalitionDepartCheckpoint: previous, ...flags } = GameState.flags;
+  GameState.flags.coalitionDepartCheckpoint = JSON.parse(JSON.stringify({ ...GameState, flags }));
 }
 
 // 장순전 패배(아직 반동탁연합 합류 전)와 여포전 등 호로관 이후 패배(합류해 출정한
@@ -3093,22 +3097,27 @@ function captureCoalitionDepartCheckpoint() {
 // 반동탁연합 합류 준비(등용/자원/친밀도 등)는 그대로 유지된다.
 function restoreToPyeongwonCheckpoint() {
   const hadAct2 = GameState.flags.act2;
-  if (hadAct2 && coalitionDepartCheckpoint) {
-    const snap = JSON.parse(JSON.stringify(coalitionDepartCheckpoint));
+  const departure = GameState.flags.coalitionDepartCheckpoint;
+  if (hadAct2 && departure) {
+    const snap = structuredClone(departure);
     Object.keys(snap).forEach((k) => { GameState[k] = snap[k]; });
     MAPS.pyeongwon.apMovement = false;
     goPyeongwonFree();
     return;
   }
+  // 출정 스냅샷이 없는 구버전 저장은 현재 병력과 자원을 가지고 어양으로 복귀한다.
+  if (hadAct2) {
+    dissolveArmy('army');
+    MAPS.pyeongwon.apMovement = false;
+    GameState.ap = effectiveApMax();
+    goPyeongwonFree();
+    return;
+  }
   if (!pyeongwonCheckpoint) { location.reload(); return; }
-  // 스냅샷 자체는 항상 반동탁연합 합류 이전 시점이라 act2 플래그가 꺼진 상태인데,
-  // 패배 시점에 이미 켜져 있었다면(=coalitionDepartCheckpoint가 없는 예외적인 경우)
-  // 복원 후에도 유지해 연출을 다시 보여주지 않는다. 장순전 패배는 그대로 둔다.
   const hadDokwoo = GameState.flags.dokwooEvent;
   const snap = JSON.parse(JSON.stringify(pyeongwonCheckpoint));
   Object.keys(snap).forEach((k) => { GameState[k] = snap[k]; });
   if (hadDokwoo) GameState.flags.dokwooEvent = true;
-  if (hadAct2) GameState.flags.act2 = true;
   MAPS.pyeongwon.apMovement = false; // 장순의 난 출정 중 패배했다면 군세 이동모드도 함께 초기화
   goPyeongwonFree();
 }
@@ -3145,8 +3154,10 @@ function goSasugwan() {
           updateHUD();
           Dialogue.show(STORY.sasugwan_post, goWarmap);
         } else {
-          toast('화웅에게 밀렸다... 다시 도전하자!');
-          goSasugwan();
+          showChoice('화웅에게 패했다. 어떻게 할까?', [
+            { label:'어양으로', cb:restoreToPyeongwonCheckpoint },
+            { label:'처음으로', cb:() => showScreen('screen-title') },
+          ]);
         }
       },
     });
@@ -3685,9 +3696,22 @@ const SOPAE_WONSUL_ARMIES = [
   { id: 'janghun', troop: 8000, x: 21, startY: 24 },
 ];
 const SOPAE_YEOPO_ARMIES = [
-  { id: 'yeopo', troop: 10000, x: 18, y: 25 },
-  { id: 'jangryo', troop: 10000, x: 22, y: 25 },
-];
+  { id:'yeopo', troop:10000, x:15, endX:17 },
+  { id:'jangryo', troop:10000, x:24, endX:21 },
+].map(army => ({
+  ...army,
+  y:26,
+  approach:[
+    ...Array.from({length:7}, (_, i) => ({x:army.x, y:25-i})),
+    ...Array.from({length:Math.abs(army.endX-army.x)}, (_, i) => ({
+      x:army.x + Math.sign(army.endX-army.x)*(i+1), y:19,
+    })),
+  ],
+}));
+
+function sopaeFlankRetreat(army) {
+  return [...army.approach.slice(0,-1).reverse(), {x:army.x,y:army.y}];
+}
 function checkSopaeInvasionTrigger() {
   if (GameState.flags.sopaeInvasionStarted) return;
   const newRecruits = GameState.recruited.filter((id) => !(GameState.sopaeRecruitedAtArrival || []).includes(id)).length;
@@ -3727,28 +3751,25 @@ function sopaeInvasionAfterApproach() {
     });
   }, 1500);
 }
-function sopaeSummonYeopoArmies() {
+async function sopaeSummonYeopoArmies() {
   SOPAE_YEOPO_ARMIES.forEach((a) => {
     ROSTER[a.id].troop = a.troop;
     delete GameState.npcStatus[a.id];
     delete ROSTER[a.id].commanderCaptured;
     MapView.addNpc(a.id, { x:a.x, y:a.y });
   });
-  MapView.panCameraTo(19, 22, 1500);
-  setTimeout(() => {
-    Dialogue.show(STORY.sopae_giryeong_jangbi_standoff, () => {
-      Dialogue.show(STORY.sopae_wonmunsageuk, () => {
-        sopaeInvasionRetreat();
-      });
-    });
-  }, 1700);
+  await bogyangPan(19, 20);
+  await Promise.all(SOPAE_YEOPO_ARMIES.map(army => habiWalk(army.id, army.approach, 145)));
+  Dialogue.show(STORY.sopae_giryeong_jangbi_standoff, () => {
+    Dialogue.show(STORY.sopae_wonmunsageuk, sopaeInvasionRetreat);
+  });
 }
 function sopaeInvasionRetreat() {
   const allArmies = [...SOPAE_WONSUL_ARMIES, ...SOPAE_YEOPO_ARMIES];
   let remaining = allArmies.length;
   allArmies.forEach((a) => {
-    const fromY = a.startY != null ? a.startY - 3 : a.y;
-    const path = [0, 1, 2, 3].map((i) => ({ x: a.x, y: fromY + i }));
+    const path = a.approach ? sopaeFlankRetreat(a) :
+      [1,2,3].map(i => ({x:a.x,y:a.startY-3+i}));
     MapView.walkNpcPath(a.id, path, 200, () => {
       MapView.removeNpc(a.id);
       remaining--;
@@ -6090,6 +6111,7 @@ function makeMerchantSlider(deal) {
 function updateMerchantRow(deal) {
   const row = document.querySelector(`.merchant-row[data-key="${deal.key}"]`);
   const remainingMonthly = Math.max(0, deal.monthlyCap - GameState.merchantBought[deal.key]);
+  row.querySelector('.merchant-owned').textContent = GameState.resources[deal.key].toLocaleString();
   row.querySelector('.merchant-left').textContent = remainingMonthly.toLocaleString();
   row.querySelector('.merchant-cap').textContent = deal.monthlyCap.toLocaleString();
   const qty = merchantSliders[deal.key].get();

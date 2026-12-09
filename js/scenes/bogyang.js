@@ -145,6 +145,8 @@ function startBogyang() {
   updateHUD();
 }
 
+const BOGYANG_RESCUE_YEOPO_TROOPS = 3000;
+
 function bogyangObjective() {
   return ({
     join:'복양 · 장막 군세와 합류하자',
@@ -159,7 +161,7 @@ function bogyangObjective() {
     supplies:`군량 확보 · ${GameState.resources.rice.toLocaleString()} / 100,000석`,
     rescueBrief:'복양 · 여포의 출전',
     rescueMuster:'복양 · 장료군과 고순군을 급히 편성하자',
-    rescue:`여포 본대를 구해라 · 여포군 ${(ROSTER[bogyangId('yeopo')]?.troop ?? 0).toLocaleString()}명`,
+    rescue:`여포 본대를 구해라 · 여포군 (${(ROSTER[bogyangId('yeopo')]?.troop ?? 0).toLocaleString()} / ${BOGYANG_RESCUE_YEOPO_TROOPS.toLocaleString()})`,
     escape:'복양 · 포위망을 돌파했다',
     depart:'복양 · 서주로 이동하자',
   })[GameState.flags.bogyangPhase];
@@ -647,16 +649,17 @@ async function beginBogyangEncirclement() {
   flags.bogyangTown = false;
   flags.bogyangPhase = 'rescueMuster';
   flags.bogyangUnits = {};
-  const needed = 3000 + 2*ARMY_MIN_TROOP;
+  const yeopoTroops = BOGYANG_RESCUE_YEOPO_TROOPS;
+  const needed = yeopoTroops + 2*ARMY_MIN_TROOP;
   if (GameState.resources.troop < needed) {
     const reinforcement = needed - GameState.resources.troop;
     GameState.addResource({troop:reinforcement});
     toast(`흩어졌던 복양 수비병 ${reinforcement.toLocaleString()}명이 돌아왔다.`);
   }
-  GameState.resources.troop -= 3000;
-  const rice = Math.min(GameState.resources.rice,monthlyRiceUpkeep(3000)*3);
+  GameState.resources.troop -= yeopoTroops;
+  const rice = Math.min(GameState.resources.rice,monthlyRiceUpkeep(yeopoTroops)*3);
   GameState.resources.rice -= rice;
-  bogyangSetUnit('yeopo',{troop:3000,x:22,y:17});
+  bogyangSetUnit('yeopo',{troop:yeopoTroops,x:22,y:17});
   bogyangUnits()[bogyangId('yeopo')].rice = rice;
   BOGYANG_LINEUP.forEach((id,index) => bogyangSetUnit(id,{troop:2000,x:13+index*3,y:22}));
   bogyangSetUnit('jojo',{troop:5000,x:22,y:24});
@@ -758,8 +761,8 @@ function finishBogyangRescue() {
     ]);
     return;
   }
-  const gap = Object.keys(BOGYANG_BREAKOUT).find(id => !MapView.npcPos(bogyangId(id)));
-  if (gap) { endBogyangRescue(gap); return; }
+  const defeated = Object.keys(BOGYANG_BREAKOUT).filter(id => !MapView.npcPos(bogyangId(id)));
+  if (defeated.length >= 2) { endBogyangRescue(defeated[0]); return; }
   if (GameState.allyArmy?.troop <= 0) MapView.removeNpc('gosun');
   updateHUD();
   if (warRoundActive && playerArmies().some(army=>army.commanderId===warOrder[warIndex] && army.troop<=0)) endWarUnitTurn();
@@ -981,7 +984,7 @@ function loadJangryoSopae() {
 }
 
 function addHabiStoryPerson(id,x,y) {
-  MapView.addNpc(id,{x,y,label:ROSTER[id].name,personOnly:true,fixed:true,
+  MapView.addNpc(id,{x,y,label:ROSTER[id].name,personOnly:true,sceneArmy:false,fixed:true,
     sprite:id === 'jindeung' ? HABI_JINDEUNG_SPRITE : undefined});
 }
 
@@ -1036,7 +1039,7 @@ function checkJangryoSopaeRecruitment() {
   });
 }
 
-function loadJangryoHabiCity() {
+function loadJangryoHabiCity({placeOccupiers = true} = {}) {
   MapView.load('habi_river_city',{
     onInteract:(id,context) => {
       if (stage !== 'jangryo_habi_taken' || interactHabiEpisode(id,context) !== false) return;
@@ -1050,8 +1053,10 @@ function loadJangryoHabiCity() {
     onApSpent:updateActionHud,onApBlocked,onStep:stepHabiEpisode,onAmbientInteract:runAmbientEvent,
     freeFootMovement:() => ['chase','return'].includes(habiPhase()),
   });
-  if (!['chase','return','done'].includes(habiPhase())) addHabiStoryPerson('yeopo',25,6);
-  if (habiPhase() !== 'chase') addHabiStoryPerson('jingung',29,6);
+  if (placeOccupiers) {
+    if (!['chase','return','done'].includes(habiPhase())) addHabiStoryPerson('yeopo',25,6);
+    if (habiPhase() !== 'chase') addHabiStoryPerson('jingung',29,6);
+  }
   addHabiStoryPerson('sangin',25,10);
   if (stage === 'jangryo_habi_taken') {
     placeHabiTaishan();
@@ -1075,7 +1080,7 @@ function loadJangryoHabiCity() {
 
 function placeHabiTaishan() {
   if (GameState.recruited.includes('jangpae')) addHabiStoryPerson('jangpae',5,9);
-  for (const [id,x,y] of [['odon',6,8],['songgwan',4,10]]) {
+  for (const [id,x,y] of [['odon',9,7],['songgwan',4,10]]) {
     const recruited = GameState.recruited.includes(id);
     if (!recruited && ['dead','fled','resolved'].includes(GameState.npcStatus[id])) continue;
     MapView.addNpc(id,{x,y,personOnly:true,fixed:true,discoverable:!recruited,
@@ -1094,8 +1099,8 @@ async function departJangryoSopae() {
   await bogyangTalk(JANGRYO_SOPAE_STORY.entry);
   const explore = document.getElementById('screen-explore');
   explore.classList.add('sopae-night');
-  loadJangryoHabiCity();
-  MapView.setPlayerPos(27,6,'up');
+  loadJangryoHabiCity({placeOccupiers:false});
+  MapView.setPlayerPos(20,23,'up');
   MapView.lockMovement(true);
   const avenueRow = 7;
   addHabiStoryPerson('jangbi',20,avenueRow);
@@ -1120,6 +1125,9 @@ async function departJangryoSopae() {
   MapView.walkNpcPath('habi_escort',escapePath(22),115,() => MapView.removeNpc('habi_escort'));
   await new Promise(resolve => MapView.walkNpcPath('jangbi',escapePath(21),130,resolve,true));
   for (const id of ['jangbi','habi_defender','changan_soldier']) MapView.removeNpc(id);
+  addHabiStoryPerson('yeopo',25,6);
+  addHabiStoryPerson('jingung',29,6);
+  MapView.setPlayerPos(27,6,'up');
   await bogyangPan(27,6);
   await bogyangTalk(JANGRYO_SOPAE_STORY.occupied);
   MapView.clearCameraFocus();
