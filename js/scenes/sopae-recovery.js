@@ -5,8 +5,8 @@ const SOPAE_SCATTERED = [
 ];
 
 const SOPAE_PASS_ARMIES = [
-  {base:'akchwi',troop:3000,x:10,y:4},
-  {base:'wonyun',troop:2000,x:14,y:4},
+  {base:'akchwi',troop:3000,x:11,y:7},
+  {base:'wonyun',troop:2000,x:13,y:7},
   {base:'ipung',troop:3000,x:10,y:6},
   {base:'yanggang',troop:3000,x:14,y:6},
   {base:'janghun',troop:3000,x:9,y:8},
@@ -15,6 +15,7 @@ const SOPAE_PASS_ARMIES = [
 ].map(unit => ({...unit,id:`sopae_pass_${unit.base}`}));
 const SOPAE_PASS_ROCKS = [9,10,11,12,13,14].map((x,i) => ({x,y:13+i%2}));
 const SOPAE_PASS_ROCK_HP = 3000;
+const SOPAE_PASS_SCRIPTED_BREACH_HIT = 1000;
 const SOPAE_PASS_BREACH = SOPAE_PASS_ROCKS[3];
 const SOPAE_PASS_WONSUL = 'sopae_pass_wonsul';
 const SOPAE_PASS_GIRYEONG = 'sopae_pass_giryeong';
@@ -81,7 +82,9 @@ async function startHeodoAudience() {
   GameState.addResource({troop:3000,rice:10000});
   GameState.heroHp = null;
   updateHUD();
-  await sopaeRecoveryMessenger(12,10);
+  await bogyangPan(12,8);
+  addHabiStoryPerson('habi_muster_guard',12,12);
+  await habiWalk('habi_muster_guard',[11,10,9].map(y=>({x:12,y})),160);
   await bogyangTalk(bogyangLines(
     ['전령','장수가 유표와 손을 잡고 완성에서 군사를 일으키려 한다는 소식입니다!'],
     ['조조','이런! 여포를 치려 했건만 장수가 먼저 움직이는구나!'],
@@ -254,7 +257,7 @@ function sopaePassRockHp(rock) {
 
 function drawSopaePassRock(ctx,rock,x,y,tile,showHealth = true) {
   const hp = sopaePassRockHp(rock);
-  FieldAssets.draw(ctx,'sopaePassBoulder',x-tile*.13,y+tile*.16,tile*1.26,tile*.84);
+  FieldAssets.draw(ctx,'sopaePassBoulder',x-tile*.31,y-tile*.12,tile*1.62,tile*1.08);
   if (showHealth && hp < SOPAE_PASS_ROCK_HP) {
     ctx.fillStyle = '#291f17';
     ctx.fillRect(x+tile*.15,y+2,tile*.7,6);
@@ -285,19 +288,25 @@ function openSopaePassRockAttack(x,y) {
   showChoice('낙석을 공격하시겠습니까?',[
     {label:'낙석 공격',cb:async()=>{
       if (!canAttack() || !spendCombatAP(ARMY_BATTLE_AP_COST)) return;
-      const key = `sopae-rock:${x}:${id}`;
+      const key = `sopae-rock:${rock.x}:${id}`;
       const hit = GameState.warLocks[key] ??= {
         playerHit:fixedHitDamage(army.troop,warArmyGrade({commanderId:id,army}),moraleOf(id),false),
       };
       const damage = Math.max(1,Math.round(hit.playerHit*StatusEffects.dmgDealtMult(id)));
-      GameState.flags.sopaePassRocks[x] = Math.max(0,sopaePassRockHp(rock)-damage);
-      MapView.showAttackBump(id);
-      MapView.render();
-      renderMinimap();
-      if (x === SOPAE_PASS_BREACH.x && !sopaePassRockHp(rock)) await openSopaePassBreach();
+      const hp = strikeSopaePassRock(rock,id,damage);
+      if (x === SOPAE_PASS_BREACH.x && !hp) await openSopaePassBreach();
     }},
     {label:'취소'},
   ]);
+}
+
+function strikeSopaePassRock(rock,attackerId,damage) {
+  const hp = Math.max(0,sopaePassRockHp(rock)-damage);
+  GameState.flags.sopaePassRocks[rock.x] = hp;
+  MapView.showAttackBump(attackerId);
+  MapView.render();
+  renderMinimap();
+  return hp;
 }
 
 function prepareSopaePassEnemy(unit) {
@@ -370,9 +379,10 @@ async function departSopaePass() {
   stage = 'warmap';
   loadSopaePass({intro:true});
   MapView.setPlayerPos(17,12,'left');
+  MapView.addNpc('mibang',{x:6,y:12});
   MapView.lockMovement(true);
   updateHUD();
-  await bogyangPan(13,9);
+  await bogyangPan(12,10);
   await bogyangTalk(bogyangLines(
     ['전령','관우 장군! 한섬과 양봉이 원술군 진영에 불을 지르고 여포군에 합류했습니다!'],
     ['전령','원술군이 크게 패하여 이곳으로 달아나고 있습니다!'],
@@ -384,21 +394,24 @@ async function departSopaePass() {
   await Promise.all(SOPAE_PASS_ARMIES.map(({id,x,y})=>habiWalk(id,[1,2,3].map(dy=>({x,y:y+dy})),190)));
   await bogyangPan(12,11);
   await rollSopaePassRocks();
-  MapView.addNpc('mibang',{x:6,y:12});
   await Promise.all([
     habiWalk('mibang',[{x:6,y:11},{x:7,y:11},SOPAE_PASS_MIBANG],180),
     sopaeRecoveryWalkPlayer([{x:16,y:12},{x:16,y:11},{x:15,y:11}]),
   ]);
-  for (const {id} of SOPAE_PASS_ARMIES) {
-    if (id === SOPAE_PASS_WONSUL) continue;
-    StatusEffects.applyArmyStatus(id,'confuse',{turns:3});
-    StatusEffects.applyArmyStatus(id,'dmgTakenMult',{turns:3,magnitude:1.35});
-  }
   await bogyangTalk(bogyangLines(
     ['관우','역적 원술! 아직도 목숨을 부지할 수 있을 줄 알았느냐!'],
     ['원술','관우가 어찌 이곳에 있단 말이냐?!'],
     ['기령','폐하께서는 먼저 몸을 피하십시오! 제가 적을 막겠습니다!'],
     ['장훈','큰일입니다! 군열이 무너지고 병사들이 달아나고 있습니다!'],
+  ));
+  for (const {id} of SOPAE_PASS_ARMIES) {
+    if (id === SOPAE_PASS_WONSUL) continue;
+    StatusEffects.applyArmyStatus(id,'confuse',{turns:3});
+    StatusEffects.applyArmyStatus(id,'dmgTakenMult',{turns:3,magnitude:1.35});
+    MapView.render();
+    await bogyangWait(145);
+  }
+  await bogyangTalk(bogyangLines(
     ['원술','동요하지 마라! 적은 소수에 불과하다! 어서 길을 뚫어라!'],
   ));
   MapView.clearCameraFocus();
@@ -419,11 +432,7 @@ async function runSopaePassEnemyTurn(id,done) {
   if (pos && pos.y < rock.y-1) {
     await habiWalk(id,Array.from({length:rock.y-1-pos.y},(_,i)=>({x:rock.x,y:pos.y+i+1})),150);
   }
-  MapView.showAttackBump(id);
-  const hp = Math.max(0,sopaePassRockHp(rock)-SOPAE_PASS_ROCK_HP/3);
-  GameState.flags.sopaePassRocks[rock.x] = hp;
-  MapView.render();
-  renderMinimap();
+  const hp = strikeSopaePassRock(rock,id,SOPAE_PASS_SCRIPTED_BREACH_HIT);
   if (!hp) {
     await openSopaePassBreach();
     await habiWalk(id,[{x:rock.x,y:rock.y},{x:rock.x,y:rock.y+1}],180);

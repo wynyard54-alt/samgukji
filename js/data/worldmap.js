@@ -162,6 +162,34 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
   const notes = {};
   let flag;
 
+  if (flags.sopaeRecoveryComplete || flags.nangyaEpilogueComplete) {
+    const timeline = worldMapTimeline('habi_camp','habi',{
+      dogyeomDied:true,habiStep:2,wonsulRetreated:true,
+    });
+    Object.assign(timeline.factions,{
+      sopae:'yubi',habi:'yeopo',nangya:'yeopo',sujun:'neutral',wan:'jangsu',
+      geoneop:'sunce',o:'sunce',hoegye:'sunce',
+    });
+    Object.assign(timeline.notes,{
+      sopae:'유비가 소패를 되찾음 · 조조와 여포 협공을 논의',
+      habi:'여포가 조조와 유비의 협공 계획을 알게 됨',
+      nangya:'장료와 장패가 원술군을 격퇴',
+      sujun:'원술이 수춘성을 잃고 회수를 건넘',
+      gye:'공손찬의 근거지 · 원소군이 북상 중',
+      hoegye:'원술과 결별한 손책이 강동에서 세력을 넓힘',
+    });
+    timeline.flag = flags.sopaeRecoveryComplete ? 'sopae' : 'habi';
+    return timeline;
+  }
+
+  if (stage === 'sopae_recovery' || mapId === 'sopae_pass') {
+    const timeline = worldMapTimeline('habi_camp','sopae',{
+      dogyeomDied:true,habiStep:2,wonsulRetreated:true,
+    });
+    timeline.notes.sopae = '조정의 화친으로 유비가 소패에 복귀';
+    return timeline;
+  }
+
   if (stage === 'changan' || stage === 'changan_departed') {
     Object.assign(factions, WORLDMAP_COALITION);
     factions.hogwan = 'hanna';
@@ -181,10 +209,6 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
       timeline.notes.nangya = '장패가 여포군에 합류';
     }
     if (!flags.habiYubiInSopae && flags.habiSopaeCaptured) timeline.notes.sopae = '고순이 소패를 지킴';
-    if (flags.nangyaEpilogueComplete) {
-      timeline.factions.sujun = 'neutral';
-      timeline.notes.sujun = '원술이 수춘성을 잃고 회수를 건넜다';
-    }
     timeline.flag = mapId === 'nangya' ? 'nangya' : stage === 'jangryo_sopae_siege' ? 'sopae' : 'habi';
     return timeline;
   }
