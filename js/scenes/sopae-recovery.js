@@ -25,7 +25,7 @@ let sopaeRecoveryBusy = false;
 
 function sopaeRecoveryObjective() {
   const count = GameState.flags.sopaeRemnants?.length || 0;
-  if (GameState.flags.sopaeRecoveryPhase === 'muster') return '관우군과 미방군을 편성하고 유비에게 보고하라';
+  if (GameState.flags.sopaeRecoveryPhase === 'muster') return '관우군과 미방군을 편성해 출진하라';
   return count < 3 ? `흩어진 유비군 병사들을 찾아라 (${count}/3)` : '흩어진 병사들을 모두 모았다 · 유비에게 보고하라';
 }
 
@@ -161,7 +161,7 @@ function interactSopaeRecovery(id,context) {
   const remnant = SOPAE_SCATTERED.find(group=>group.id === id);
   if (remnant) { rallySopaeRemnant(remnant); return; }
   if (id === 'yubi') {
-    if (GameState.flags.sopaeRecoveryPhase === 'muster') prepareSopaePass();
+    if (GameState.flags.sopaeRecoveryPhase === 'muster') bogyangTalk(bogyangLines(['유비','군세가 준비되면 수춘으로 향하는 길목으로 출진하거라.']));
     else if (GameState.flags.sopaeRemnants.length === 3) reportSopaeRecovery();
     else bogyangTalk(bogyangLines(['유비','성 밖에 흩어진 우리 병사들을 찾아주겠느냐?']));
     return;
@@ -227,7 +227,7 @@ function prepareSopaePass() {
     return;
   }
   const used = playerArmies().flatMap(army=>[army.deputy,...army.generals]);
-  openArmyBox(updateHUD,{
+  openArmyBox(prepareSopaePass,{
     commanderId,field:commanderId === 'gwanwoo' ? 'army' : 'allyArmy',
     excludeIds:['gwanwoo','mibang',...used],
     initialTroops:Math.floor(GameState.resources.troop / missing.length / 100) * 100,

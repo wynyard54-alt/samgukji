@@ -6,7 +6,7 @@ const RenewalPortraits = (() => {
     공손찬:'gongsonchan', 원소:'wonso', 손견:'songyeon',
     곽가:'gwakga', 순욱:'sunuk', 원술:'wonsul', 손책:'sonchaek',
     조조:'jojo', 화웅:'hwaung', 도겸:'dogyeom',
-    미축:'michuk', 동탁:'dongtak', 허저:'heojeo', 마대:'madae',
+    미축:'michuk', 미방:'mibang', 동탁:'dongtak', 허저:'heojeo', 마대:'madae',
   };
   function url(id) {
     const revisions = {

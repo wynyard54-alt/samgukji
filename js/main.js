@@ -697,8 +697,8 @@ function updateHUD() {
     const muster = gs.flags.sopaeRecoveryPhase === 'muster';
     const ready = gs.army?.troop > 0 && gs.allyArmy?.troop > 0;
     progressBtn.classList.toggle('hidden',!muster || sopaeRecoveryBusy);
-    progressBtn.textContent = ready ? '출진 보고 · 유비와 대화' : '군세 편성';
-    progressBtn.onclick = ready ? ()=>centerAlert('관청 앞 유비에게 출진을 보고하라.') : prepareSopaePass;
+    progressBtn.textContent = ready ? '협곡으로 출진' : '군세 편성';
+    progressBtn.onclick = prepareSopaePass;
   } else if (stage === 'warmap' && MapView.currentMapId === 'hoesu') {
     if (gs.flags.hoesuCleared) {
       progressBtn.classList.remove('hidden');
