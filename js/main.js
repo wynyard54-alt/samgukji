@@ -4035,12 +4035,14 @@ function showJangsunArmyGuide(onDone) {
   let highlighted = null;
   const highlight = id => {
     highlighted?.classList.remove('army-guide-highlight');
-    highlighted = id ? document.getElementById(id) : null;
+    const target = id ? document.getElementById(id) : null;
+    highlighted = target?.closest('.army-formation-row') || target;
     highlighted?.classList.add('army-guide-highlight');
   };
 
   openArmyBox(null,{preview:true});
   Dialogue.show([
+    line('여기서 출전할 병사의 수를 정하게. 편성할 수 있는 병력과 최소 인원은 아래에 적혀 있네.','army-troop-slider'),
     line('보병은 활이나 말 없이도 꾸릴 수 있네. 궁병은 떨어진 곳에서도 적을 쏠 수 있고, 기병은 같은 행동력으로 더 멀리 움직이지.','army-unittype-list'),
     line('궁병 한 명에 활 하나, 기병 한 명에 말 한 필이 필요하네.','army-unittype-list'),
     line('활과 군마는 장터 상인에게서 살 수 있네. 원하는 만큼 편성되지 않으면 여기 적힌 보유량을 살펴보게.','army-unittype-list'),
@@ -4073,9 +4075,9 @@ function showJangsunArmyGuide(onDone) {
     const height = MapView.isRotatedPresentation() ? window.innerWidth : window.innerHeight;
     box.style.setProperty('--army-guide-height',`${height-dialogue.offsetHeight-48}px`);
     highlight(target);
-    if (scroll.contains(highlighted)) {
-      const row = highlighted.closest('.army-formation-row');
-      if (row) scroll.scrollTop = row.offsetTop - scroll.offsetTop;
+    if (highlighted && scroll.contains(highlighted)) {
+      scroll.scrollTop = highlighted.offsetTop - scroll.offsetTop
+        - (scroll.clientHeight - highlighted.offsetHeight) / 2;
     }
   });
 }

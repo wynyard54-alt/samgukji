@@ -1377,6 +1377,20 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
 }
 
 
+#army-box.army-guide-preview .army-formation-row:not(.army-guide-highlight) {
+  opacity: .48;
+}
+#army-box.army-guide-preview .army-guide-highlight {
+  outline: 3px solid #916111;
+  outline-offset: -3px;
+  background: #fff3cb;
+  box-shadow: none;
+}
+#army-box.army-guide-preview .army-guide-highlight > label {
+  background: #765015;
+  color: #fff9e8;
+}
+
 #army-box.army-guide-preview #army-close,
 #army-box.army-guide-preview #army-desc,
 #army-box.army-guide-preview #army-confirm { display: none; }
