@@ -93,12 +93,18 @@ function toast(msg) {
 
 function showChoice(text, options) {
   const box = document.getElementById('choice-box');
-  document.getElementById('choice-text').textContent = text;
+  document.getElementById('choice-text').replaceChildren(text);
   const wrap = document.getElementById('choice-buttons');
   wrap.innerHTML = '';
   options.forEach((opt) => {
     const b = document.createElement('button');
     b.textContent = opt.label;
+    if (opt.hint) {
+      const hint = document.createElement('small');
+      hint.className = 'choice-button-hint';
+      hint.textContent = opt.hint;
+      b.append(hint);
+    }
     b.onclick = () => { box.classList.add('hidden'); if (opt.cb) opt.cb(); };
     wrap.appendChild(b);
   });
@@ -1295,7 +1301,48 @@ function openWarCommandMenu(id) {
   // 경우는 이 메뉴를 열지 않고 handleEnemyInitiatedEngagement로 처리된다),
   // 잘못 눌렀거나 아직 싸울 준비가 안 됐을 때 그냥 닫고 나갈 수 있어야 한다.
   options.push({ label: '그만두기', cb: () => {} });
-  showChoice(`${rd.name} 군세와 마주쳤다. 어떻게 하시겠습니까?`, options);
+  showChoice(warCommandSummary(id),options);
+}
+
+function warCommandSummary(id,notice = '') {
+  const rd = ROSTER[id];
+  const card = document.createElement('div');
+  card.className = 'war-command-summary';
+  const title = document.createElement('strong');
+  title.textContent = `${rd.name}군`;
+  const count = document.createElement('span');
+  count.className = 'war-command-troops';
+  count.textContent = `병력 ${(rd.troop || 0).toLocaleString()}`;
+  const heading = document.createElement('div');
+  heading.className = 'war-command-heading';
+  heading.append(title,count);
+  card.append(heading);
+  const stats = document.createElement('div');
+  stats.className = 'war-command-stats';
+  stats.textContent = `${UNIT_TYPE_NAMES[unitTypeOf(rd)]} · 무력 ${enemyArmyGrade(rd)} · 지력 ${enemyJiryeokGrade(rd)}`;
+  card.append(stats);
+  if (notice) {
+    const detail = document.createElement('div');
+    detail.className = 'war-command-stats';
+    detail.textContent = notice;
+    card.append(detail);
+  }
+  const effects = MapView.armyEffects(id,rd,mapPosOf(id));
+  if (effects.length) {
+    const list = document.createElement('ul');
+    list.className = 'war-command-effects';
+    list.setAttribute('aria-label','군세 상태');
+    for (const {glyph,label} of effects) {
+      const item = document.createElement('li');
+      const icon = document.createElement('span');
+      icon.textContent = glyph;
+      icon.setAttribute('aria-hidden','true');
+      item.append(icon,label);
+      list.append(item);
+    }
+    card.append(list);
+  }
+  return card;
 }
 
 // ---- 책략 커맨드 ----
@@ -1539,7 +1586,7 @@ function inAttackRange(a, b, range) {
 // 사거리 판정(resolveArmyBattle)처럼 "관우군이든 유비군이든" 위치가
 // 필요한 곳에서 이 함수 하나로 both를 처리한다.
 function mapPosOf(id) {
-  return id === GameState.mainHero ? MapView.playerPos : (stage === 'bogyang' || isNangyaBattle()) ? MapView.npcPos(id) : npcMapPos(id);
+  return id === GameState.mainHero ? MapView.playerPos : (stage === 'bogyang' || isNangyaBattle() || isSopaePass()) ? MapView.npcPos(id) : npcMapPos(id);
 }
 function shuffled(arr) {
   const a = arr.slice();
@@ -2087,7 +2134,7 @@ function warDuelOption(commanderId, id) {
   if (inAttackRange(mapPosOf(commanderId), mapPosOf(id), 1)) {
     const chance = warDuelAcceptance(id);
     const hint = chance ? `${chanceDescription(chance)} 수락` : '상대가 수락하지 않음';
-    return { label:`일기토 (행동력 ${DUEL_AP_COST}) · ${hint}`, cb:() => attemptDuelChallenge(id) };
+    return { label:`일기토 (행동력 ${DUEL_AP_COST})`, hint, cb:() => attemptDuelChallenge(id) };
   }
   return null;
 }
@@ -4656,7 +4703,7 @@ function prepareChanganArmy() {
 function openChanganBattleMenu(id) {
   const intercepted = engagementBudget != null;
   const duel = warDuelOption(GameState.mainHero, id);
-  showChoice(intercepted ? `이각의 주력군이 따라붙었다! (적 행동력 ${Math.floor(engagementBudget)})` : `${ROSTER[id].name}와 마주쳤다.`, [
+  showChoice(warCommandSummary(id,intercepted ? `추격군 도착 · 적 행동력 ${Math.floor(engagementBudget)}` : ''),[
     ...(duel ? [duel] : []),
     { label:`전투 (행동력 ${ARMY_BATTLE_AP_COST})`, cb:() => fightChanganEnemy(id) },
     { label:'책략 (행동력 1)', cb:() => attemptStrategy(id) },

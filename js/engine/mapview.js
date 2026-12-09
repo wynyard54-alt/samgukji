@@ -543,6 +543,7 @@ const MapView = (function () {
 
   function render() {
     if (!map) return;
+    armyBadges.length = 0;
     frameTime = performance.now();
     walkingOnScreen = false;
     if (!cameraPanTimer) updateCamera();
@@ -601,7 +602,8 @@ const MapView = (function () {
     }
 
     if (!map.backgroundKey) drawFrontDecor();
-    drawArmyStatuses(actors);
+    drawArmyBadges();
+    drawArmyStatuses();
     if (sceneOverlay) { sceneOverlay(ctx,camera); scheduleEffectFrame(); }
     drawLocationRibbon();
     if (walkingOnScreen || (!reducedMotion.matches && (statusMotions.size || StatusEffects.fireTilesForMap(mapId).length))) scheduleEffectFrame();
@@ -830,6 +832,18 @@ const MapView = (function () {
     ganpa:'간파', bangye:'반계', immune:'면역', evade:'회피', rangeOverride:'사거리↑',
     forceTypeAdvantage:'상성 우위', ignoreTypeDisadvantage:'상성 불리 무효',
   };
+  const armyBadges = [];
+  const statusIcons = {
+    confuse:['↻','#ffd57d'], fear:['≋','#c197fb'], taunt:['➜','#ff9280'],
+    dmgTakenMult:['◇','#e0bd9f'], dmgDealtMult:['⚔','#e6a87c'],
+    stratBlocked:['⊘','#c197fb'], apMult:['ϟ','#eac47d'], moveCostMult:['»','#98ceef'],
+    noCounter:['⊣','#ff9280'], gradeBoost:['★','#ffd57d'], evade:['≈','#98ceef'],
+    immune:['◆','#acdba0'], forceFirstStrike:['⚡︎','#ffd57d'], doubleAttack:['Ⅱ','#e6a87c'],
+    guaranteedCapture:['⌗','#ff9280'], moveMoraleCost:['↓','#ff9280'],
+    stratSuccessMult:['策','#c197fb'], rangeOverride:['◎','#98ceef'],
+    forceTypeAdvantage:['▲','#acdba0'], ignoreTypeDisadvantage:['◇','#acdba0'],
+    ganpa:['◉','#98ceef'], bangye:['↶','#c197fb'],
+  };
   const statusPriority = ['confuse','fear','taunt','stratBlocked','apMult','moveCostMult','noCounter'];
 
   function armyStatusText(status) {
@@ -842,33 +856,98 @@ const MapView = (function () {
     return name + (untilUsed ? ' 1회' : ` ${turnsLeft}턴`);
   }
 
-  function drawArmyStatuses(actors) {
-    const now = performance.now();
-    for (const [id, effect] of statusMotions) {
-      if (now - effect.started >= STATUS_MOTION_MS || !StatusEffects.hasStatus(id,effect.type)) statusMotions.delete(id);
+  function armyEffects(id, army, position) {
+    const statuses = [...StatusEffects.activeStatuses(id),...StatusEffects.activeStatuses(army.deputy)]
+      .filter((status,i,all)=>all.findIndex(other=>other.type===status.type)===i)
+      .sort((a,b)=>(statusPriority.indexOf(a.type)+1 || 99)-(statusPriority.indexOf(b.type)+1 || 99));
+    const effects = statuses.map(status=>{
+      const [glyph,color] = statusIcons[status.type] || ['•','#e9d8b4'];
+      const directional = ['apMult','moveCostMult','dmgDealtMult','dmgTakenMult','stratSuccessMult','gradeBoost'].includes(status.type);
+      const down = status.type === 'gradeBoost' ? status.magnitude<0 : status.magnitude<1;
+      return {type:status.type,glyph:directional ? glyph+(down?'↓':'↑') : glyph,color,
+        count:status.untilUsed ? '1' : String(status.turnsLeft),label:armyStatusText(status)};
+    });
+    if (StatusEffects.chainedWith(id).length) effects.push({glyph:'∞',color:'#c197fb',count:'',label:'연환'});
+    if (position && StatusEffects.fireTilesForMap(mapId).some(f=>f.x===position.x && f.y===position.y)) {
+      effects.unshift({glyph:'火',color:'#f49b65',count:'',label:'화염 위'});
     }
-    const fires = StatusEffects.fireTilesForMap(mapId);
-    for (const {type,data} of actors) {
-      if (type === 'ambient' || type === 'foreground' || type === 'prop') continue;
-      const id = type === 'player' ? GameState.mainHero : data.id;
-      const army = type === 'player' ? GameState.army : data.personOnly ? null
-        : playerArmyFor(id) || ROSTER[id];
-      if (!(army?.troop > 0)) continue;
-      const deputy = army.deputy;
-      const statuses = [...StatusEffects.activeStatuses(id), ...StatusEffects.activeStatuses(deputy)]
-        .filter((status,i,all) => all.findIndex(other => other.type === status.type) === i)
-        .sort((a,b) => (statusPriority.indexOf(a.type)+1 || 99) - (statusPriority.indexOf(b.type)+1 || 99));
-      const labels = statuses.map(armyStatusText);
-      if (StatusEffects.chainedWith(id).length) labels.push('연환');
-      if (fires.some(fire => fire.x === (data.tileX ?? data.x) && fire.y === (data.tileY ?? data.y))) labels.unshift('화염 위');
-      const x = worldX(data.x) + TILE/2;
-      let y = worldY(data.y) - (type === 'player' ? 59 : 42);
-      for (let i = 0; i < labels.length; i += 2) {
-        drawTag(x,y,labels.slice(i,i+2).join(' · '),'rgba(61,37,49,.94)');
-        y -= 19;
+    return effects;
+  }
+
+  function drawArmyBadges() {
+    const occupied = [];
+    ctx.save();
+    ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    armyBadges.sort((a,b)=>a.y-b.y || a.x-b.x);
+    for (const badge of armyBadges) {
+      const {id,army,x,y} = badge;
+      const effects = armyEffects(id,army,badge.position);
+      const displayed = effects.slice(0,2);
+      if (effects.length>2) displayed.push({glyph:`+${effects.length-2}`,color:'#e9d8b4',count:''});
+      const name = `${ROSTER[id].name} ${army.troop.toLocaleString()}`;
+      const nameWidth = Math.ceil(ctx.measureText(name).width);
+      const widths = displayed.map(effect=>Math.ceil(ctx.measureText(effect.glyph+effect.count).width)+10);
+      const w = nameWidth+16+widths.reduce((sum,width)=>sum+width,0);
+      const left = Math.max(2,Math.min(x-w/2,canvas.width-w-2));
+      if (x<0 || x>canvas.width || y<0 || y>canvas.height) continue;
+      let top = Math.max(2,y-15);
+      const overlaps = value=>occupied.some(r=>left<r.left+r.w+2 && left+w+2>r.left &&
+        value<r.top+20 && value+20>r.top);
+      const candidates = [top,top-20,top+20,top-40,top+40];
+      const available = candidates.find(value=>value>=2 && value+18<=canvas.height && !overlaps(value));
+      if (available != null) top = available;
+      Object.assign(badge,{left,top,w});
+      occupied.push(badge);
+      ctx.fillStyle = '#211c1af2';
+      ctx.beginPath(); ctx.roundRect(left,top,w,18,4); ctx.fill();
+      const active = id === (controlledId || GameState.mainHero) && (!warRoundActive || activeCommanderId===id);
+      if (active) { ctx.strokeStyle='#efca73'; ctx.lineWidth=1.4; ctx.stroke(); }
+      ctx.fillStyle = badge.friendly ? '#8fbc74' : '#dc7769';
+      ctx.fillRect(left+4,top+5,3,8);
+      ctx.fillStyle = '#fff3da'; ctx.fillText(name,left+10,top+9);
+      let cursor = left+nameWidth+14;
+      displayed.forEach((effect,index)=>{
+        ctx.fillStyle = '#594052'; ctx.fillRect(cursor-1,top+3,widths[index]-3,12);
+        ctx.fillStyle = effect.color;
+        if (effect.type === 'confuse' || effect.type === 'dmgTakenMult') {
+          drawArmyBadgeSymbol(effect,cursor+5,top+9);
+          const detail = effect.type === 'dmgTakenMult' ? effect.glyph.slice(1)+effect.count : effect.count;
+          ctx.fillText(detail,cursor+10,top+9);
+        } else ctx.fillText(effect.glyph+effect.count,cursor+1,top+9);
+        cursor += widths[index];
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawArmyBadgeSymbol(effect,x,y) {
+    ctx.strokeStyle = effect.color;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    if (effect.type === 'confuse') {
+      for (let i=0;i<=16;i++) {
+        const angle = i/16*Math.PI*3;
+        const radius = .5+i*.23;
+        ctx.lineTo(x+Math.cos(angle)*radius,y+Math.sin(angle)*radius);
       }
-      const effect = statusMotions.get(id);
-      if (effect) drawStatusMotion(effect,data,x,y-12,(now-effect.started)/STATUS_MOTION_MS);
+    } else {
+      ctx.moveTo(x-3.5,y-3.5); ctx.lineTo(x+3.5,y-3.5);
+      ctx.lineTo(x+3,y); ctx.lineTo(x,y+4);
+      ctx.lineTo(x-3,y); ctx.closePath();
+    }
+    ctx.stroke();
+  }
+
+  function drawArmyStatuses() {
+    const now = performance.now();
+    for (const [id,effect] of statusMotions) {
+      if (now-effect.started>=STATUS_MOTION_MS || !StatusEffects.hasStatus(id,effect.type)) statusMotions.delete(id);
+      else {
+        const badge = armyBadges.find(item=>item.id===id);
+        if (badge) drawStatusMotion(effect,badge.position,badge.x,(badge.top ?? badge.y)-10,(now-effect.started)/STATUS_MOTION_MS);
+      }
     }
   }
 
@@ -1073,7 +1152,12 @@ const MapView = (function () {
     // 등용된 장수는 마을에 남아 모병/훈련을 돕는다 - 이름표에 담당 역할을 표기한다.
     // 오프셋(-20)은 캐릭터 머리 위로 확실히 띄우기 위한 값 - 예전엔 -7이라
     // 얼굴에 이름표가 겹쳐 보였다.
-    if (n.sceneArmy) {
+    const badgeArmy = fieldArmy || (enemyArmy || n.sceneArmy ? rd : scriptedFieldArmy ? armyFor(n.id) : null);
+    if (!n._atResidence && badgeArmy?.troop > 0) {
+      armyBadges.push({id:n.id,army:badgeArmy,x,y:worldY(n.y)-20,friendly:!!fieldArmy,
+        position:{x:n.tileX ?? n.x,y:n.tileY ?? n.y}});
+      drawDamageFloat(n.id,x,worldY(n.y)-35);
+    } else if (n.sceneArmy) {
       drawTag(x,worldY(n.y)-20,n.label,'#40372c');
     } else if (GameState.npcStatus[n.id] === 'recruited' && !fieldArmy) {
       drawTag(x, worldY(n.y)-20, `${rd.name} · ${scholar ? '모병' : '훈련'}`, '#2f4d33');
@@ -1118,10 +1202,8 @@ const MapView = (function () {
     if (army?.troop > 0 && hero.dir === 'up') drawArmyEscort(hero,hero.dir,frame,attackBumpOffset(id));
     // Named hero marker stays subtle: unique color/weapon should do most of the work.
     // 출정 중(군세 편성 완료)에는 적 군세와 같은 형식으로 [병력/무력/지력]을 함께 표기한다.
-    if (army) {
-      const deputy = army.deputy ? ROSTER[army.deputy] : null;
-      const jiryeok = gradeFor(deputy ? deputy.stats.int : 0, JIRYEOK_GRADES);
-      drawTag(x, y-64, `${ROSTER[id].name} · 병${army.troop} · 무${playerArmyGrade()} · 지${jiryeok}`, 'rgba(32,46,31,.82)');
+    if (army?.troop > 0) {
+      armyBadges.push({id,army,x,y:y-64,friendly:true,position:{x:hero.tileX ?? hero.x,y:hero.tileY ?? hero.y}});
       drawDamageFloat(id, x, y-79);
     } else {
       ctx.fillStyle='rgba(32,46,31,.82)';ctx.beginPath();ctx.roundRect(x-19,y-75,38,16,7);ctx.fill();
@@ -1941,7 +2023,15 @@ const MapView = (function () {
   // 다 들어가다 보니 타일 2~3개 폭) 플레이어가 작은 스프라이트 대신 그
   // 이름표를 누르는 게 오히려 자연스럽다 - 정확히 그 타일을 클릭하지
   // 않아도 이름표가 실제로 그려지는 영역이면 같은 유닛으로 인식한다.
-  function npcAtLabel(wx, wy) {
+  function npcAtLabel(wx, wy, tileNpc) {
+    const sx = wx-camera.x, sy = wy-camera.y;
+    for (const badge of [...armyBadges].reverse()) {
+      if (sx<badge.left || sx>badge.left+badge.w || sy<badge.top || sy>badge.top+18) continue;
+      if (!Number.isFinite(badge.left)) continue;
+      const actor = liveNpcs.find(n=>n.id===badge.id);
+      if (actor && npcOnField(actor)) return effectiveNpc(actor);
+    }
+    if (tileNpc) return tileNpc;
     // wx/wy는 클릭 핸들러가 넘겨주는 "카메라 보정을 더한" 순수 월드 픽셀
     // 좌표(=npcAt이 타일로 나누는 것과 같은 좌표계)다 - worldX/worldY는
     // 반대로 카메라를 뺀 "캔버스 그리기용" 좌표라 여기서 그대로 쓰면 안 된다.
@@ -1955,7 +2045,7 @@ const MapView = (function () {
       const x = shown.x * TILE + TILE / 2, y = shown.y * TILE - 20;
       ctx.font = '11px "Noto Sans KR",sans-serif';
       const w = Math.max(50, ctx.measureText(text).width + 14);
-      if (wx >= x - w / 2 && wx <= x + w / 2 && wy >= y - 15 && wy <= y + 3) return n;
+      if (!armyBadges.some(b=>b.id===n.id) && wx >= x - w / 2 && wx <= x + w / 2 && wy >= y - 15 && wy <= y + 3) return n;
       // 이름표 판정과 타일(npcAt) 판정 사이에 좁은 틈이 있다 - 캐릭터
       // 스프라이트는 drawNpc에서 footY(타일 하단 근처) 기준으로 위쪽으로
       // 그려지는데(기본 96x96, sx.67/sy.70 → 폭 64px·높이 67px), 그 머리
@@ -2012,7 +2102,7 @@ const MapView = (function () {
         return;
       }
     }
-    const npc=tileNpc || npcAtLabel(wx,wy);
+    const npc=npcAtLabel(wx,wy,tileNpc);
     const mover=activeMover();
     const range=controlledArmyRange();
     const inRange = !!(npc && mover && inAttackRange(npc, mover, range));
@@ -2063,7 +2153,7 @@ const MapView = (function () {
 
   return {
     isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
-    panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,
+    panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
     get camera(){return {...camera};},
     get mainHeroVisible(){return mainHeroOnField();},
