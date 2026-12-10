@@ -295,6 +295,10 @@ const MapView = (function () {
       ...crowd.map(n=>`npc_${n.archetype}`),...(map.fieldProps || []).map(prop=>prop.key)];
     if (mapId === 'sopae_pass') assets.push('sopaePassBoulder');
     if (GameState.army || map.apMovement) assets.push('npc_guard');
+    for (const army of [...playerArmies(),...liveNpcs.map(n=>ROSTER[n.id])]) {
+      const sprite = armyEscortSprites[unitTypeOf(army)];
+      if (sprite) assets.push(sprite.key);
+    }
     const loading = SceneAssets.wait(assets.map(key=>FieldAssets.get(key)));
     mapMedia = loading;
     if (loading) loading.then(()=>{
@@ -1121,12 +1125,28 @@ const MapView = (function () {
     }
   }
 
-  function drawArmyEscort(actor, dir, frame, bump) {
+  const armyEscortSprites = {
+    archer:{key:'escort_archer',size:46},
+    cavalry:{key:'escort_cavalry',size:58},
+  };
+  const escortFacing = {down:[0,0],up:[1,0],left:[0,1],right:[1,1]};
+  const escortCell = 128;
+
+  function drawArmyEscort(actor, dir, frame, bump, army) {
+    const sprite = armyEscortSprites[unitTypeOf(army)];
+    const mounted = sprite === armyEscortSprites.cavalry;
     const side = dir === 'left' ? 1 : dir === 'right' ? -1 : 0;
-    const depth = dir === 'up' ? .72 : -.48;
-    for (const offset of [-.59,.59]) {
-      const x = worldX(actor.x + (side ? side * .63 : offset)) + TILE/2;
-      const y = worldY(actor.y + (side ? offset * .72 : depth)) + TILE*.9 - bump;
+    const depth = dir === 'up' ? (mounted ? .88 : .72) : (mounted ? -.64 : -.48);
+    const spread = mounted ? .73 : .59;
+    for (const offset of [-spread,spread]) {
+      const x = worldX(actor.x + (side ? side*(mounted ? .8 : .63) : offset)) + TILE/2;
+      const y = worldY(actor.y + (side ? offset*.72 : depth)) + TILE*.9 - bump;
+      if (sprite) {
+        const [column,row] = escortFacing[dir] || escortFacing.down;
+        const bob = frame === 1 ? 2 : 0;
+        if (FieldAssets.draw(ctx,sprite.key,x-sprite.size/2,y-sprite.size-bob,sprite.size,sprite.size,
+          column*escortCell,row*escortCell,escortCell,escortCell)) continue;
+      }
       if (!FieldAssets.sprite(ctx,'npc_guard',x,y,dir,frame,96,96,.42,3,.44)) {
         drawPersonSprite(x,y,{palette:PALETTES.ash,archetype:'guard',scale:.67,dir});
       }
@@ -1161,9 +1181,11 @@ const MapView = (function () {
     const fieldArmy = !n.personOnly && playerArmyFor(n.id);
     const enemyArmy = !hidden && !n.personOnly && rd.kind === 'enemy' &&
       GameState.npcStatus[n.id] !== 'recruited' && rd.troop > 0;
-    const scriptedFieldArmy = n.labelFromArmy && armyFor(n.id)?.troop > 0;
+    const scriptedArmy = n.labelFromArmy && armyFor(n.id);
+    const scriptedFieldArmy = scriptedArmy?.troop > 0;
+    const escortArmy = fieldArmy || scriptedArmy || rd;
     const escort = n.sceneArmy || fieldArmy?.troop > 0 || enemyArmy || scriptedFieldArmy;
-    if (escort && dir !== 'up') drawArmyEscort(n,dir,frame,attackBumpOffset(n.id));
+    if (escort && dir !== 'up') drawArmyEscort(n,dir,frame,attackBumpOffset(n.id),escortArmy);
     const drawn=FieldAssets.sprite(ctx,spec.key,x,y,dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy);
     if (!drawn) {
       const palette=hidden
@@ -1174,7 +1196,7 @@ const MapView = (function () {
       drawPersonSprite(x,y,{palette,archetype:scholar?'scholar':'warrior',scale:1.04,dir:'down',heroId:n.id});
     }
 
-    if (escort && dir === 'up') drawArmyEscort(n,dir,frame,attackBumpOffset(n.id));
+    if (escort && dir === 'up') drawArmyEscort(n,dir,frame,attackBumpOffset(n.id),escortArmy);
 
     // 하비 관청 모병 5인 - 아직 안 써본 인물은 머리 위에 [?], 3달을 기다린
     // 진규만 준비되면 [!]로 바뀌어 "가서 받아오자"를 알려준다.
@@ -1223,7 +1245,7 @@ const MapView = (function () {
     const key=id==='gwanwoo' ? 'hero_gwanwoo' : 'hero_jangbi';
     const frame=hero._walkFrame || 0;
     const army = GameState.army;
-    if (army?.troop > 0 && hero.dir !== 'up') drawArmyEscort(hero,hero.dir,frame,attackBumpOffset(id));
+    if (army?.troop > 0 && hero.dir !== 'up') drawArmyEscort(hero,hero.dir,frame,attackBumpOffset(id),army);
     const spec = ROSTER[id]?.sprite;
     const drawn = spec?.directional
       ? FieldAssets.sprite(ctx,spec.key,x,spriteY,hero.dir,frame,spec.fw,spec.fh,spec.sx,3,spec.sy)
@@ -1236,7 +1258,7 @@ const MapView = (function () {
         : {robe:'#7b4035',dark:'#4d2b27',trim:'#b58c4f',skin:'#bd795e'};
       drawPersonSprite(x,spriteY,{palette,archetype:'hero',scale:1.17,dir:hero.dir,heroId:id});
     }
-    if (army?.troop > 0 && hero.dir === 'up') drawArmyEscort(hero,hero.dir,frame,attackBumpOffset(id));
+    if (army?.troop > 0 && hero.dir === 'up') drawArmyEscort(hero,hero.dir,frame,attackBumpOffset(id),army);
     // Named hero marker stays subtle: unique color/weapon should do most of the work.
     // 출정 중(군세 편성 완료)에는 적 군세와 같은 형식으로 [병력/무력/지력]을 함께 표기한다.
     if (army?.troop > 0) {

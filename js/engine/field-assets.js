@@ -20,6 +20,8 @@ const FieldAssets = (function () {
     npc_scholar:'npc_scholar_hd.png',
     npc_elder:'npc_elder_hd.png',
     npc_guard:'npc_guard_hd.png',
+    escort_archer:'escort_archer.webp',
+    escort_cavalry:'escort_cavalry.webp',
     npc_child:'npc_child_hd.png',
     npc_porter:'npc_porter_hd.png',
     tile_dirt:'tile_dirt.png',
