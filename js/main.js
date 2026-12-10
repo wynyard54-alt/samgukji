@@ -5082,58 +5082,71 @@ function stationRecruitOrRemove(id) {
   MapView.removeNpc(id);
 }
 
-function formatStatLine(stats) {
-  return `공${stats.atk} 방${stats.def} 속${stats.spd} 지${stats.int} 매${stats.cha} 통${stats.lead || 0}`;
+function rosterArt(rd) {
+  const portrait = RenewalPortraits.url(rd.id);
+  if (portrait) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = portrait;
+    return img;
+  }
+  const {key, fw, fh} = rd.sprite || (isScholarType(rd) ? SPRITE_ELDER : SPRITE_COALITION);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  canvas.setAttribute('aria-hidden','true');
+  const sprite = FieldAssets.get(key);
+  const draw = () => FieldAssets.draw(canvas.getContext('2d'),key,0,0,96,96,0,0,fw,fh,false);
+  if (FieldAssets.ready(sprite)) draw();
+  else sprite?.addEventListener('load',draw,{once:true});
+  return canvas;
 }
 
 function renderRosterPanel() {
   const wrap = document.getElementById('roster-list');
-  wrap.innerHTML = '';
+  wrap.replaceChildren();
   const hero = GameState.heroData();
   const core = Object.values(ROSTER)
     .filter((rd) => rd.affiliation === hero.affiliation && (rd.role === '주군' || rd.kind === 'playable'))
-    .map((rd) => ({ id:rd.id, role:rd.role === '주군' ? '군주' : '장수', lord:rd.role === '주군' }));
+    .map((rd) => rd.id);
   const lordId = hero.routeLord;
-  if (lordId && !core.some(({ id }) => id === lordId)) core.unshift({ id:lordId, role:'군주', lord:true });
-  const entries = [...new Map([
+  if (lordId && !core.includes(lordId)) core.unshift(lordId);
+  const armies = playerArmies();
+  const entries = new Set([
     ...core,
-    { id:hero.id, role:'장수' },
-    ...availableOfficerIds().map((id) => ({ id, role:null })),
-    ...playerArmies().filter((army) => army.deputy).map((army) => ({ id:army.deputy, role:'책사' })),
-  ].map((entry) => [entry.id, entry])).values()];
-  entries.forEach(({ id, role, lord }) => {
+    hero.id,
+    ...availableOfficerIds(),
+    ...armies.map(army => army.deputy),
+    ...armies.flatMap(army => [army.commanderId, ...(army.generals || [])]),
+  ]);
+  for (const id of entries) {
     const rd = GameState.officerData(id);
-    if (!rd) return;
-    const scholar = !lord && (role === '책사' || (role == null && isScholarType(rd)));
-    const label = role || (scholar ? '책사' : '장수');
-    const div = document.createElement('div');
-    div.className = 'roster-row' + (lord ? ' lord' : '');
-    const statsLine = rd.stats
-      ? `<div class="roster-stats">${formatStatLine(rd.stats)}</div>`
-      : '';
-    const sids = strategiesFor(id);
-    const strategyLine = sids.length
-      ? `<div class="roster-strategy">책략: ${sids.map((sid) => `${STRATEGIES[sid].name}(${STRATEGIES[sid].grade})`).join(', ')}</div>`
-      : '';
-    // 책사가 목록에서부터 책략 이름을 미리 보여주는 것과 똑같이, 무장도
-    // 필살기를 배웠다면 목록에서부터 이름을 미리 보여준다 - 눌러서 상세보기로
-    // 들어가면(openHeroDetail) 이름별 기력 소모/효과까지 전문이 나온다.
-    const skillLine = (rd.skills && rd.skills.length)
-      ? `<div class="roster-strategy">필살기: ${rd.skills.map((sid) => (SKILL_POOL[sid] ? SKILL_POOL[sid].name : sid)).join(', ')}</div>`
-      : '';
-    div.innerHTML = `<div class="roster-row-main"><span class="roster-role${scholar ? ' scholar' : ''}">${label}</span><span class="roster-name">${rd.name}</span></div>${statsLine}${strategyLine}${skillLine}`;
-    div.onclick = () => openHeroDetail(id, label);
-    wrap.appendChild(div);
-  });
+    if (!rd) continue;
+    const isLord = id === lordId || rd.role === '주군';
+    const label = isLord ? '군주' : isScholarType(rd) ? '책사' : '장수';
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'roster-row';
+    row.dataset.officer = id;
+    const title = document.createElement('span');
+    title.innerHTML = `<strong>${rd.name}</strong><small>${label}</small>`;
+    row.append(rosterArt(rd),title);
+    row.onclick = () => {
+      wrap.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+      row.setAttribute('aria-pressed','true');
+      renderRosterDetail(rd,label);
+      document.querySelector('#roster-box .inventory-paper').scrollTop = 0;
+    };
+    row.setAttribute('aria-pressed','false');
+    wrap.appendChild(row);
+  }
+  const selected = [...wrap.children].find(row => row.dataset.officer === hero.id) || wrap.firstElementChild;
+  selected?.click();
 }
 
-// 장수 상세보기 - [장수] 목록에서 인물 하나를 탭하면 뜨는 간략 정보 카드.
-// "이 사람이 누구야?"에 바로 답할 수 있는 정도로만(소속/한 줄 업적/결말),
-// 장황한 설명은 넣지 않는다.
 const playerPanel = document.getElementById('player-panel');
 playerPanel.onclick = () => {
   if (isScriptedScenePlaying() || warUiBusy()) return;
-  openHeroDetail(GameState.mainHero,'플레이 장수');
+  openRosterPanel();
 };
 playerPanel.onkeydown = event => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -5142,21 +5155,18 @@ playerPanel.onkeydown = event => {
   playerPanel.click();
 };
 
-function openHeroDetail(id, label) {
-  const rd = GameState.officerData(id);
-  if (!rd) return;
+function renderRosterDetail(rd, label) {
+  const id = rd.id;
+  document.getElementById('roster-art').replaceChildren(rosterArt(rd));
   document.getElementById('hero-detail-name').textContent = rd.name;
-  document.getElementById('hero-detail-role').textContent = label;
-  const growth = document.getElementById('hero-detail-growth');
+  document.getElementById('hero-detail-role').textContent = id === 'jangpae' ? `태산의 장수 · ${label}` : label;
+  document.getElementById('roster-stats').innerHTML = Object.entries(STAT_LABELS)
+    .map(([key,name]) => `<div><dt>${name}</dt><dd>${rd.stats?.[key] ?? '–'}</dd></div>`).join('');
   const isPlayer = id === GameState.mainHero;
+  const growth = document.getElementById('hero-detail-growth');
+  growth.textContent = isPlayer
+    ? `체력 ${heroCurrentHp()} / ${heroMaxHp()}　·　수련 노력치 ${GameState.trainingEv ?? 0} / 100` : '';
   growth.classList.toggle('hidden',!isPlayer);
-  if (isPlayer) {
-    growth.innerHTML = `<dl>${[
-      ['체력',`${heroCurrentHp()} / ${heroMaxHp()}`],
-      ...Object.entries(STAT_LABELS).map(([key,name])=>[name,rd.stats[key] ?? 0]),
-      ['수련 노력치',`${GameState.trainingEv ?? 0} / 100`],
-    ].map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
-  }
   document.getElementById('hero-detail-bio').textContent = rd.bio || '아직 소개 문구가 준비되지 않았습니다.';
   const skillLines = [];
   if (rd.skills && rd.skills.length) {
@@ -5167,24 +5177,33 @@ function openHeroDetail(id, label) {
   skillLines.push(...sids.map((sid) => `책략: ${STRATEGIES[sid].name}(${STRATEGIES[sid].grade}급) - ${STRATEGIES[sid].desc}`));
   const skillsEl = document.getElementById('hero-detail-skills');
   skillsEl.innerHTML = skillLines.length ? skillLines.map((l) => `<div>${l}</div>`).join('') : '';
-  document.getElementById('hero-detail-box').classList.remove('hidden');
 }
 
 // ---- 가방(인벤토리) ----
 const BAG_SLOTS = 10;
-// TODO: 실제 청룡언월도 아이콘 이미지를 받으면 icon을 이모지 대신 <img> 경로로 교체한다.
 function renderBagPanel() {
   const grid = document.getElementById('bag-grid');
-  grid.innerHTML = '';
+  grid.replaceChildren();
   const hero = GameState.heroData();
-  const items = hero.weapon ? [{ name:hero.weapon, icon:'🗡️', desc:`${hero.name}의 무기.` }] : [];
+  document.getElementById('bag-owner').textContent = `${hero.name}의 소지품`;
+  document.getElementById('bag-equipment-card').classList.toggle('hidden', !hero.weapon);
+  document.getElementById('bag-empty').classList.toggle('hidden', !!hero.weapon);
+  document.getElementById('bag-item-name').textContent = hero.weapon || '';
+  document.getElementById('bag-weapon-script').textContent = hero.battleArt?.weapon || hero.weapon || '';
+  const wearer = document.getElementById('bag-wearer');
+  const name = document.createElement('span');
+  name.textContent = hero.name;
+  wearer.replaceChildren(rosterArt(hero), name);
   for (let i = 0; i < BAG_SLOTS; i++) {
-    const item = items[i];
     const slot = document.createElement('div');
-    slot.className = 'bag-slot' + (item ? ' filled' : '');
-    if (item) {
-      slot.innerHTML = `<span>${item.icon}</span><span class="bag-slot-name">${item.name}</span>`;
-      slot.onclick = () => toast(`${item.name} — ${item.desc}`);
+    slot.className = 'bag-slot';
+    if (i === 0 && hero.weapon) {
+      slot.classList.add('filled');
+      const name = document.createElement('strong');
+      name.textContent = hero.weapon;
+      const state = document.createElement('small');
+      state.textContent = '장착 중';
+      slot.append(name,state);
     }
     grid.appendChild(slot);
   }
@@ -5508,13 +5527,10 @@ function closeRosterPanel() {
 }
 
 document.getElementById('roster-close').onclick = closeRosterPanel;
-document.getElementById('hero-detail-close').onclick = () => {
-  document.getElementById('hero-detail-box').classList.add('hidden');
-};
 window.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && !document.getElementById('roster-box').classList.contains('hidden')) {
-    closeRosterPanel();
-  }
+  if (ev.key !== 'Escape') return;
+  closeRosterPanel();
+  document.getElementById('bag-box').classList.add('hidden');
 });
 
 // ---------------- 저장/불러오기 ----------------

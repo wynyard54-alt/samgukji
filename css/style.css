@@ -400,90 +400,121 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 }
 #timing-hint{ font-size:11px; color:var(--ink-soft); margin-top:10px; }
 
-/* 가방 */
-#bag-box{
-  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
-  width:min(360px,90vw); max-height:80vh; overflow-y:auto;
-  background:var(--panel); border:1px solid var(--panel-border);
-  border-radius:12px; padding:20px; box-shadow:0 12px 30px rgba(43,38,32,0.35); z-index:60;
+/* 장수와 가방의 목재·황동 틀 */
+.inventory-frame{
+  --frame-shape:polygon(0 20px,9px 20px,9px 9px,20px 9px,20px 0,
+    calc(100% - 20px) 0,calc(100% - 20px) 9px,calc(100% - 9px) 9px,calc(100% - 9px) 20px,100% 20px,
+    100% calc(100% - 20px),calc(100% - 9px) calc(100% - 20px),calc(100% - 9px) calc(100% - 9px),calc(100% - 20px) calc(100% - 9px),calc(100% - 20px) 100%,
+    20px 100%,20px calc(100% - 9px),9px calc(100% - 9px),9px calc(100% - 20px),0 calc(100% - 20px));
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:60;
+  width:min(920px,95vw); height:min(510px,94vh); padding:12px;
+  isolation:isolate; filter:drop-shadow(0 10px 12px #140d0ac9);
 }
-#bag-box.hidden{ display:none; }
-#bag-close{
-  position:absolute; top:12px; right:14px; width:28px; height:28px; border-radius:50%;
-  border:1px solid var(--panel-border); background:#fff8ea; color:var(--ink);
-  font-size:14px; line-height:1; cursor:pointer;
+.inventory-frame.hidden{ display:none; }
+.inventory-frame::before,.inventory-frame::after{
+  content:""; position:absolute; clip-path:var(--frame-shape); pointer-events:none;
 }
-#bag-close:hover{ background:var(--accent); color:#fff8ea; }
-#bag-title{ font-family:"Song Myung",serif; font-size:18px; margin-bottom:14px; padding-right:24px; }
-#bag-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
-.bag-slot{
-  aspect-ratio:1; border-radius:8px; border:1px solid var(--panel-border); background:#fff8ea;
-  display:flex; align-items:center; justify-content:center; font-size:22px; cursor:default; position:relative;
+.inventory-frame::before{
+  inset:0; z-index:-2;
+  background:linear-gradient(168deg,#f4d896,#78603a 15%,#c9a563 38%,#624625 68%,#c8a067 90%,#362719);
 }
-.bag-slot.filled{ cursor:pointer; border-color:var(--accent); }
-.bag-slot.filled:hover{ background:#fff2d9; }
-.bag-slot-name{
-  position:absolute; bottom:2px; left:2px; right:2px; font-size:8.5px; color:var(--ink-soft);
-  text-align:center; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+.inventory-frame::after{
+  inset:3px; z-index:-1;
+  background:repeating-linear-gradient(2deg,transparent 0 3px,#a87f481b 4px,#0d09073b 6px),
+    linear-gradient(#503a27,#211813 36% 63%,#59402b);
+  box-shadow:inset 0 0 0 2px #23160e,inset 0 0 0 4px #b68c5277,inset 0 0 0 7px #1a120d;
 }
-/* 세로 모바일 회전 트랜스폼 아래에서는 width는 vh, max-height는 vw 기준이어야
-   실제 화면 안에 들어온다 (군세 편성 창과 같은 이유). */
-@media (orientation:portrait) and (max-width:1024px){
-  #bag-box{ width:min(360px,80vh); max-height:min(86vw,480px); padding:16px; }
+.inventory-corner{
+  position:absolute; width:30px; height:30px; pointer-events:none; z-index:1;
+  border:6px double #d0ab6f; border-right:0; border-bottom:0; border-radius:10px 0 0;
 }
-
-/* 장수탭 */
-#roster-box{
-  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
-  width:min(420px,90vw); max-height:80vh; overflow-y:auto;
-  background:var(--panel); border:1px solid var(--panel-border);
-  border-radius:12px; padding:20px; box-shadow:0 12px 30px rgba(43,38,32,0.35); z-index:60;
+.inventory-corner::after{
+  content:""; position:absolute; left:2px; top:2px; width:5px; height:5px;
+  transform:rotate(45deg); background:linear-gradient(135deg,#e0c396,#71532e);
 }
-#roster-box.hidden{ display:none; }
-/* 세로 모바일 회전 트랜스폼 아래에서는 width는 vh, max-height는 vw 기준이어야
-   실제 화면 안에 들어온다 (가방/군세 편성 창과 같은 이유). */
-@media (orientation:portrait) and (max-width:1024px){
-  #roster-box{ width:min(420px,80vh); max-height:min(86vw,520px); padding:16px; }
+.inventory-corner.tl{ top:9px; left:9px; }
+.inventory-corner.tr{ top:9px; right:9px; transform:scaleX(-1); }
+.inventory-corner.bl{ bottom:9px; left:9px; transform:scaleY(-1); }
+.inventory-corner.br{ bottom:9px; right:9px; transform:scale(-1); }
+.inventory-shell{
+  height:100%; display:flex; flex-direction:column; overflow:hidden;
+  border:1px solid #a58048; border-radius:8px; background:#25211b;
+  box-shadow:0 0 0 2px #110c09,0 0 0 3px #80613f;
 }
-#roster-title{ font-family:"Song Myung",serif; font-size:18px; margin-bottom:14px; }
-#roster-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.inventory-shell header{
+  display:flex; align-items:center; gap:10px; flex:none; padding:6px 16px;
+  background:linear-gradient(#3d3021,#282018); color:#f3e9d1; border-bottom:3px double #a17b47;
+}
+.inventory-shell header h2{ margin:0; font-size:22px; color:#f3e9d1; }
+.inventory-shell header img{ width:28px; height:28px; object-fit:contain; }
+.inventory-shell header button{
+  margin-left:auto; width:36px; height:36px; border:1px solid #806747; border-radius:7px;
+  background:#3d3327; color:#fff3da; font-size:22px; cursor:pointer;
+}
+.inventory-body{ flex:1; min-height:0; display:grid; grid-template-columns:minmax(134px,29%) minmax(0,1fr); }
+.inventory-sidebar,.inventory-paper{ min-width:0; overflow:auto; overscroll-behavior:contain; }
+.inventory-sidebar{ padding:10px; color:#f3e9d1; }
+.inventory-paper{
+  padding:clamp(12px,2.1vmin,22px); color:#30261d;
+  background:radial-gradient(ellipse at top left,#fff7df,#efdfba); box-shadow:inset 0 0 11px #9b71403b;
+}
+.inventory-kicker{ color:#47604c; font-weight:700; font-size:13px; margin:0 0 4px; }
+#roster-list{ display:grid; gap:6px; }
 .roster-row{
-  display:flex; flex-direction:column; gap:5px; padding:8px 10px; cursor:pointer;
-  background:#fff8ea; border:1px solid var(--panel-border); border-radius:8px;
+  display:flex; width:100%; min-width:0; align-items:center; gap:10px; padding:5px 8px;
+  text-align:left; color:inherit; background:#312a22; border:1px solid #62503a; border-radius:7px; cursor:pointer;
 }
-.roster-row:hover{ border-color:var(--accent); background:#fff2d9; }
-.roster-row-main{ display:flex; align-items:center; gap:10px; }
-.roster-role{
-  font-size:11px; font-weight:700; color:#fff8ea; background:var(--accent);
-  border-radius:5px; padding:3px 7px; flex:none; min-width:34px; text-align:center;
+.roster-row:hover,.roster-row[aria-pressed="true"]{ border-color:#d6b472; background:#51422a; }
+.roster-row img,.roster-row canvas{
+  flex:none; width:40px; height:40px; object-fit:cover; object-position:center 25%; border-radius:5px; background:#201c18;
 }
-.roster-row.lord .roster-role{ background:#7a3a2b; }
-.roster-role.scholar{ background:#3a6b7a; }
-.roster-name{ font-size:14px; font-weight:600; }
-.roster-sub{ font-size:11.5px; color:var(--ink-soft); margin-left:auto; }
-.roster-stats{ font-size:11.5px; color:var(--ink-soft); padding-left:44px; }
-.roster-strategy{ font-size:11.5px; color:var(--accent-strong); padding-left:44px; }
-
-/* 장수 상세보기 */
-#hero-detail-box{
-  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
-  width:min(380px,90vw); max-height:80vh; overflow-y:auto;
-  background:var(--panel); border:1px solid var(--panel-border);
-  border-radius:12px; padding:20px; box-shadow:0 12px 30px rgba(43,38,32,0.35); z-index:70;
+.roster-row strong{ font-size:15px; }
+.roster-row small{ display:block; color:#e3cda5; font-size:12px; }
+.roster-profile{ display:grid; grid-template-columns:minmax(70px,29%) minmax(0,1fr); gap:clamp(10px,2vmin,18px); }
+#roster-art{
+  align-self:start; aspect-ratio:4 / 5; overflow:hidden; border:1px solid #ab8a58; border-radius:7px; background:#362b20;
 }
-#hero-detail-box.hidden{ display:none; }
-#hero-detail-close{
-  position:absolute; top:12px; right:14px; width:28px; height:28px; border-radius:50%;
-  border:1px solid var(--panel-border); background:#fff8ea; color:var(--ink);
-  font-size:14px; line-height:1; cursor:pointer;
+#roster-art :is(img,canvas){ display:block; width:100%; height:100%; object-fit:cover; object-position:center 25%; }
+#roster-art canvas{ object-fit:contain; }
+#hero-detail-name,#bag-item-name{ font-size:clamp(21px,5vmin,32px); }
+.roster-profile h3,#bag-owner{ margin:5px 0 7px; font-size:15px; }
+#hero-detail-bio,#hero-detail-skills,#hero-detail-growth{ font-size:14px; line-height:1.55; margin:0; word-break:keep-all; }
+#hero-detail-growth,#hero-detail-skills:not(:empty){ margin-top:9px; }
+#roster-stats{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px; margin:12px 0 0; }
+#roster-stats div{ padding:5px 0; text-align:center; border:1px solid #d3ba8d; border-radius:6px; background:#fff6de; }
+#roster-stats dt{ font-size:11px; }
+#roster-stats dd{ margin:0; font-weight:700; }
+#bag-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.bag-slot{
+  min-height:40px; aspect-ratio:1.15; display:grid; place-items:center; text-align:center;
+  border:1px solid #514333; border-radius:7px; background:#211d17; font-size:12px; word-break:keep-all;
 }
-#hero-detail-close:hover{ background:var(--accent); color:#fff8ea; }
-#hero-detail-role{ display:inline-block; margin-bottom:8px; }
-#hero-detail-name{ font-family:"Song Myung",serif; font-size:19px; margin-bottom:10px; padding-right:24px; }
-#hero-detail-bio{ font-size:13.5px; line-height:1.6; color:var(--ink); margin-bottom:12px; }
-#hero-detail-skills{ font-size:12.5px; line-height:1.7; color:var(--ink-soft); display:flex; flex-direction:column; gap:4px; }
+.bag-slot.filled{ border-color:#e3bf73; background:#56462b; }
+#bag-equipment-card{
+  display:grid; grid-template-columns:minmax(72px,34%) minmax(0,1fr); min-height:180px;
+  overflow:hidden; border:1px solid #ad8d56; border-radius:9px; background:#fff4d9;
+  box-shadow:0 3px 9px #68462120;
+}
+#bag-equipment-card.hidden{ display:none; }
+.bag-item-art{
+  display:grid; place-items:center; min-height:100%; padding:12px 6px;
+  color:#e6ca91; background:radial-gradient(ellipse at 46% 24%,#5e5238,#29271e 75%);
+  box-shadow:inset 0 0 0 5px #2b261f,inset 0 0 0 6px #af8a4e;
+}
+#bag-weapon-script{
+  writing-mode:vertical-rl; font-family:"Song Myung",serif; font-size:clamp(17px,5vmin,32px);
+  letter-spacing:.12em; text-shadow:0 2px 2px #140e09; text-align:center;
+}
+.bag-item-copy{ padding:clamp(11px,3vmin,24px); }
+.bag-item-details{ display:grid; grid-template-columns:1fr 1.5fr; gap:7px; margin:12px 0 0; }
+.bag-item-details div{ border:1px solid #d3ba8d; border-radius:6px; padding:6px 8px; background:#f3e6c5; min-width:0; }
+.bag-item-details dt{ font-size:12px; color:#685537; }
+.bag-item-details dd{ margin:2px 0 0; display:flex; min-height:26px; align-items:center; gap:5px; font-size:14px; font-weight:700; }
+#bag-wearer :is(img,canvas){ width:25px; height:25px; object-fit:cover; object-position:center 25%; border-radius:4px; }
+.bag-slot.filled{ display:flex; flex-direction:column; justify-content:center; padding:3px; }
+.bag-slot small{ color:#e4d2a9; font-size:10px; }
 @media (orientation:portrait) and (max-width:1024px){
-  #hero-detail-box{ width:min(380px,80vh); max-height:min(86vw,480px); padding:16px; }
+  .inventory-frame{ width:min(920px,93vh); height:min(510px,94vw); }
 }
 
 /* 군세 편성 */
