@@ -1,7 +1,7 @@
 // 지도와 장면 그림은 선택한 이야기에서 필요한 시점에 불러온다.
 function warmFieldMap(id) {
   const key = MAPS[id]?.backgroundKey;
-  if (key) FieldAssets.get(key);
+  if (key) SceneAssets.warm([FieldAssets.get(key,'low')]);
 }
 
 
@@ -714,7 +714,7 @@ function updateHUD() {
 
 // ---------------- NPC interaction ----------------
 function isScriptedScenePlaying() {
-  return sopaeRecoveryBusy || takhyeonOpeningBusy || habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
+  return SceneAssets.waiting || sopaeRecoveryBusy || takhyeonOpeningBusy || habiSceneBusy || (stage === 'bogyang' && bogyangBusy) || changanPursuerMarching || mapBriefingActive || stage === 'changan_failed' || stage === 'changan_departed' || stage === 'hanae_departed' || stage === 'hogwan_epilogue' || stage === 'jangryo_habi_entry' || stage === 'sopae_finale' || stage === 'heodo_departure' ||
     (stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && !GameState.flags.sopaeInvasionResolved);
 }
 
@@ -1290,7 +1290,10 @@ function openWarCommandMenu(id) {
   // 판정과 같은 inAttackRange를 그대로 쓰되 range를 항상 1(인접)로
   // 고정해, 병종에 상관없이 "붙어 있는지"만 본다.
   const duel = warDuelOption(ctx.commanderId, id);
-  if (duel) options.push(duel);
+  if (duel) {
+    options.push(duel);
+    Battle.prepare(GameState.officerData(ctx.commanderId),rd);
+  }
   // engagementBudget이 설정돼 있으면(적이 자동으로 다가와 붙어 이 메뉴가
   // 뜬 경우) 이 교전은 적이 다가와 붙인 것이라, 궁병 사거리 판정에서
   // "누가 다가갔는지"를 정확히 반영해야 한다.
@@ -3361,7 +3364,7 @@ function startWarRound() {
 // (적 차례가 자동으로 플레이어와 붙어버린 경우) 다음 차례로 자동 진행하지
 // 않고 플레이어가 그 교전을 다 처리할 때까지 기다린다.
 function warUiBusy() {
-  return Dialogue.isActive() ||
+  return SceneAssets.waiting || Dialogue.isActive() ||
     !document.getElementById('choice-box').classList.contains('hidden') ||
     !document.getElementById('battle-screen').classList.contains('hidden') ||
     !document.getElementById('army-box').classList.contains('hidden');
@@ -4703,6 +4706,7 @@ function prepareChanganArmy() {
 function openChanganBattleMenu(id) {
   const intercepted = engagementBudget != null;
   const duel = warDuelOption(GameState.mainHero, id);
+  if (duel) Battle.prepare(GameState.heroData(),ROSTER[id]);
   showChoice(warCommandSummary(id,intercepted ? `추격군 도착 · 적 행동력 ${Math.floor(engagementBudget)}` : ''),[
     ...(duel ? [duel] : []),
     { label:`전투 (행동력 ${ARMY_BATTLE_AP_COST})`, cb:() => fightChanganEnemy(id) },

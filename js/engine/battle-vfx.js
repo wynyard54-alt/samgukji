@@ -203,5 +203,5 @@ const BattleVFX = (function () {
   BattleEvents.on('gaugeChange', onGauge);
   BattleEvents.on('battleEnd', onBattleEnd);
 
-  return { init: ensureDOM };
+  return { init: ensureDOM, artSource:data=>artFor(data.id,data).src };
 })();

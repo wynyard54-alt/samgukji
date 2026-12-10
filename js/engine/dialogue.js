@@ -301,7 +301,8 @@ const Dialogue = (function () {
         return;
       }
       sceneEl.classList.add('hidden');
-      sceneImg.onload = sceneImg.onerror = () => { sceneEl.classList.remove('hidden'); };
+      sceneImg.onload = () => { sceneEl.classList.remove('hidden'); };
+      sceneImg.onerror = () => { viewport?.classList.remove('scene-active'); };
       sceneImg.src = src;
     } else {
       sceneImg.onload = sceneImg.onerror = null;
@@ -327,6 +328,19 @@ const Dialogue = (function () {
 
   function render() {
     const line = queue[idx];
+    const currentQueue = queue, currentIndex = idx;
+    const nextScene = queue.slice(idx+1).find(entry=>entry.scene && entry.scene!==line.scene)?.scene;
+    const artwork = SceneAssets.wait([line.scene]);
+    const map = MapView.mediaReady;
+    SceneAssets.warm([nextScene]);
+    if (!artwork && !map) { renderLine(line); return; }
+    autoLocked = true;
+    Promise.all([artwork,map]).then(()=>{
+      if (active && queue===currentQueue && idx===currentIndex) renderLine(line);
+    });
+  }
+
+  function renderLine(line) {
     const pictured = RenewalPortraits.forSpeaker(portrait,line.speaker);
     box.classList.toggle('with-portrait',pictured);
     nameEl.textContent = line.speaker;
@@ -347,8 +361,6 @@ const Dialogue = (function () {
     }
     onLine?.(line);
     setScene(line.scene);
-    const nextScene = queue[idx+1]?.scene;
-    if (nextScene && nextScene !== line.scene) new Image().src = nextScene;
     CoalitionMap.show(line.coalitionBeat,line.nangyaBeat);
     clearAutoTimer();
     snapVisible(box);

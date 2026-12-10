@@ -209,11 +209,14 @@ const MapView = (function () {
     resizeTimer = setTimeout(() => { applyCameraSize(); render(); }, 120);
   });
 
+  let mapMedia = null;
+
   function load(id, opts) {
     // 이전 지도에서 진행 중이던 컷신 연출(카메라 고정/군세 술렁임)이 있었다면
     // 새 지도로 넘어갈 때 확실히 정리한다.
     if (cameraPanTimer) { clearInterval(cameraPanTimer); cameraPanTimer = null; }
     if (stirTimer) { clearInterval(stirTimer); stirTimer = null; }
+    if (crowdTimer) { clearInterval(crowdTimer); crowdTimer = null; }
     stirHomes = null;
     cameraFocus = null;
     walks = new WeakMap();
@@ -286,8 +289,37 @@ const MapView = (function () {
     crowd = (map.ambient || []).map((a, i) => ({ ...a, _id:`ambient_${i}`, _homeX:a.x, _homeY:a.y, _dir:'down' }));
 
     applyCameraSize();
-    startCrowd();
-    render();
+    const hero = ROSTER[GameState.mainHero]?.sprite?.key;
+    const assets = [map.backgroundKey,hero || (GameState.mainHero === 'gwanwoo' ? 'hero_gwanwoo' : 'hero_jangbi'),
+      ...liveNpcs.map(n=>n.sprite?.key || ROSTER[n.id]?.sprite?.key),
+      ...crowd.map(n=>`npc_${n.archetype}`),...(map.fieldProps || []).map(prop=>prop.key)];
+    if (mapId === 'sopae_pass') assets.push('sopaePassBoulder');
+    if (GameState.army || map.apMovement) assets.push('npc_guard');
+    const loading = SceneAssets.wait(assets.map(key=>FieldAssets.get(key)));
+    mapMedia = loading;
+    if (loading) loading.then(()=>{
+      if (mapMedia !== loading) return;
+      mapMedia = null;
+      startCrowd();
+      render();
+    });
+    else {
+      startCrowd();
+      render();
+    }
+    const next = {takhyeon:'pyeongwon',pyeongwon:'camp',camp:'warmap',
+      hoenam:'hoesu',hoesu:'sopae',changan:'hanae',hanae:'bogyang',heodo_court:'sopae'}[id];
+    const warm = ()=>{
+      if (mapId !== id) return;
+      if (next) warmFieldMap(next);
+      if (id === 'sopae' && stage === 'sopae_recovery') warmFieldMap('sopae_pass');
+      if (id === 'sopae' && (stage === 'sopae_finale' || stage === 'jangryo_sopae_siege')) {
+        Battle.prepare(GameState.heroData(),ROSTER[GameState.mainHero==='gwanwoo' ? 'jangryo' : 'gwanwoo']);
+        if (stage === 'sopae_finale') warmFieldMap('heodo_court');
+      }
+    };
+    if (loading) loading.then(warm);
+    else warm();
   }
 
   function startCrowd() {
@@ -364,6 +396,11 @@ const MapView = (function () {
   let cameraPanTimer = null;
   function panCameraTo(x, y, durationMs, onArrival) {
     if (!map) return;
+    if (mapMedia) {
+      const actor = player;
+      mapMedia.then(()=>{ if (player === actor) panCameraTo(x,y,durationMs,onArrival); });
+      return;
+    }
     if (cameraPanTimer) { clearInterval(cameraPanTimer); cameraPanTimer = null; }
     const startX = camera.x, startY = camera.y;
     const maxX = Math.max(0, map.width*TILE - camera.w);
@@ -542,7 +579,7 @@ const MapView = (function () {
   }
 
   function render() {
-    if (!map) return;
+    if (!map || mapMedia) return;
     armyBadges.length = 0;
     frameTime = performance.now();
     walkingOnScreen = false;
@@ -651,7 +688,7 @@ const MapView = (function () {
   }
 
   function drawMapBackground() {
-    FieldAssets.draw(ctx,map.backgroundKey,worldX(0),worldY(0),map.width*TILE,map.height*TILE);
+    if (!FieldAssets.draw(ctx,map.backgroundKey,worldX(0),worldY(0),map.width*TILE,map.height*TILE)) drawGround();
   }
 
   function setSceneOverlay(draw) { sceneOverlay = draw; render(); }
@@ -1325,7 +1362,7 @@ const MapView = (function () {
   }
 
   function tryMove(dx, dy, { interactOnContact = true } = {}) {
-    if (!map || movementLocked) return;
+    if (!map || movementLocked || SceneAssets.waiting) return;
     const mover = activeMover();
     if (!mover) return;
     // 지금 조작 중인 쪽의 군세 - 평소엔 관우군(GameState.army), 회남 벌판에서
@@ -1409,7 +1446,7 @@ const MapView = (function () {
   }
 
   function interactFacing() {
-    if (movementLocked) return;
+    if (movementLocked || SceneAssets.waiting) return;
     const mover = activeMover();
     if (!mover) return;
     const dirs = mover.dir==='up' ? [[0,-1],[-1,0],[1,0],[0,1]] :
@@ -1570,7 +1607,8 @@ const MapView = (function () {
         if (callback) callback();
       }, duration + SCRIPTED_ARRIVAL_HOLD_MS);
     };
-    tick();
+    if (mapMedia) mapMedia.then(tick);
+    else tick();
   }
 
   // 스토리 진행에 따라 지도에 새 인물을 등장시킨다 (등무 처치 후 정원지 등장 등).
@@ -2078,6 +2116,7 @@ const MapView = (function () {
   // 대조해본 적이 없었다 - 그래서 틀린 걸 못 잡았다). 아래 공식이 그
   // 픽셀 검증으로 확인한 올바른 역변환이다.
   function handleCanvasTap(clientX, clientY) {
+    if (SceneAssets.waiting) return;
     const rect=canvas.getBoundingClientRect();
     let wx, wy;
     if (isRotatedPresentation()) {
@@ -2155,6 +2194,7 @@ const MapView = (function () {
     isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
+    get mediaReady(){return mapMedia;},
     get camera(){return {...camera};},
     get mainHeroVisible(){return mainHeroOnField();},
     get playerPos(){return {x:player.x,y:player.y,dir:player.dir};},

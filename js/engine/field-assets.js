@@ -56,11 +56,12 @@ const FieldAssets = (function () {
     changan_overview:'changan_map_v1.jpg?v=4',
   };
 
-  function get(key) {
+  function get(key, priority = 'auto') {
     if (!manifest[key]) return null;
     if (cache[key]) return cache[key];
     const img = new Image();
     img.decoding = 'async';
+    img.fetchPriority = priority;
     img.onload = () => window.dispatchEvent(new CustomEvent('fieldassetload'));
     img.src = ROOT + manifest[key];
     cache[key] = img;
@@ -243,4 +244,60 @@ const FieldAssets = (function () {
   }
 
   return { get, ready, draw, tile, sprite, keys: () => Object.keys(manifest) };
+})();
+
+// 장면에 필요한 이미지의 디코딩을 공유한다. 느린 장면만 전환 표시로 가린다.
+const SceneAssets = (() => {
+  const urls = new Map();
+  const pending = new WeakMap();
+  const settled = new WeakSet();
+  const overlay = document.getElementById('scene-loading');
+  let waits = 0;
+
+  function image(src, priority) {
+    if (!urls.has(src)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.fetchPriority = priority;
+      img.src = src;
+      urls.set(src,img);
+    }
+    return urls.get(src);
+  }
+
+  function prepare(items, priority) {
+    return [...new Set(items.filter(Boolean).map(item=>typeof item === 'string' ? image(item,priority) : item))]
+      .filter(img=>!settled.has(img))
+      .map(img=>{
+        if (priority === 'high') img.fetchPriority = 'high';
+        if (!pending.has(img)) {
+          pending.set(img,img.decode().catch(()=>{}).then(()=>{ settled.add(img); }));
+        }
+        return pending.get(img);
+      });
+  }
+
+  function warm(items) {
+    prepare(items,'low');
+  }
+
+  function wait(items) {
+    const tasks = prepare(items,'high');
+    if (!tasks.length) return null;
+    if (++waits === 1) overlay.classList.remove('hidden');
+    let timeout;
+    const deadline = new Promise(resolve=>{ timeout = setTimeout(resolve,8000); });
+    return Promise.race([Promise.all(tasks),deadline]).finally(()=>{
+      clearTimeout(timeout);
+      if (!--waits) overlay.classList.add('hidden');
+    });
+  }
+
+  window.addEventListener('keydown',event=>{
+    if (!waits || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },true);
+
+  return {warm,wait,get waiting(){return waits>0;}};
 })();

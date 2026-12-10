@@ -365,7 +365,17 @@ const Battle = (function () {
     }, Math.max(0, payload.hold));
   }
 
+  const art = (player,enemy)=>['assets/battle/duel_bg_hulao_v1.jpg',
+    BattleVFX.artSource(player),BattleVFX.artSource(enemy)];
+  function prepare(player,enemy) { SceneAssets.warm(art(player,enemy)); }
+
   function start(opts) {
+    const pending = SceneAssets.wait(art(opts.player,opts.enemy));
+    if (pending) return pending.then(()=>startReady(opts));
+    startReady(opts);
+  }
+
+  function startReady(opts) {
     p = initFighter(opts.player, opts.startHp);
     e = initFighter(opts.enemy);
     round = 0;
@@ -403,7 +413,7 @@ const Battle = (function () {
   }
 
   async function showExhibition(opts) {
-    start({ ...opts, exhibition: true });
+    await start({ ...opts, exhibition: true });
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await wait(1100);
     rounds: for (const dodge of opts.dodgeRounds) {
@@ -475,5 +485,5 @@ const Battle = (function () {
     }
   });
 
-  return { start, showExhibition, maxHP };
+  return { start, showExhibition, maxHP, prepare };
 })();

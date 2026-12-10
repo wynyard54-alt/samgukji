@@ -1415,3 +1415,15 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
 #army-box.army-guide-preview #army-formation-fields { gap: 3px; }
 #army-box.army-guide-preview .army-formation-row { min-height: 28px; }
 #army-box.army-guide-preview #army-power { margin: 5px 0 0; }
+
+#scene-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #211913;
+  color: #f7e5c0;
+  font: 500 16px "Noto Sans KR", sans-serif;
+  z-index: 1000;
+}
+#scene-loading.hidden { display: none; }
