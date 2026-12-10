@@ -38,6 +38,15 @@ const GameState = {
   npcVisible: {}, // id -> bool (for chance-based npcs)
   flags: { act1: false, act2: false },
 
+  // 전장에만 속하는 교전 및 책략 상태를 정리한다.
+  clearBattleEffects() {
+    this.warLocks = {};
+    this.armyStatus = {};
+    this.warChains = {};
+    this.tileEffects = {};
+    this.strategyUsedInScene = {};
+  },
+
   reset(hero) {
     this.mainHero = hero;
     this.year = 184; this.month = 3;
@@ -54,11 +63,7 @@ const GameState = {
     this.heroHp = null;
     this.army = null;
     this.allyArmy = null;
-    this.warLocks = {};
-    this.armyStatus = {};
-    this.warChains = {};
-    this.tileEffects = {};
-    this.strategyUsedInScene = {};
+    this.clearBattleEffects();
     this.strategyUsedInMonth = {};
     this.heroGrowth = null;
     this.trainingEv = 0;

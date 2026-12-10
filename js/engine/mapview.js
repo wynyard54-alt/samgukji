@@ -210,6 +210,16 @@ const MapView = (function () {
   });
 
   let mapMedia = null;
+  let restoringMap = false;
+
+  function restoreMap(loadSavedMap) {
+    restoringMap = true;
+    try {
+      loadSavedMap();
+    } finally {
+      restoringMap = false;
+    }
+  }
 
   function load(id, opts) {
     // 이전 지도에서 진행 중이던 컷신 연출(카메라 고정/군세 술렁임)이 있었다면
@@ -221,6 +231,9 @@ const MapView = (function () {
     cameraFocus = null;
     walks = new WeakMap();
     clearMovementInput();
+    if (mapId !== id && !restoringMap) {
+      GameState.clearBattleEffects();
+    }
     mapId = id;
     map = MAPS[id];
     foregroundCrops = [
@@ -2213,7 +2226,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
+    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
     get mediaReady(){return mapMedia;},

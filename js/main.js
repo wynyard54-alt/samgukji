@@ -3379,7 +3379,10 @@ function activateWarUnit({ preserveAp = false } = {}) {
     const id = warOrder[warIndex];
     // 회수평야에서 관우가 미끼로 쓰이다 군세가 무너지면(handleHoesuArmyDown)
     // 더 이상 차례를 받지 않는다 - 유비군만으로 계속 진행한다.
-    if (id === GameState.mainHero && GameState.flags.hoesuGwanwooDown) { warIndex++; continue; }
+    if (MapView.currentMapId === 'hoesu' && id === GameState.mainHero && GameState.flags.hoesuGwanwooDown) {
+      warIndex++;
+      continue;
+    }
     const army = playerArmyFor(id);
     if (army ? army.troop > 0 : id === GameState.mainHero || MapView.liveNpcIds.includes(id)) break;
     warIndex++; // 이번 라운드 도중 이미 격파/포획된 대상은 건너뛴다
@@ -5697,6 +5700,7 @@ function restoreSavedWarTurn(turn) {
 function applySaveSnapshot(snap) {
   endWarInitiative();
   engagementBudget = null;
+  GameState.clearBattleEffects();
   Object.keys(snap.gameState).forEach((k) => { GameState[k] = snap.gameState[k]; });
   GameState.restoreHeroGrowth(snap.gameState.heroGrowth);
   // 기존 소패 저장에는 원문사극 발동 여부만 기록되어 있었다.
@@ -5704,7 +5708,7 @@ function applySaveSnapshot(snap) {
     GameState.flags.sopaeInvasionResolved = true;
   }
   const playerPos = snap.stage === 'bogyang' ? migrateBogyangSave(snap.playerPos) : snap.playerPos;
-  resumeExploreStage(snap.stage, playerPos, snap.mapId);
+  MapView.restoreMap(() => resumeExploreStage(snap.stage, playerPos, snap.mapId));
   if (stage === 'bogyang' && isBogyangBattle()) {
     if (snap.warTurn) restoreSavedWarTurn(snap.warTurn);
     else startWarRound();
