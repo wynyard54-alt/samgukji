@@ -5181,6 +5181,11 @@ function renderRosterDetail(rd, label) {
 
 // ---- 가방(인벤토리) ----
 const BAG_SLOTS = 10;
+const BAG_WEAPON_ART = {
+  '청룡언월도':'gwanwoo',
+  '장팔사모':'jangbi',
+  '장창':'jangryo',
+};
 function renderBagPanel() {
   const grid = document.getElementById('bag-grid');
   grid.replaceChildren();
@@ -5189,7 +5194,15 @@ function renderBagPanel() {
   document.getElementById('bag-equipment-card').classList.toggle('hidden', !hero.weapon);
   document.getElementById('bag-empty').classList.toggle('hidden', !!hero.weapon);
   document.getElementById('bag-item-name').textContent = hero.weapon || '';
-  document.getElementById('bag-weapon-script').textContent = hero.battleArt?.weapon || hero.weapon || '';
+  const artKey = BAG_WEAPON_ART[hero.weapon];
+  const art = document.getElementById('bag-weapon-image');
+  const artSrc = artKey ? `assets/ui/renewal/items/${artKey}.webp` : '';
+  const script = document.getElementById('bag-weapon-script');
+  script.textContent = hero.battleArt?.weapon || hero.weapon || '';
+  art.classList.toggle('hidden', !artSrc);
+  script.classList.toggle('hidden', !!artSrc);
+  if (artSrc) art.src = artSrc;
+  else art.removeAttribute('src');
   const wearer = document.getElementById('bag-wearer');
   const name = document.createElement('span');
   name.textContent = hero.name;
@@ -5203,6 +5216,12 @@ function renderBagPanel() {
       name.textContent = hero.weapon;
       const state = document.createElement('small');
       state.textContent = '장착 중';
+      if (artSrc) {
+        const thumbnail = document.createElement('img');
+        thumbnail.src = artSrc;
+        thumbnail.alt = '';
+        slot.append(thumbnail);
+      }
       slot.append(name,state);
     }
     grid.appendChild(slot);
