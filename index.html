@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>어린이 삼국지 — 챕터1: 도원결의</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261210-388">
-<link rel="stylesheet" href="css/renewal.css?v=20261210-385">
+<link rel="stylesheet" href="css/style.css?v=20261210-389">
+<link rel="stylesheet" href="css/renewal.css?v=20261210-389">
 </head>
 <body>
 
@@ -557,33 +557,47 @@
 </div>
 
 <!-- 설정 -->
-<div id="settings-box" class="hidden">
-  <button id="settings-close" aria-label="닫기">✕</button>
-  <div id="settings-title">설정</div>
-  <div id="settings-menu-list">
-    <button id="settings-save" class="settings-menu-btn">저장/불러오기</button>
-    <button id="settings-gotitle" class="settings-menu-btn">처음으로</button>
-    <button id="settings-quit" class="settings-menu-btn">게임종료</button>
+<div id="settings-box" class="inventory-frame hidden" role="dialog" aria-labelledby="settings-title">
+  <div class="inventory-shell">
+    <header><img src="assets/ui/renewal/icons/settings.png" alt=""><h2 id="settings-title">설정</h2>
+      <button id="settings-close" type="button" aria-label="닫기">×</button>
+    </header>
+    <div class="inventory-paper inventory-single">
+      <div id="settings-menu-list">
+        <button id="settings-save" class="settings-menu-btn">저장/불러오기</button>
+        <button id="settings-gotitle" class="settings-menu-btn">처음으로</button>
+        <button id="settings-quit" class="settings-menu-btn">게임종료</button>
+      </div>
+    </div>
   </div>
+  <i class="inventory-corner tl"></i><i class="inventory-corner tr"></i>
+  <i class="inventory-corner bl"></i><i class="inventory-corner br"></i>
 </div>
 
 <!-- 대지도 -->
-<div id="worldmap-box" class="hidden">
-  <button id="worldmap-close" aria-label="닫기">✕</button>
-  <div id="worldmap-title">천하 대지도</div>
-  <div id="worldmap-modes">
-    <button class="wm-mode-btn" data-mode="faction">세력</button>
-    <button class="wm-mode-btn" data-mode="troops">병력</button>
-    <button class="wm-mode-btn" data-mode="rice">농업량</button>
-  </div>
-  <div id="worldmap-body">
-    <div id="worldmap-frame">
-      <img id="worldmap-img" src="assets/illust/worldmap.jpg" alt="천하 대지도">
-      <canvas id="worldmap-territories" aria-hidden="true" hidden></canvas>
-      <div id="worldmap-markers"></div>
+<div id="worldmap-box" class="inventory-frame hidden" role="dialog" aria-labelledby="worldmap-title">
+  <div class="inventory-shell">
+    <header><img src="assets/ui/renewal/icons/map.png" alt=""><h2 id="worldmap-title">천하 대지도</h2>
+      <button id="worldmap-close" type="button" aria-label="닫기">×</button>
+    </header>
+    <div class="inventory-paper inventory-single">
+      <div id="worldmap-modes">
+        <button class="wm-mode-btn" data-mode="faction">세력</button>
+        <button class="wm-mode-btn" data-mode="troops">병력</button>
+        <button class="wm-mode-btn" data-mode="rice">농업량</button>
+      </div>
+      <div id="worldmap-body">
+        <div id="worldmap-frame">
+          <img id="worldmap-img" src="assets/illust/worldmap.jpg" alt="천하 대지도">
+          <canvas id="worldmap-territories" aria-hidden="true" hidden></canvas>
+          <div id="worldmap-markers"></div>
+        </div>
+        <div id="worldmap-legend"></div>
+      </div>
     </div>
-    <div id="worldmap-legend"></div>
   </div>
+  <i class="inventory-corner tl"></i><i class="inventory-corner tr"></i>
+  <i class="inventory-corner bl"></i><i class="inventory-corner br"></i>
 </div>
 
 <!-- 대지도 - 성 정보 카드 -->
@@ -607,10 +621,17 @@
 </div>
 
 <!-- 대화 기록 -->
-<div id="log-box" class="hidden">
-  <button id="log-close" aria-label="닫기">✕</button>
-  <div id="log-title">지난 대화 기록</div>
-  <div id="log-list"></div>
+<div id="log-box" class="inventory-frame hidden" role="dialog" aria-labelledby="log-title">
+  <div class="inventory-shell">
+    <header><img src="assets/ui/renewal/icons/log.png" alt=""><h2 id="log-title">지난 대화 기록</h2>
+      <button id="log-close" type="button" aria-label="닫기">×</button>
+    </header>
+    <div class="inventory-paper inventory-single">
+      <div id="log-list"></div>
+    </div>
+  </div>
+  <i class="inventory-corner tl"></i><i class="inventory-corner tr"></i>
+  <i class="inventory-corner bl"></i><i class="inventory-corner br"></i>
 </div>
 
 <!-- 일기토 배틀 화면 -->
@@ -672,7 +693,7 @@
 <script src="js/scenes/jangryo-habi.js?v=20261209-368"></script>
 <script src="js/scenes/takhyeon.js?v=20261204-355"></script>
 <script src="js/scenes/sopae-recovery.js?v=20261210-378"></script>
-<script src="js/main.js?v=20261210-388"></script>
+<script src="js/main.js?v=20261210-389"></script>
 <!-- 지금 브라우저가 실제로 어느 버전을 불러왔는지 눈으로 바로 확인하기
      위한 배지 - 캐시나 인앱 브라우저가 옛날 파일을 물고 있는지를 "아마
      그럴 것"이라고 추측하는 대신 직접 확인할 수 있게 한다. 이 시점에는

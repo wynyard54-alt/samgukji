@@ -5966,8 +5966,8 @@ function applyWorldMapMobileSize() {
   const isRotated = window.innerWidth > 0 && window.innerHeight > 0 &&
     window.innerWidth < window.innerHeight && window.innerWidth <= 1024;
   if (isRotated) {
-    box.style.width = Math.min(1100, Math.round(window.innerHeight * 0.86)) + 'px';
-    box.style.maxHeight = Math.min(760, Math.round(window.innerWidth * 0.92)) + 'px';
+    box.style.width = Math.min(1100, Math.round(window.innerHeight * 0.93)) + 'px';
+    box.style.maxHeight = Math.min(760, Math.round(window.innerWidth * 0.94)) + 'px';
   } else {
     box.style.width = '';
     box.style.maxHeight = '';
@@ -5983,7 +5983,7 @@ function openWorldMapBox() {
   applyWorldMapMobileSize();
   const box = document.getElementById('worldmap-box');
   box.classList.remove('hidden');
-  box.scrollTop = 0;
+  box.querySelector('.inventory-paper').scrollTop = 0;
 }
 
 function closeWorldMapBox() {
@@ -6087,7 +6087,7 @@ function renderLogBox() {
 function openLogBox() {
   renderLogBox();
   document.getElementById('log-box').classList.remove('hidden');
-  const wrap = document.getElementById('log-list');
+  const wrap = document.querySelector('#log-box .inventory-paper');
   wrap.scrollTop = wrap.scrollHeight; // 가장 최근 대사가 바로 보이게 아래로 스크롤
 }
 

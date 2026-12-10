@@ -174,7 +174,7 @@
 }
 
 /* 대사창과 조작 팝업이 같은 종이 바탕을 공유한다. */
-:is(#dialogue-box,#choice-box,#army-box,#merchant-box,#settings-box,#worldmap-box,#citycard-box,#save-box,#log-box,#timing-minigame) {
+:is(#dialogue-box,#choice-box,#army-box,#merchant-box,#citycard-box,#save-box,#timing-minigame) {
   --panel: var(--ui-paper);
   --panel-border: #b89a65;
   --ink: var(--ui-ink);
@@ -188,13 +188,13 @@
   box-shadow: inset 0 0 0 4px #f7e8cd, inset 0 0 0 5px #a47d4a55,
     0 2px 0 #493522, 0 9px 24px #18100775;
 }
-:is(#army-close,#merchant-close,#settings-close,#worldmap-close,#citycard-close,#save-close,#log-close) {
+:is(#army-close,#merchant-close,#citycard-close,#save-close) {
   border: 1px solid #b59561;
   border-radius: 8px;
   background: #fff2d9;
   color: var(--ui-ink);
 }
-:is(#army-close,#merchant-close,#settings-close,#worldmap-close,#citycard-close,#save-close,#log-close):hover,
+:is(#army-close,#merchant-close,#citycard-close,#save-close):hover,
 .wm-mode-btn.active {
   background: var(--ui-green);
   border-color: var(--ui-green);
@@ -204,7 +204,7 @@
   background: #fff6e5b8;
   border-color: #c2a678;
 }
-:is(#army-title,#merchant-title,#bag-title,#roster-title,#hero-detail-name,#settings-title,#worldmap-title,#save-title,#log-title) {
+:is(#army-title,#merchant-title,#bag-title,#roster-title,#hero-detail-name,#save-title) {
   font-family: "Song Myung", serif;
   color: var(--ui-ink);
 }
