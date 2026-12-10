@@ -7,11 +7,11 @@ const SOPAE_SCATTERED = [
 const SOPAE_PASS_ARMIES = [
   {base:'akchwi',troop:3000,x:11,y:7},
   {base:'wonyun',troop:2000,x:13,y:7},
-  {base:'ipung',troop:3000,x:10,y:6},
+  {base:'ipung',troop:5000,x:10,y:6},
   {base:'yanggang',troop:3000,x:14,y:6},
-  {base:'janghun',troop:3000,x:9,y:8},
-  {base:'wonsul',troop:7000,x:12,y:8},
-  {base:'giryeong',troop:7000,x:14,y:8},
+  {base:'janghun',troop:5000,x:9,y:8},
+  {base:'wonsul',troop:10000,x:12,y:8},
+  {base:'giryeong',troop:10000,x:14,y:8},
 ].map(unit => ({...unit,id:`sopae_pass_${unit.base}`}));
 const SOPAE_PASS_ROCKS = [9,10,11,12,13,14].map((x,i) => ({x,y:13+i%2}));
 const SOPAE_PASS_ROCK_HP = 3000;
@@ -321,13 +321,7 @@ function prepareSopaePassEnemy(unit) {
 function loadSopaePass({intro=false}={}) {
   for (const unit of SOPAE_PASS_ARMIES) prepareSopaePassEnemy(unit);
   MapView.load('sopae_pass',{
-    onInteract:(id,context)=>{
-      if (id === SOPAE_PASS_WONSUL && !sopaePassBreachOpened()) {
-        toast('기령이 원술을 호위하고 있다.');
-        return;
-      }
-      interactNPC(id,context);
-    },
+    onInteract:interactNPC,
     onAllyEngage:handleAllyEngage,onApSpent:updateActionHud,onApBlocked,onStep:renderMinimap,
   });
   if (!intro) {
