@@ -5181,10 +5181,19 @@ function renderRosterDetail(rd, label) {
 
 // ---- 가방(인벤토리) ----
 const BAG_SLOTS = 10;
-const BAG_WEAPON_ART = {
-  '청룡언월도':'gwanwoo',
-  '장팔사모':'jangbi',
-  '장창':'jangryo',
+const BAG_WEAPONS = {
+  '청룡언월도': {
+    art:'gwanwoo',
+    description:'관우가 쓰는 무기로, 긴 자루에 초승달처럼 넓은 날을 달았다. 푸른 강철과 날 뿌리의 금빛 용 장식이 특징이다.',
+  },
+  '장팔사모': {
+    art:'jangbi',
+    description:'장비가 장판교에서 들었던 긴 창. 뱀처럼 굽은 날이 뾰족한 끝 하나로 모이고, 자루에 붉은 술이 달려 있다.',
+  },
+  '장창': {
+    art:'jangryo',
+    description:'장료가 쓰는 긴 창. 곧은 잎 모양의 창날에 도드라진 가운데 마루가 있고, 자루에는 남색 술이 달려 있다.',
+  },
 };
 function renderBagPanel() {
   const grid = document.getElementById('bag-grid');
@@ -5194,7 +5203,9 @@ function renderBagPanel() {
   document.getElementById('bag-equipment-card').classList.toggle('hidden', !hero.weapon);
   document.getElementById('bag-empty').classList.toggle('hidden', !!hero.weapon);
   document.getElementById('bag-item-name').textContent = hero.weapon || '';
-  const artKey = BAG_WEAPON_ART[hero.weapon];
+  const weapon = BAG_WEAPONS[hero.weapon];
+  document.getElementById('bag-item-description').textContent = weapon?.description || '';
+  const artKey = weapon?.art;
   const art = document.getElementById('bag-weapon-image');
   const artSrc = artKey ? `assets/ui/renewal/items/${artKey}.webp` : '';
   const script = document.getElementById('bag-weapon-script');
