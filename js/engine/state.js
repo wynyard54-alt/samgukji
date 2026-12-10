@@ -78,15 +78,23 @@ const GameState = {
 
   heroData() {
     const hero = ROSTER[this.mainHero];
-    return hero && this.heroGrowth ? { ...hero, ...this.heroGrowth } : hero;
+    return this.withWeaponBonus(hero && this.heroGrowth ? { ...hero, ...this.heroGrowth } : hero);
+  },
+
+  withWeaponBonus(officer) {
+    const bonus = WEAPON_ITEMS[officer?.weapon]?.bonus;
+    if (!bonus) return officer;
+    const stats = { ...officer.stats };
+    for (const [stat, value] of Object.entries(bonus)) stats[stat] = (stats[stat] ?? 0) + value;
+    return { ...officer, stats };
   },
 
   trainableHeroData() {
+    const hero = ROSTER[this.mainHero];
     if (!this.heroGrowth) {
-      const hero = this.heroData();
       this.heroGrowth = { stats:{ ...hero.stats }, skills:[...(hero.skills || [])] };
     }
-    return this.heroData();
+    return { ...hero, ...this.heroGrowth };
   },
 
   restoreHeroGrowth(growth) {
@@ -102,7 +110,7 @@ const GameState = {
     this.heroGrowth = { ...this.heroGrowth, skills };
   },
 
-  officerData(id) { return id === this.mainHero ? this.heroData() : ROSTER[id]; },
+  officerData(id) { return id === this.mainHero ? this.heroData() : this.withWeaponBonus(ROSTER[id]); },
 
   spendAP(n) {
     if (this.ap < n) return false;

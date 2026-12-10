@@ -5181,63 +5181,89 @@ function renderRosterDetail(rd, label) {
 
 // ---- 가방(인벤토리) ----
 const BAG_SLOTS = 10;
-const BAG_WEAPONS = {
-  '청룡언월도': {
-    art:'gwanwoo',
-    description:'관우가 쓰는 무기로, 긴 자루에 초승달처럼 넓은 날을 달았다. 푸른 강철과 날 뿌리의 금빛 용 장식이 특징이다.',
-  },
-  '장팔사모': {
-    art:'jangbi',
-    description:'장비가 장판교에서 들었던 긴 창. 뱀처럼 굽은 날이 뾰족한 끝 하나로 모이고, 자루에 붉은 술이 달려 있다.',
-  },
-  '장창': {
-    art:'jangryo',
-    description:'장료가 쓰는 긴 창. 곧은 잎 모양의 창날에 도드라진 가운데 마루가 있고, 자루에는 남색 술이 달려 있다.',
-  },
-};
-function renderBagPanel() {
-  const grid = document.getElementById('bag-grid');
-  grid.replaceChildren();
-  const hero = GameState.heroData();
-  document.getElementById('bag-owner').textContent = `${hero.name}의 소지품`;
-  document.getElementById('bag-equipment-card').classList.toggle('hidden', !hero.weapon);
-  document.getElementById('bag-empty').classList.toggle('hidden', !!hero.weapon);
-  document.getElementById('bag-item-name').textContent = hero.weapon || '';
-  const weapon = BAG_WEAPONS[hero.weapon];
+function weaponArtSrc(weapon) {
+  return weapon?.art ? `assets/ui/renewal/items/${weapon.art}.webp` : '';
+}
+
+function renderBagWeapon(name, hero) {
+  const weapon = WEAPON_ITEMS[name];
+  const equipped = !!name && name === hero.weapon;
+  document.getElementById('bag-equipment-card').classList.toggle('hidden', !name);
+  document.getElementById('bag-empty').classList.toggle('hidden', !!name);
+  document.getElementById('bag-item-name').textContent = name || '';
+  document.getElementById('bag-equipped').textContent = [
+    equipped ? '현재 장착' : '', weapon ? `${weapon.grade}급` : '',
+  ].filter(Boolean).join(' · ');
+  document.getElementById('bag-item-bonus').textContent = weapon
+    ? Object.entries(weapon.bonus).map(([stat,value]) => `${STAT_LABELS[stat]} +${value}`).join(' · ') : '';
   document.getElementById('bag-item-description').textContent = weapon?.description || '';
-  const artKey = weapon?.art;
   const art = document.getElementById('bag-weapon-image');
-  const artSrc = artKey ? `assets/ui/renewal/items/${artKey}.webp` : '';
+  const artSrc = weaponArtSrc(weapon);
   const script = document.getElementById('bag-weapon-script');
-  script.textContent = hero.battleArt?.weapon || hero.weapon || '';
+  script.textContent = (equipped && hero.battleArt?.weapon) || name || '';
   art.classList.toggle('hidden', !artSrc);
   script.classList.toggle('hidden', !!artSrc);
-  if (artSrc) art.src = artSrc;
-  else art.removeAttribute('src');
+  if (artSrc && art.getAttribute('src') !== artSrc) art.src = artSrc;
+  if (!artSrc) art.removeAttribute('src');
   const wearer = document.getElementById('bag-wearer');
-  const name = document.createElement('span');
-  name.textContent = hero.name;
-  wearer.replaceChildren(rosterArt(hero), name);
-  for (let i = 0; i < BAG_SLOTS; i++) {
-    const slot = document.createElement('div');
-    slot.className = 'bag-slot';
-    if (i === 0 && hero.weapon) {
-      slot.classList.add('filled');
-      const name = document.createElement('strong');
-      name.textContent = hero.weapon;
-      const state = document.createElement('small');
-      state.textContent = '장착 중';
-      if (artSrc) {
-        const thumbnail = document.createElement('img');
-        thumbnail.src = artSrc;
-        thumbnail.alt = '';
-        slot.append(thumbnail);
-      }
-      slot.append(name,state);
-    }
-    grid.appendChild(slot);
-  }
+  document.getElementById('bag-wearer-row').classList.toggle('hidden', !equipped);
+  wearer.replaceChildren();
+  if (equipped) wearer.append(rosterArt(hero), hero.name);
+  document.querySelector('#bag-box .inventory-paper').scrollTop = 0;
 }
+
+function renderBagPanel(view = 'inventory') {
+  const grid = document.getElementById('bag-grid');
+  const hero = GameState.heroData();
+  const catalog = view === 'catalog';
+  const names = catalog ? Object.keys(WEAPON_ITEMS) : Array.from({length:BAG_SLOTS}, (_, i) => i === 0 ? hero.weapon : null);
+  document.querySelectorAll('[data-bag-view]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.bagView === view));
+  });
+  document.getElementById('bag-owner').textContent = catalog ? '' : `${hero.name}의 소지품`;
+  grid.classList.toggle('bag-catalog', catalog);
+  grid.replaceChildren();
+  for (const name of names) {
+    if (!name) {
+      const empty = document.createElement('div');
+      empty.className = 'bag-slot';
+      grid.append(empty);
+      continue;
+    }
+    const weapon = WEAPON_ITEMS[name];
+    const slot = document.createElement('button');
+    slot.type = 'button';
+    slot.className = 'bag-slot filled';
+    slot.setAttribute('aria-pressed', String(name === hero.weapon));
+    const src = weaponArtSrc(weapon);
+    if (src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      img.loading = 'lazy';
+      slot.append(img);
+    }
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const state = document.createElement('small');
+    state.textContent = name === hero.weapon ? '장착 중' : `${weapon.grade}급`;
+    slot.append(title,state);
+    slot.onclick = () => {
+      grid.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+      slot.setAttribute('aria-pressed', 'true');
+      renderBagWeapon(name, hero);
+    };
+    grid.append(slot);
+  }
+  const selected = grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button');
+  if (selected) selected.click();
+  else renderBagWeapon(null, hero);
+  grid.closest('.inventory-sidebar').scrollTop = 0;
+}
+
+document.querySelectorAll('[data-bag-view]').forEach(button => {
+  button.onclick = () => renderBagPanel(button.dataset.bagView);
+});
 
 function openBagBox() {
   renderBagPanel();
