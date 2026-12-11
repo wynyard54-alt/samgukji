@@ -73,6 +73,12 @@ async function run() {
     await page.getByRole('button', { name: '관우군 편성', exact: true }).click();
     await page.locator('#army-confirm').click();
     await page.locator('#choice-buttons').getByRole('button', { name: '닫기', exact: true }).click();
+    const marchCost = await page.evaluate(() => {
+      const before = GameState.ap;
+      if (!MapView.tryMove(1,0,{interactOnContact:false})) throw Error('관우군 이동 실패');
+      return before-GameState.ap;
+    });
+    assert.equal(marchCost,1);
     await page.evaluate(() => interactNPC('yubi'));
     await page.getByRole('button', {name:'방어 준비를 보고한다',exact:true}).click();
     await advanceDialogue();

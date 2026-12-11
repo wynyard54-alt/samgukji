@@ -1552,7 +1552,7 @@ const MapView = (function () {
       return;
     }
     let apSpent = false;
-    if (map.apMovement) {
+    if (map.apMovement || (map.armyApMovement && activeArmy?.troop > 0)) {
       // 적 AI 행동력(computeAiPath)과 동일한 moveCostMult 배율을 플레이어
       // 이동에도 적용한다 - 나중에 적 책사가 플레이어 쪽에 이 디버프를
       // 걸어도(반대로) 같은 함수로 처리되도록. 기병(unitTypeMoveCostMult)도
