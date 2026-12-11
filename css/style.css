@@ -498,15 +498,15 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 }
 #bag-equipment-card.hidden{ display:none; }
 .bag-item-art{
-  display:grid; place-items:center; min-height:100%; padding:12px 6px;
+  display:grid; place-items:center; align-self:start; min-width:0; aspect-ratio:1; overflow:hidden; padding:12px 6px;
   color:#e6ca91; background:radial-gradient(ellipse at 46% 24%,#5e5238,#29271e 75%);
   box-shadow:inset 0 0 0 5px #2b261f,inset 0 0 0 6px #af8a4e;
 }
 .bag-item-art:has(img:not(.hidden)){ padding:0; }
 #bag-weapon-image{ display:block; width:100%; aspect-ratio:1; object-fit:contain; }
-#bag-weapon-image.hidden{ display:none; }
+#bag-weapon-image.hidden,#bag-weapon-script.hidden{ display:none; }
 #bag-weapon-script{
-  writing-mode:vertical-rl; font-family:"Song Myung",serif; font-size:clamp(17px,5vmin,32px);
+  font-family:"Song Myung",serif; font-size:clamp(13px,3vmin,22px); word-break:keep-all;
   letter-spacing:.12em; text-shadow:0 2px 2px #140e09; text-align:center;
 }
 .bag-item-copy{ padding:clamp(11px,3vmin,24px); }
@@ -515,8 +515,12 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 .bag-item-details dt{ font-size:12px; color:#685537; }
 .bag-item-details dd{ margin:2px 0 0; display:flex; min-height:26px; align-items:center; gap:5px; font-size:14px; font-weight:700; }
 #bag-wearer :is(img,canvas){ width:25px; height:25px; object-fit:cover; object-position:center 25%; border-radius:4px; }
-.bag-slot.filled{ display:flex; flex-direction:column; justify-content:center; padding:3px; }
-.bag-slot img{ width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; }
+.bag-slot.filled{
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:3px;
+  aspect-ratio:auto; overflow:hidden; padding:4px;
+}
+.bag-slot strong{ max-width:100%; overflow-wrap:anywhere; }
+.bag-slot img{ display:block; width:min(100%,96px); height:auto; aspect-ratio:1; object-fit:cover; border-radius:4px; }
 #bag-views{ display:flex; gap:4px; margin-bottom:8px; }
 #bag-views button{
   flex:1; min-height:34px; padding:4px; border:1px solid #806747; border-radius:6px;

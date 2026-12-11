@@ -204,7 +204,7 @@
   background: #fff6e5b8;
   border-color: #c2a678;
 }
-:is(#army-title,#merchant-title,#bag-title,#roster-title,#hero-detail-name,#save-title) {
+:is(#army-title,#merchant-title,#hero-detail-name,#save-title) {
   font-family: "Song Myung", serif;
   color: var(--ui-ink);
 }
