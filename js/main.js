@@ -4293,7 +4293,7 @@ const chapterNextButton = document.getElementById('btn-chapter-next');
 const chapterChoices = [
   {id:'chapter-card-1', art:'assets/illust/dowon_oath.jpg', next:'screen-factions', maps:['takhyeon']},
   {id:'chapter-card-2', art:'assets/illust/habi_yeopo_march.jpg', next:'screen-factions-2', maps:['seoju','changan']},
-  {id:'chapter-card-3', art:'assets/illust/sopae_siege_standoff.jpg', next:'screen-select-3', maps:['sopae']},
+  {id:'chapter-card-3', art:'assets/illust/sopae_siege_standoff.jpg', next:'screen-factions-3', maps:['sopae']},
 ];
 for (const choice of chapterChoices) {
   const card = document.getElementById(choice.id);
@@ -4340,7 +4340,9 @@ document.getElementById('btn-faction-back').onclick = () => showScreen('screen-c
 document.getElementById('btn-faction-next').onclick = () => showScreen('screen-select');
 document.getElementById('btn-faction2-back').onclick = () => showScreen('screen-chapter');
 document.getElementById('btn-faction2-next').onclick = () => showScreen('screen-select-2');
-document.getElementById('btn-select3-back').onclick = () => showScreen('screen-chapter');
+document.getElementById('btn-faction3-back').onclick = () => showScreen('screen-chapter');
+document.getElementById('btn-faction3-next').onclick = () => showScreen('screen-select-3');
+document.getElementById('btn-select3-back').onclick = () => showScreen('screen-factions-3');
 
 document.querySelectorAll('.hero-card').forEach((card) => {
   if (card.dataset.ready === 'false') {

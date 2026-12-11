@@ -87,7 +87,7 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 .big-btn.outline:hover{ background:rgba(138,95,31,0.08); }
 
 /* 챕터 선택 / 세력 설명 */
-#screen-chapter, #screen-factions, #screen-factions-2{ align-items:center; justify-content:center; background:var(--paper); overflow-y:auto; }
+#screen-chapter, #screen-factions, #screen-factions-2, #screen-factions-3{ align-items:center; justify-content:center; background:var(--paper); overflow-y:auto; }
 /* flex 항목은 기본적으로 내용물 크기 아래로 줄어들지 않는다(min-width:auto) - 세로로 든
    모바일처럼 실제 화면 폭이 좁을 때 이 박스가 화면보다 넓게 그려져 잘려버리는 원인이었다.
    min-width:0으로 강제로 줄어들 수 있게 하고, width:100%로 항상 화면 폭 안에 맞춘다. */
@@ -142,7 +142,6 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
    위아래로 감싸 여러 줄로 쌓는 대신, 넉넉한 가로 폭을 살려 5장 모두 한 줄 그리드로
    배치해 세로 길이를 줄인다. */
 .hero-cards{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:0; }
-#screen-select-3 .hero-cards{ grid-template-columns:minmax(0, 150px); justify-content:center; }
 .hero-card{
   min-width:0; background:var(--panel); border:1px solid var(--panel-border);
   border-radius:12px; padding:10px 6px; cursor:pointer; font-family:inherit;
