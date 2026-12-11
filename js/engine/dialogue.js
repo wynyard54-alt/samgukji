@@ -239,6 +239,32 @@ const CoalitionMap = (() => {
   return {show};
 })();
 
+// Feather only the visible edges of contained illustrations that meet the blurred fill.
+for (const id of ['chapter-preview-art', 'scene-illustration-img']) {
+  const image = document.getElementById(id);
+  const frame = image.parentElement;
+  const updateEdgeFade = () => {
+    const { clientWidth: width, clientHeight: height, naturalWidth, naturalHeight } = image;
+    if (!width || !height || !naturalWidth || !naturalHeight) return;
+    const scale = Math.min(width / naturalWidth, height / naturalHeight);
+    const artworkWidth = naturalWidth * scale;
+    const artworkHeight = naturalHeight * scale;
+    const masks = [];
+    const edgeFade = (direction, inset) => {
+      const edge = Math.max(0, inset);
+      return `linear-gradient(${direction}, transparent ${edge}px, #000 ${edge + 6}px, #000 calc(100% - ${edge + 6}px), transparent calc(100% - ${edge}px))`;
+    };
+    if (frame.clientWidth - artworkWidth > 1) masks.push(edgeFade('to right', (width - artworkWidth) / 2));
+    if (frame.clientHeight - artworkHeight > 1) masks.push(edgeFade('to bottom', (height - artworkHeight) / 2));
+    image.style.maskImage = masks.join(', ');
+    image.style.maskComposite = masks.length > 1 ? 'intersect' : '';
+  };
+  image.addEventListener('load', updateEdgeFade);
+  const observer = new ResizeObserver(updateEdgeFade);
+  observer.observe(image);
+  observer.observe(frame);
+}
+
 const Dialogue = (function () {
   const box = document.getElementById('dialogue-box');
   const portrait = document.getElementById('dialogue-portrait');
