@@ -44,12 +44,12 @@
   font-size: clamp(15px, calc(var(--ui-height) * .042), 24px);
 }
 
-:is(#screen-chapter, #screen-select, #screen-select-2) {
+:is(#screen-chapter, #screen-select, #screen-select-2, #screen-select-3) {
   background: radial-gradient(ellipse at 50% 20%, #3c2e22, var(--ui-dark) 73%);
   color: var(--ui-paper);
   align-items: flex-start;
 }
-:is(#screen-chapter, #screen-select, #screen-select-2) :is(.pick-wrap,.select-wrap) {
+:is(#screen-chapter, #screen-select, #screen-select-2, #screen-select-3) :is(.pick-wrap,.select-wrap) {
   max-width: 1020px;
   margin-block: auto;
   padding: 14px 20px;
@@ -150,19 +150,19 @@
 }
 .hero-name { font-size: clamp(14px,calc(var(--ui-height) * .042),23px); }
 .hero-sub { font-size: 11px; }
-:is(#screen-chapter,#screen-select,#screen-select-2) :is(.hero-card,.pick-card):not(.disabled) {
+:is(#screen-chapter,#screen-select,#screen-select-2, #screen-select-3) :is(.hero-card,.pick-card):not(.disabled) {
   background: var(--ui-paper);
   color: var(--ui-ink);
   border: 1px solid var(--ui-gold);
 }
-:is(#screen-chapter,#screen-select,#screen-select-2) :is(.hero-card,.pick-card).disabled {
+:is(#screen-chapter,#screen-select,#screen-select-2, #screen-select-3) :is(.hero-card,.pick-card).disabled {
   background: #302820;
   border-color: #796347;
   color: var(--ui-paper);
   opacity: .75;
 }
-:is(#screen-chapter,#screen-select,#screen-select-2) .disabled :is(p,.hero-sub) { color: #e1cda9; }
-:is(#screen-chapter,#screen-select,#screen-select-2) .btn-secondary {
+:is(#screen-chapter,#screen-select,#screen-select-2, #screen-select-3) .disabled :is(p,.hero-sub) { color: #e1cda9; }
+:is(#screen-chapter,#screen-select,#screen-select-2, #screen-select-3) .btn-secondary {
   border-color: var(--ui-gold);
   color: var(--ui-paper);
 }
@@ -440,7 +440,7 @@
 }
 
 /* 시대 상황의 세력 목록과 설명을 한 화면에서 읽는다. */
-:is(#screen-factions,#screen-factions-2) {
+:is(#screen-factions,#screen-factions-2, #screen-factions-3) {
   align-items: flex-start;
   background: radial-gradient(ellipse at 64% 15%, #493626, var(--ui-dark) 75%);
   color: var(--ui-paper);
