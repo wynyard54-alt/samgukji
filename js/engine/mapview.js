@@ -1863,7 +1863,7 @@ const MapView = (function () {
     return shortestAiRoute({...player,id:GameState.mainHero},target,0).slice(0,7);
   }
 
-  async function sopaeMarch(id,target,budget,range) {
+  async function sopaeMarch(id,target,budget,range,stepMs=55) {
     const npc = liveNpcs.find(n=>n.id===id);
     if (!npc) return 0;
     const scale = StatusEffects.moveCostMult(id)*unitTypeMoveCostMult(id);
@@ -1875,7 +1875,7 @@ const MapView = (function () {
       spent += cost;
       path.push(point);
     }
-    if (path.length) await new Promise(resolve=>walkNpcPath(id,path,55,resolve));
+    if (path.length) await new Promise(resolve=>walkNpcPath(id,path,stepMs,resolve));
     return spent;
   }
 

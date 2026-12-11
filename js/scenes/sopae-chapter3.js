@@ -47,6 +47,12 @@ function sopaeTalk(lines, done, art) {
   });
 }
 
+async function sopaeSceneTransition(changeScene) {
+  sopaeCutscene = true;
+  MapView.lockMovement(true);
+  await sopaeRecoveryFade(changeScene);
+}
+
 function sopaeOpening(deceased = []) {
   sopaeTalk([
     ['내레이션','원술의 침공을 막아낸 유비와 여포. 서주는 잠시 평온을 되찾았다.'],
@@ -57,7 +63,8 @@ function sopaeOpening(deceased = []) {
     sopaeCutscene = true;
     MapView.lockMovement(true);
     MapView.addNpc('sopaeScout',{x:20,y:19,fixed:true});
-    MapView.walkNpcPath('sopaeScout',Array.from({length:9},(_,i)=>({x:20,y:18-i})),95,()=>{
+    MapView.walkNpcPath('sopaeScout',Array.from({length:9},(_,i)=>({x:20,y:18-i})),115,async ()=>{
+      await bogyangPan(MapView.playerPos.x,MapView.playerPos.y);
       MapView.clearCameraFocus();
       sopaeCutscene = false;
       MapView.lockMovement(false);
@@ -178,7 +185,7 @@ function sopaeScriptWalk(id,waypoints,follow=false) {
     while (x !== tx) { x += Math.sign(tx-x); path.push({x,y}); }
     while (y !== ty) { y += Math.sign(ty-y); path.push({x,y}); }
   }
-  return new Promise(resolve=>MapView.walkNpcPath(id,path,55,resolve,follow));
+  return new Promise(resolve=>MapView.walkNpcPath(id,path,155,resolve,follow));
 }
 
 function sopaeExploreStep() {
@@ -379,7 +386,7 @@ function loadSopaeBattle() {
   MapView.lockMovement(true);
 }
 
-function startSopaeBattle() {
+async function startSopaeBattle() {
   const scene = sopaeScene();
   const resources = {...GameState.resources};
   for (const army of playerArmies()) {
@@ -402,21 +409,24 @@ function startSopaeBattle() {
     if (id === 'yeopo' || isPlayerSide(id)) continue;
     scene.units[id] = {x,y};
   }
-  loadSopaeBattle();
-  MapView.setPlayerPos(unitTypeOf(GameState.army) === 'cavalry' ? 6 : 5,12);
-  const occupied = new Set([12*40+MapView.playerPos.x,...Object.values(scene.units).map(p=>p.y*40+p.x)]);
-  const candidates = [[11,17],[28,17],[10,16],[28,16],[12,17],[27,17]];
-  const map = MAPS.sopae_chapter3_battle;
-  for (let y=16;y>=5;y--) for (let x=7;x<=32;x++) candidates.push([x,y]);
-  for (const army of Object.values(scene.support).filter(Boolean)) {
-    const spot = candidates.find(([x,y])=>!occupied.has(y*40+x) && (sopaeFacilityAt(x,y)
-      ? unitTypeOf(army) !== 'cavalry' : !TILE_BLOCKED[map.tiles[y][x]]));
-    if (!spot) throw new Error('소패성 아군 배치 공간이 부족합니다.');
-    const [x,y] = spot;
-    occupied.add(y*40+x);
-    sopaeAddBattleUnit(army.commanderId,{x,y});
-  }
-  MapView.lockMovement(true);
+  await sopaeSceneTransition(async () => {
+    loadSopaeBattle();
+    MapView.setPlayerPos(unitTypeOf(GameState.army) === 'cavalry' ? 6 : 5,12);
+    const occupied = new Set([12*40+MapView.playerPos.x,...Object.values(scene.units).map(p=>p.y*40+p.x)]);
+    const candidates = [[11,17],[28,17],[10,16],[28,16],[12,17],[27,17]];
+    const map = MAPS.sopae_chapter3_battle;
+    for (let y=16;y>=5;y--) for (let x=7;x<=32;x++) candidates.push([x,y]);
+    for (const army of Object.values(scene.support).filter(Boolean)) {
+      const spot = candidates.find(([x,y])=>!occupied.has(y*40+x) && (sopaeFacilityAt(x,y)
+        ? unitTypeOf(army) !== 'cavalry' : !TILE_BLOCKED[map.tiles[y][x]]));
+      if (!spot) throw new Error('소패성 아군 배치 공간이 부족합니다.');
+      const [x,y] = spot;
+      occupied.add(y*40+x);
+      sopaeAddBattleUnit(army.commanderId,{x,y});
+    }
+    MapView.lockMovement(true);
+    await MapView.mediaReady;
+  });
   sopaePanFronts([[19,17],[3,11],[21,22],[36,11]],()=>sopaeTalk([
     ['고순','함진영, 전진하라! 남문을 돌파한다!'],
     ['장료','궁병은 성벽을 압박하라!'],
@@ -425,14 +435,17 @@ function startSopaeBattle() {
   ],startWarRound));
 }
 
-function sopaePanFronts(points, done) {
+async function sopaePanFronts(points, done) {
   sopaeCutscene = true;
-  const next = () => {
-    const point = points.shift();
-    if (point) MapView.panCameraTo(...point,320,next);
-    else { MapView.clearCameraFocus(); sopaeCutscene = false; done(); }
-  };
-  next();
+  MapView.lockMovement(true);
+  for (const point of points) {
+    await bogyangPan(...point);
+    await bogyangWait(260);
+  }
+  await bogyangPan(MapView.playerPos.x,MapView.playerPos.y);
+  MapView.clearCameraFocus();
+  sopaeCutscene = false;
+  done();
 }
 
 async function runSopaeUnitTurn(id, done) {
@@ -507,15 +520,23 @@ function finishSopaeRound() {
     });
     sopaeAddBattleUnit('yeopo',{x,y:approach ? arrivalY : y});
     sopaeCutscene = true;
-    const announce = () => MapView.panCameraTo(x,y,400,()=>sopaeTalk([
-      ['여포','아직도 소패를 함락하지 못했는가? 남문에 공격을 집중하라!'],
-      ['유비','여포의 본대까지 도착했구나. 운장, 무리하지 말고 군사를 지켜다오.'],
-      ['관우','예, 형님. 남은 군사들을 모아 방어하겠습니다.'],
-    ],()=>{
-      MapView.clearCameraFocus();
-      startWarRound();
-    }));
-    if (approach && arrivalY !== y) MapView.walkNpcPath('yeopo',[{x,y}],120,announce,true);
+    const announce = async () => {
+      await bogyangPan(x,y);
+      await bogyangWait(260);
+      sopaeTalk([
+        ['여포','아직도 소패를 함락하지 못했는가? 남문에 공격을 집중하라!'],
+        ['유비','여포의 본대까지 도착했구나. 운장, 무리하지 말고 군사를 지켜다오.'],
+        ['관우','예, 형님. 남은 군사들을 모아 방어하겠습니다.'],
+      ],async ()=>{
+        sopaeCutscene = true;
+        MapView.lockMovement(true);
+        await bogyangPan(MapView.playerPos.x,MapView.playerPos.y);
+        MapView.clearCameraFocus();
+        sopaeCutscene = false;
+        startWarRound();
+      });
+    };
+    if (approach && arrivalY !== y) MapView.walkNpcPath('yeopo',[{x,y}],155,announce,true);
     else announce();
   } else startWarRound();
 }
@@ -576,27 +597,28 @@ function sopaeWithdrawal() {
     scene.openGates.push('north-gate');
     MapView.lockMovement(true);
     MapView.render();
-    MapView.panCameraTo(8,4,450,async ()=>{
+    MapView.panCameraTo(8,4,550,async ()=>{
       for (let step=0;step<=6;step++) {
         drawSopaeRefugees(step);
-        await new Promise(resolve=>setTimeout(resolve,120));
+        await bogyangWait(190);
       }
       const allies = ['yubi',...Object.keys(scene.support),'jangbi'];
       for (const id of allies) {
         if (!MapView.npcPos(id) || !armyFor(id)?.troop) continue;
-        await MapView.sopaeMarch(id,{x:8,y:4},5,0);
+        await MapView.sopaeMarch(id,{x:8,y:4},5,0,155);
         MapView.removeNpc(id);
       }
       const route = MapView.sopaeHeroRoute({x:8,y:4});
-      if (route.length) await new Promise(resolve=>MapView.walkPlayerPath(route,35,resolve));
+      if (route.length) await new Promise(resolve=>MapView.walkPlayerPath(route,155,resolve));
       MapView.setSceneExtras([]);
-      await new Promise(resolve=>MapView.panCameraTo(19,20,350,resolve));
+      await bogyangPan(19,20);
+      await bogyangWait(260);
       for (const id of Object.keys(scene.support)) dissolveArmy(id,scene.support);
       dissolveArmy('army');
       GameState.addFame(50);
       GameState.clearBattleEffects();
       restoreSopaeRoster();
-      MapView.clearCameraFocus();
+      await sopaeSceneTransition(() => MapView.clearCameraFocus());
       sopaeAftermath();
     });
   });

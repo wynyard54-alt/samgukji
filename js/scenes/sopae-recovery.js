@@ -121,11 +121,16 @@ async function startHeodoAudience() {
   endSopaeRecoveryScene();
 }
 
-async function sopaeRecoveryFade() {
+async function sopaeRecoveryFade(changeScene) {
   const screen = document.getElementById('screen-explore');
   screen.classList.add('sopae-blackout');
-  await bogyangWait(500);
-  screen.classList.remove('sopae-blackout');
+  try {
+    await bogyangWait(500);
+    if (changeScene) await changeScene();
+  } finally {
+    screen.classList.remove('sopae-blackout');
+  }
+  if (changeScene) await bogyangWait(500);
 }
 
 function sopaeRecoveryMessenger(x,y) {
