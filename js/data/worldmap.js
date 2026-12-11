@@ -162,7 +162,7 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
   const notes = {};
   let flag;
 
-  if (flags.sopaeRecoveryComplete || flags.nangyaEpilogueComplete) {
+  if (stage === 'chapter3_sopae' || flags.sopaeRecoveryComplete || flags.nangyaEpilogueComplete) {
     const timeline = worldMapTimeline('habi_camp','habi',{
       dogyeomDied:true,habiStep:2,wonsulRetreated:true,
     });
@@ -178,7 +178,7 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
       gye:'공손찬의 근거지 · 원소군이 북상 중',
       hoegye:'원술과 결별한 손책이 강동에서 세력을 넓힘',
     });
-    timeline.flag = flags.sopaeRecoveryComplete ? 'sopae' : 'habi';
+    timeline.flag = stage === 'chapter3_sopae' || flags.sopaeRecoveryComplete ? 'sopae' : 'habi';
     return timeline;
   }
 

@@ -157,7 +157,7 @@ function scholarGoldIncome() {
 function currentTerritoryIds() {
   if (stage === 'changan') return GameState.flags.changanAlarm ? [] : ['jangan'];
   if (stage === 'hanae') return GameState.flags.hanaeRecruitOpen ? ['hanae'] : [];
-  if (stage === 'jangryo_sopae') return ['sopae'];
+  if (stage === 'jangryo_sopae' || stage === 'chapter3_sopae') return ['sopae'];
   if (stage === 'jangryo_habi_taken' || stage === 'jangryo_sopae_siege' || isNangyaBattle()) {
     return GameState.flags.habiSopaeCaptured ? ['habi','sopae'] : ['habi'];
   }
@@ -960,6 +960,8 @@ function handleYubi() {
     }
   } else if (MapView.currentMapId === 'hoenam') {
     Dialogue.show([{ speaker: '유비', text: '교유는 내가 맡겠네. 아우는 기령에게 집중하게.' }]);
+  } else if (stage === 'chapter3_sopae') {
+    Dialogue.show([{ speaker:'유비', text:'운장아, 소패성을 둘러보고 오너라.' }]);
   } else if (stage === 'sopae_free') {
     if (GameState.flags.sopaeInvasionResolved) {
       showChoice('유비: “운장아, 장비가 성 밖에 나간 뒤로 소식이 없구나.”', [
@@ -4289,8 +4291,9 @@ document.getElementById('btn-chapter-back').onclick = () => {
 const chapterPreviewArt = document.getElementById('chapter-preview-art');
 const chapterNextButton = document.getElementById('btn-chapter-next');
 const chapterChoices = [
-  {id:'chapter-card-1', art:'assets/illust/dowon_oath.jpg', next:'screen-factions'},
-  {id:'chapter-card-2', art:'assets/illust/habi_yeopo_march.jpg', next:'screen-factions-2'},
+  {id:'chapter-card-1', art:'assets/illust/dowon_oath.jpg', next:'screen-factions', maps:['takhyeon']},
+  {id:'chapter-card-2', art:'assets/illust/habi_yeopo_march.jpg', next:'screen-factions-2', maps:['seoju','changan']},
+  {id:'chapter-card-3', art:'assets/illust/sopae_siege_standoff.jpg', next:'screen-select-3', maps:['sopae']},
 ];
 for (const choice of chapterChoices) {
   const card = document.getElementById(choice.id);
@@ -4308,8 +4311,7 @@ for (const choice of chapterChoices) {
     }
     chapterNextButton.disabled = false;
     chapterNextButton.onclick = () => {
-      const startingMaps = choice.id === 'chapter-card-1' ? ['takhyeon'] : ['seoju','changan'];
-      startingMaps.forEach(warmFieldMap);
+      choice.maps.forEach(warmFieldMap);
       showScreen(choice.next);
     };
   };
@@ -4338,6 +4340,7 @@ document.getElementById('btn-faction-back').onclick = () => showScreen('screen-c
 document.getElementById('btn-faction-next').onclick = () => showScreen('screen-select');
 document.getElementById('btn-faction2-back').onclick = () => showScreen('screen-chapter');
 document.getElementById('btn-faction2-next').onclick = () => showScreen('screen-select-2');
+document.getElementById('btn-select3-back').onclick = () => showScreen('screen-chapter');
 
 document.querySelectorAll('.hero-card').forEach((card) => {
   if (card.dataset.ready === 'false') {
@@ -4345,6 +4348,10 @@ document.querySelectorAll('.hero-card').forEach((card) => {
     return;
   }
   card.onclick = () => {
+    if (card.dataset.chapter === '3') {
+      enterChapter3();
+      return;
+    }
     if (card.dataset.chapter === '2') {
       enterChapter2(card.dataset.hero);
       return;
@@ -4971,6 +4978,32 @@ function applyChapter2Inheritance(carry) {
     GameState.npcStatus[id] = 'recruited';
   });
   return deceased;
+}
+
+function loadChapter3Sopae() {
+  const officers = ['yubi', 'jangbi', 'michuk', 'ganong', 'songgeon', 'sangin'];
+  MapView.load('sopae', {
+    npcFilter: npc => officers.includes(npc.id),
+    onInteract: interactNPC,
+    onApSpent: updateActionHud,
+    onApBlocked,
+    onStep: renderMinimap,
+  });
+  MapView.addNpc('mibang', {x:26, y:15, label:'미방', fixed:true});
+  MapView.lockMovement(false);
+}
+
+function enterChapter3() {
+  endWarInitiative();
+  engagementBudget = null;
+  GameState.reset('gwanwoo');
+  GameState.year = 198;
+  GameState.month = 1;
+  for (const id of ['michuk', 'mibang', 'ganong', 'songgeon']) GameState.recruit(id, 0);
+  stage = 'chapter3_sopae';
+  showScreen('screen-explore');
+  loadChapter3Sopae();
+  updateHUD();
 }
 
 function learnRandomSkill(hero) {
@@ -5631,7 +5664,7 @@ window.addEventListener('keydown', (ev) => {
 // 대사, 장순의 난 행군(군세 이동모드) 중에는 되돌릴 상태가 애매해 제외한다.
 const SAVE_KEY = 'samgukji_saves_v1';
 const SAVE_SLOT_COUNT = 10;
-const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken','jangryo_sopae_siege','sopae_recovery'];
+const SAVE_RESUMABLE_STAGES = ['takhyeon_free', 'pyeongwon_free', 'camp', 'warmap', 'seoju_free', 'habi_camp', 'sopae_free', 'changan', 'hanae', 'bogyang','jangryo_sopae','jangryo_habi_taken','jangryo_sopae_siege','sopae_recovery','chapter3_sopae'];
 // seoju_free는 도겸이 소환한 서주 대치(seoju_siege) 또는 그 뒤의 서주 자유탐방(seoju)
 // 둘 중 하나라 고정 매핑이 안 된다 - buildSaveSnapshot에서 MapView.currentMapId로 대신 구한다.
 const STAGE_MAP_ID = { takhyeon_free: 'takhyeon', pyeongwon_free: 'pyeongwon', camp: 'camp', warmap: 'warmap', habi_camp: 'habi' };
@@ -5754,6 +5787,8 @@ function resumeExploreStage(targetStage, playerPos, mapId) {
     const wasRiverCity = mapId === 'habi_river_city';
     MapView.load(mapId === 'seoju' || wasRiverCity ? 'seoju' : 'seoju_siege', { ...opts, onAmbientInteract:runAmbientEvent });
     if (wasRiverCity) playerPos = null;
+  } else if (targetStage === 'chapter3_sopae') {
+    loadChapter3Sopae();
   } else if (targetStage === 'sopae_recovery') {
     loadSopaeRecovery();
   } else if (targetStage === 'sopae_free') {
