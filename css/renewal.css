@@ -82,6 +82,8 @@
 #screen-chapter .ready-badge { position: static; display: inline-block; margin-top: 3px; }
 #btn-chapter-next:disabled { opacity: .48; cursor: default; }
 #chapter-preview {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
   min-height: 0;
   display: grid;
@@ -91,7 +93,18 @@
   background: #1b1510;
   overflow: hidden;
 }
+#chapter-preview::before,
+#scene-illustration:not(:has(#coalition-map:not([hidden])))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--illustration-fill, none) center / cover no-repeat;
+  filter: blur(18px) brightness(.72);
+  transform: scale(1.12);
+  pointer-events: none;
+}
 #chapter-preview-art {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -411,8 +424,11 @@
   display: grid;
   place-items: center;
   container-type: size;
+  isolation: isolate;
+  overflow: hidden;
 }
 #scene-illustration #scene-illustration-img {
+  position: relative;
   width: min(100cqw, calc(100cqh * 16 / 9));
   height: min(100cqh, calc(100cqw * 9 / 16));
   object-fit: contain;

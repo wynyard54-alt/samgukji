@@ -4303,6 +4303,7 @@ for (const choice of chapterChoices) {
     }
     if (chapterPreviewArt.getAttribute('src') !== choice.art) {
       chapterPreviewArt.src = choice.art;
+      chapterPreviewArt.parentElement.style.setProperty('--illustration-fill', `url(${JSON.stringify(chapterPreviewArt.src)})`);
       chapterPreviewArt.hidden = false;
       chapterPreviewArt.getAnimations().forEach(animation => animation.cancel());
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {

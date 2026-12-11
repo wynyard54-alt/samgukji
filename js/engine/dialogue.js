@@ -301,7 +301,10 @@ const Dialogue = (function () {
         return;
       }
       sceneEl.classList.add('hidden');
-      sceneImg.onload = () => { sceneEl.classList.remove('hidden'); };
+      sceneImg.onload = () => {
+        sceneEl.style.setProperty('--illustration-fill', `url(${JSON.stringify(sceneImg.src)})`);
+        sceneEl.classList.remove('hidden');
+      };
       sceneImg.onerror = () => { viewport?.classList.remove('scene-active'); };
       sceneImg.src = src;
     } else {
