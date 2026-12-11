@@ -230,6 +230,7 @@ const MapView = (function () {
     stirHomes = null;
     cameraFocus = null;
     walks = new WeakMap();
+    sortieAnimation = null;
     clearMovementInput();
     if (mapId !== id && !restoringMap) {
       GameState.clearBattleEffects();
@@ -505,10 +506,13 @@ const MapView = (function () {
     return liveNpcs.filter(npcOnField).map(effectiveNpc).find((n) => n.x === x && n.y === y);
   }
 
-  function isWalkable(x, y) {
+  function isWalkable(x, y, id, from) {
     if (!map || x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const tile = map.tiles[Math.round(y)] && map.tiles[Math.round(y)][Math.round(x)];
-    if (facilityAt(x,y)) return false;
+    if (mapId === 'sopae_chapter3_battle' && !sopaeCanLeave(id,from,{x,y})) return false;
+    const facility = facilityAt(x,y);
+    if (facility) return mapId === 'sopae_chapter3_battle' && sopaeCanStep(facility,id,from);
+    if (mapId === 'sopae_chapter3_battle' && sopaeFacilityAt(x,y)) return true;
     const rock = mapId === 'sopae_pass' && sopaePassRockAt(Math.round(x),Math.round(y));
     if (rock && sopaePassRockHp(rock)>0) return false;
     if (TILE_BLOCKED[tile]) {
@@ -533,7 +537,7 @@ const MapView = (function () {
 
   function tileMoveCost(x, y) {
     const tile = map.tiles[Math.round(y)] && map.tiles[Math.round(y)][Math.round(x)];
-    return TILE_ROUGH[tile] ? 2 : 1;
+    return (isSopaeSiege() && facilityAt(x,y)?.kind === 'wall') || TILE_ROUGH[tile] ? 2 : 1;
   }
 
   // 사거리가 "말로는 맞는데 실제로 눌러보면 안 된다"는 혼선이 반복돼서,
@@ -544,7 +548,7 @@ const MapView = (function () {
   // 단서가 된다). 이동에 행동력을 쓰는 전쟁 지도(apMovement)에서만 표시한다.
   function drawAttackRangeOverlay() {
     const guide = document.getElementById('screen-explore').classList.contains('army-range-guide');
-    if (!map.apMovement && !guide) return;
+    if (!map.apMovement && !isSopaeSiege() && !guide) return;
     const mover = activeMover();
     if (!mover) return;
     const range = controlledArmyRange();
@@ -570,13 +574,30 @@ const MapView = (function () {
     }
   }
 
-  function facilityPresent(facility) {
+  function facilityPresent(facility, x, y) {
+    if (mapId === 'sopae_chapter3_battle' && isSopaeSiege()) {
+      if (sopaeScene().openGates?.includes(facility.id)) return false;
+      return sopaeFacilityHp(facility,x,y) > 0;
+    }
     return !GameState.flags.destroyedFacilities?.[mapId]?.includes(facility.id);
   }
 
   function facilityAt(x, y) {
-    return map.facilities?.find(facility => facilityPresent(facility) &&
-      facility.cells.some(([cx,cy]) => cx === x && cy === y));
+    return map.facilities?.find(facility => facility.cells.some(([cx,cy]) => cx === x && cy === y) &&
+      facilityPresent(facility,x,y));
+  }
+
+  let sortieAnimation = null;
+  function showSopaeGateSortie(pos) {
+    if (!pos || !isSopaeSiege()) return;
+    const marker = {map:mapId,...pos};
+    sortieAnimation = marker;
+    const close = () => {
+      if (sortieAnimation !== marker) return;
+      sortieAnimation = null;
+      if (mapId === marker.map) render();
+    };
+    setTimeout(close,520);
   }
 
   function drawFacilities() {
@@ -585,19 +606,27 @@ const MapView = (function () {
     if (!FieldAssets.ready(art)) return;
     const {width, height} = map.facilityArtSize;
     for (const facility of map.facilities) {
-      if (!facilityPresent(facility)) continue;
-      ctx.save();
-      ctx.beginPath();
-      facility.outline.forEach(([x,y], i) => {
-        const px = worldX(x * map.width / width);
-        const py = worldY(y * map.height / height);
-        if (i === 0) ctx.moveTo(px,py);
-        else ctx.lineTo(px,py);
+      const [a,b,c,d] = facility.outline;
+      facility.cells.forEach(([x,y],index)=>{
+        if (!facilityPresent(facility,x,y) ||
+            (sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y)) return;
+        const part = index / facility.cells.length;
+        const next = (index+1) / facility.cells.length;
+        const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
+        const outline = [point(a,b,part),point(a,b,next),point(d,c,next),point(d,c,part)];
+        ctx.save();
+        ctx.beginPath();
+        outline.forEach(([x,y], i) => {
+          const px = worldX(x * map.width / width);
+          const py = worldY(y * map.height / height);
+          if (i === 0) ctx.moveTo(px,py);
+          else ctx.lineTo(px,py);
+        });
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(art, worldX(0), worldY(0), map.width*TILE, map.height*TILE);
+        ctx.restore();
       });
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(art, worldX(0), worldY(0), map.width*TILE, map.height*TILE);
-      ctx.restore();
     }
   }
 
@@ -1459,7 +1488,11 @@ const MapView = (function () {
     }
     const nx=mover.x+dx, ny=mover.y+dy;
     mover.dir = mover._dir = dx<0?'left':dx>0?'right':dy<0?'up':'down';
-    if (!isWalkable(nx,ny)) { render(); return; }
+    if (!isWalkable(nx,ny,activeArmy?.commanderId,mover)) {
+      if (interactOnContact && isSopaeSiege()) openSopaeTarget({x:nx,y:ny},npcAt(nx,ny)?.id);
+      render();
+      return;
+    }
     // 지금 조작 대상이 player가 아니라면(유비 차례) player가 서 있는 칸으로는
     // 겹쳐 들어갈 수 없다 - player를 조작할 때 다른 npc 칸으로 못 들어가는 것과
     // 대칭이다(그쪽은 아래 npcAt 검사가 이미 막는다).
@@ -1494,6 +1527,9 @@ const MapView = (function () {
     }
     const duration = activeArmy ? (ARMY_STEP_MS[unitTypeOf(activeArmy)] ?? ARMY_STEP_MS.infantry) : PLAYER_FOOT_STEP_MS;
     moveFieldActor(mover, nx, ny, duration);
+    if (isSopaeSiege() && facilityAt(nx,ny)?.kind === 'wall') {
+      sopaeHint('wallMove','성벽 이동은 2 AP를 소모합니다. 성벽 위에서 공격 피해 +30%, 받는 피해 −20%가 적용됩니다.');
+    }
     render();
     if (apSpent && onApSpent) onApSpent();
     if (onStep) onStep();
@@ -1542,6 +1578,7 @@ const MapView = (function () {
     for (const [dx,dy] of dirs) {
       const x = mover.x+dx, y = mover.y+dy;
       const npc = npcAt(x,y);
+      if (isSopaeSiege() && facilityAt(x,y) && openSopaeTarget({x,y},npc?.id)) return;
       if (npc) { interact(npc,false); return; }
       const rock = mapId === 'sopae_pass' && sopaePassRockAt(x,y);
       if (rock && sopaePassRockHp(rock)>0) { openSopaePassRockAttack(x,y); return; }
@@ -1786,7 +1823,7 @@ const MapView = (function () {
   // 생략하면 기존처럼 인접(1)까지 다가간다.
   function shortestAiRoute(start, target, range) {
     const occupied = new Set(liveNpcs.filter(npc => npc !== start && npcOnField(npc)).map(({ x, y }) => y * map.width + x));
-    if (mainHeroOnField()) occupied.add(player.y * map.width + player.x);
+    if (start !== player && mainHeroOnField()) occupied.add(player.y * map.width + player.x);
     const startKey = start.y * map.width + start.x;
     const best = new Map([[startKey, 0]]);
     const buckets = [[{ x:start.x, y:start.y, previous:null }]];
@@ -1794,7 +1831,7 @@ const MapView = (function () {
       for (const point of buckets[cost] || []) {
         const key = point.y * map.width + point.x;
         if (best.get(key) !== cost) continue;
-        if (inAttackRange(point, target, range)) {
+        if (range === 0 ? (point.x === target.x && point.y === target.y) : inAttackRange(point, target, range)) {
           const route = [];
           for (let step = point; step.previous; step = step.previous) route.push({ x:step.x, y:step.y });
           return route.reverse();
@@ -1802,7 +1839,8 @@ const MapView = (function () {
         for (const [dx, dy] of [[1,0], [-1,0], [0,1], [0,-1]]) {
           const x = point.x + dx, y = point.y + dy;
           const nextKey = y * map.width + x;
-          if (!isWalkable(x,y) || occupied.has(nextKey) || (x === target.x && y === target.y)) continue;
+          if (!isWalkable(x,y,start.id,point) || occupied.has(nextKey) ||
+              (range !== 0 && x === target.x && y === target.y)) continue;
           const nextCost = cost + tileMoveCost(x,y);
           if ((best.get(nextKey) ?? Infinity) <= nextCost) continue;
           best.set(nextKey, nextCost);
@@ -1819,6 +1857,26 @@ const MapView = (function () {
     const range = armyAttackRange(id, armyFor(id));
     const path = computeAiPath(npc,target,budget,range);
     return new Promise((resolve) => walkNpcPath(id,path,stepMs,() => resolve(inAttackRange(npc,target,range)),follow));
+  }
+
+  function sopaeHeroRoute(target) {
+    return shortestAiRoute({...player,id:GameState.mainHero},target,0).slice(0,7);
+  }
+
+  async function sopaeMarch(id,target,budget,range) {
+    const npc = liveNpcs.find(n=>n.id===id);
+    if (!npc) return 0;
+    const scale = StatusEffects.moveCostMult(id)*unitTypeMoveCostMult(id);
+    let spent = 0;
+    const path = [];
+    for (const point of shortestAiRoute(npc,target,range)) {
+      const cost = tileMoveCost(point.x,point.y)*scale;
+      if (spent+cost > budget) break;
+      spent += cost;
+      path.push(point);
+    }
+    if (path.length) await new Promise(resolve=>walkNpcPath(id,path,55,resolve));
+    return spent;
   }
 
   function computeAiPath(n0, target, moveBudget, range) {
@@ -2212,6 +2270,10 @@ const MapView = (function () {
     }
     const x=Math.floor(wx/TILE), y=Math.floor(wy/TILE);
     const tileNpc=npcAt(x,y);
+    if (isSopaeSiege() && !movementLocked && !tileNpc && facilityAt(x,y)) {
+      const labeled = npcAtLabel(wx,wy,tileNpc);
+      if (!labeled && openSopaeTarget({x,y})) return;
+    }
     if (mapId === 'sopae_pass' && !movementLocked && !tileNpc) {
       const rock = sopaePassRockAt(x,y) || sopaePassRockAt(x,y+1);
       if (rock && sopaePassRockHp(rock)>0) { openSopaePassRockAttack(rock.x,rock.y); return; }
@@ -2274,8 +2336,8 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
-    panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,setControlledUnit,npcPos,armyEffects,
+    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
+    panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,showSopaeGateSortie,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
     get mediaReady(){return mapMedia;},
     get camera(){return {...camera};},

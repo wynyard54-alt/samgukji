@@ -1219,12 +1219,15 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
   add('south-gate','gate',row(17,18,21),[[636,576],[857,576],[857,734],[636,734]]);
 
   MAPS.sopae_chapter3 = {
-    ...town, tiles, facilities,
+    ...town, sceneGates:{}, playerStart:{x:19,y:15},
+    freeFootMovement:true,
+  };
+  MAPS.sopae_chapter3_battle = {
+    ...town, tiles, facilities, npcs:[], decor:[], ambient:[],
     backgroundKey:'sopae_siege_ground',
     facilityArtKey:'sopae_siege_facilities',
     facilityArtSize:{width:1500, height:1049},
     foregroundCrops:town.foregroundCrops.slice(1,-1),
-    sceneGates:{},
-    playerStart:{x:19,y:15},
+    sceneGates:{}, apMovement:true, aiPathfinding:'shortest', playerStart:{x:19,y:15},
   };
 }

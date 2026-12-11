@@ -157,7 +157,8 @@ function scholarGoldIncome() {
 function currentTerritoryIds() {
   if (stage === 'changan') return GameState.flags.changanAlarm ? [] : ['jangan'];
   if (stage === 'hanae') return GameState.flags.hanaeRecruitOpen ? ['hanae'] : [];
-  if (stage === 'jangryo_sopae' || stage === 'chapter3_sopae') return ['sopae'];
+  if (stage === 'chapter3_sopae') return GameState.flags.sopaeChapter3?.phase === 'complete' ? [] : ['sopae'];
+  if (stage === 'jangryo_sopae') return ['sopae'];
   if (stage === 'jangryo_habi_taken' || stage === 'jangryo_sopae_siege' || isNangyaBattle()) {
     return GameState.flags.habiSopaeCaptured ? ['habi','sopae'] : ['habi'];
   }
@@ -231,6 +232,7 @@ const LOCATION_NAMES = {
   heodo_court: '허도 · 조정',
   sopae_pass: '소패 · 회남 퇴로',
   sopae_chapter3: '소패성',
+  sopae_chapter3_battle: '소패성 방어전',
   hoesu: '회수평야',
   sopae: '소패성',
   changan: '장안 · 도성',
@@ -241,7 +243,9 @@ const LOCATION_NAMES = {
 function getObjectives() {
   const gs = GameState;
   const list = [];
-  if (stage === 'bogyang') {
+  if (stage === 'chapter3_sopae') {
+    list.push(sopaeObjective());
+  } else if (stage === 'bogyang') {
     list.push(bogyangObjective());
     if (gs.flags.bogyangPhase === 'supplies') list.push('상인에게 군량 사기','미니맵의 황건적 잔당 소탕','휴식하면 소유한 성에서 군량이 들어옴');
     if (gs.flags.bogyangPhase === 'rescue') list.push('전위·하후돈·이전 중 두 부대를 격파','여포 본대가 전멸하면 패배');
@@ -409,6 +413,7 @@ function renderMinimap() {
     for (const facility of map.facilities || []) {
       if (destroyed.includes(facility.id)) continue;
       for (const [x,y] of facility.cells) {
+        if (isSopaeSiege() && (sopaeFacilityHp(facility,x,y) <= 0 || sopaeScene().openGates?.includes(facility.id))) continue;
         ctx.fillRect(x * tileW, y * tileH, Math.ceil(tileW), Math.ceil(tileH));
       }
     }
@@ -729,6 +734,7 @@ function isScriptedScenePlaying() {
 
 function interactNPC(id, context) {
   if (isScriptedScenePlaying()) return;
+  if (stage === 'chapter3_sopae' && interactSopaeChapter3(id,context)) return;
   const rd = ROSTER[id];
   if (!rd) return;
   // 적을 직접 클릭하지 않고 "지금 조작 중인 내 캐릭터(관우) 자신"을 클릭한
@@ -1197,7 +1203,7 @@ function fixedHitDamage(troops, grade, morale, defenderOnGate) {
 // 번을 더 때리든 이 값을 그대로 쓴다. 병력이 줄어들 때마다 다시 계산하면
 // 대등한 싸움이 영영 안 끝나는 예전 산식의 문제가 그대로 재현되기 때문이다.
 function warLockKey(id, commanderId) {
-  if (isNangyaBattle() || isSopaePass() || (stage === 'bogyang' && commanderId !== GameState.mainHero)) {
+  if (isSopaeSiege() || isNangyaBattle() || isSopaePass() || (stage === 'bogyang' && commanderId !== GameState.mainHero)) {
     return `${id}:${commanderId}`;
   }
   return id;
@@ -1240,10 +1246,10 @@ function maybeEnemyCastsStrategy(rd, ctx) {
   if (StatusEffects.hasStatus(rd.id, 'stratBlocked')) return; // 책략봉쇄에 걸려 있으면 아예 시전을 시도하지 않는다
   const advisor = ROSTER[rd.deputy];
   if (!advisor) return;
-  const sid = strategiesFor(rd.deputy).find((s) => STRATEGY_EFFECTS[s] && strategyIsUsable(s));
+  const sid = strategiesFor(rd.deputy).find((s) => STRATEGY_EFFECTS[s] && strategyIsUsable(s,rd.id));
   if (!sid) return;
   const desc = applyStrategyEffect(sid, ctx.commanderId, rd.deputy, rd.id);
-  markStrategyUsed(sid);
+  markStrategyUsed(sid,rd.id);
   toast(`${rd.name} 진영의 ${advisor.name}이(가) ${STRATEGIES[sid].name}을(를) 시전했다! ${desc}`);
   return true;
 }
@@ -1285,6 +1291,7 @@ function warArmySpeed(ctx) {
 }
 
 function openWarCommandMenu(id) {
+  if (isSopaeSiege()) { openSopaeTarget(mapPosOf(id),id); return; }
   if (stage === 'changan' && Object.hasOwn(CHANGAN_ENEMIES, id)) {
     openChanganBattleMenu(id);
     return;
@@ -1437,6 +1444,11 @@ function castGenericStrategy(id, ctx, deputy) {
 // 효과들이 "상대가 플레이어냐 적이냐"를 가리지 않고 armyFor(id) 하나로
 // 병력/군량/부장을 다룰 수 있다.
 function playerArmies() {
+  if (stage === 'chapter3_sopae') {
+    const scene = GameState.flags.sopaeChapter3;
+    return [GameState.army,...Object.values(scene?.support ?? {}),...Object.values(isSopaeSiege() ? scene.story : {})]
+      .filter(army=>army && !scene?.withdrawn?.includes(army.commanderId));
+  }
   return [GameState.army, GameState.allyArmy, ...Object.values(GameState.flags.nangyaSupportArmies || {})].filter(Boolean);
 }
 function playerArmyFor(id) { return playerArmies().find(army => army.commanderId === id); }
@@ -1476,7 +1488,7 @@ function unitTypeOf(army) { return (army && army.unitType) || 'infantry'; }
 function armyAttackRange(commanderId, army) {
   const override = StatusEffects.rangeOverride(commanderId);
   if (override) return override;
-  return unitTypeOf(army) === 'archer' ? 2 : 1;
+  return unitTypeOf(army) === 'archer' ? (sopaeStanding(commanderId)?.kind === 'wall' ? 4 : 2) : 1;
 }
 // 우세 상성이면 주는피해 +15%, 열세 상성이면 -5%(그만큼 상대가 덜 맞는 셈) -
 // 응변진(forceTypeAdvantage)/철벽수성(ignoreTypeDisadvantage)이 이 결과를 덮어쓴다.
@@ -1521,6 +1533,7 @@ function isPlayerSide(commanderId) { return StatusEffects.isPlayerCommander(comm
 // 사기(morale) 조회 - 플레이어 쪽은 GameState.morale 하나를 관우군/유비군이
 // 같이 쓰고, 적은 각자 rd.morale을 따로 갖는다.
 function moraleOf(id) {
+  if (isSopaeSiege() && isPlayerSide(id)) return armyFor(id).morale ?? 100;
   return isPlayerSide(id) ? (GameState.morale != null ? GameState.morale : 100) : (ROSTER[id].morale != null ? ROSTER[id].morale : 100);
 }
 // 사기는 "군세 하나하나"가 아니라 "진영 하나"가 공유하는 값이다(플레이어
@@ -1528,12 +1541,14 @@ function moraleOf(id) {
 // 그대로 반복 적용하면 플레이어 쪽에서 중복 적용되는 버그가 생긴다.
 // amount는 changeMorale과 같은 부호(양수=상승)로 받는다.
 function boostSideMorale(ids, amount) {
+  if (isSopaeSiege()) { ids.forEach(id=>StatusEffects.drainMorale(id,-amount)); return; }
   if (ids.some(isPlayerSide)) GameState.changeMorale(amount);
   ids.filter((id) => !isPlayerSide(id)).forEach((id) => StatusEffects.drainMorale(id, -amount));
 }
 // 사기 "조회/조건 판정"이 필요한 반복(적 전체 중 사기 50 이하만 혼란 등)에서도
 // 같은 진영을 여러 번 세지 않도록, 플레이어 쪽이 섞여 있으면 대표 1개만 남긴다.
 function dedupeByMoralePool(ids) {
+  if (isSopaeSiege()) return [...new Set(ids)];
   let sawPlayerSide = false;
   const out = [];
   for (const id of ids) {
@@ -1600,7 +1615,7 @@ function inAttackRange(a, b, range) {
 // 사거리 판정(resolveArmyBattle)처럼 "관우군이든 유비군이든" 위치가
 // 필요한 곳에서 이 함수 하나로 both를 처리한다.
 function mapPosOf(id) {
-  return id === GameState.mainHero ? MapView.playerPos : (stage === 'bogyang' || isNangyaBattle() || isSopaePass()) ? MapView.npcPos(id) : npcMapPos(id);
+  return id === GameState.mainHero ? MapView.playerPos : (isSopaeSiege() || stage === 'bogyang' || isNangyaBattle() || isSopaePass()) ? MapView.npcPos(id) : npcMapPos(id);
 }
 function shuffled(arr) {
   const a = arr.slice();
@@ -1646,16 +1661,18 @@ function triggerEnemyInfighting(targetId, maxAttackers, casterId) {
 // 명시되지 않아 자유롭게 쓸 수 있다(행동력 소모로만 자연히 제한됨). 허보만
 // 예외로 "전투중 1회"라 S급과 같은 씬 단위 제한을 쓴다.
 const SCENE_LIMITED_OVERRIDE = new Set(['heobo']);
-function strategyIsUsable(sid) {
+function strategyIsUsable(sid, casterId = activeCommanderId || GameState.mainHero) {
+  const key = isSopaeSiege() ? `${isPlayerSide(casterId) ? 'ally' : 'enemy'}:${sid}` : sid;
   const grade = STRATEGIES[sid].grade;
-  if (grade === 'S' || SCENE_LIMITED_OVERRIDE.has(sid)) return StatusEffects.canUseThisScene(sid);
-  if (grade === 'A') return StatusEffects.canUseThisMonth(sid);
+  if (grade === 'S' || SCENE_LIMITED_OVERRIDE.has(sid)) return StatusEffects.canUseThisScene(key);
+  if (grade === 'A') return StatusEffects.canUseThisMonth(key);
   return true;
 }
-function markStrategyUsed(sid) {
+function markStrategyUsed(sid, casterId = activeCommanderId || GameState.mainHero) {
+  const key = isSopaeSiege() ? `${isPlayerSide(casterId) ? 'ally' : 'enemy'}:${sid}` : sid;
   const grade = STRATEGIES[sid].grade;
-  if (grade === 'S' || SCENE_LIMITED_OVERRIDE.has(sid)) StatusEffects.markUsedThisScene(sid);
-  else if (grade === 'A') StatusEffects.markUsedThisMonth(sid);
+  if (grade === 'S' || SCENE_LIMITED_OVERRIDE.has(sid)) StatusEffects.markUsedThisScene(key);
+  else if (grade === 'A') StatusEffects.markUsedThisMonth(key);
 }
 
 // 각 책략의 실제 효과 구현. (targetId, deputyId) -> 결과 서술 문자열(내레이션에 씀).
@@ -1673,7 +1690,7 @@ const STRATEGY_EFFECTS = {
   },
   sinhwagye(targetId) {
     const target = ROSTER[targetId];
-    const pos = npcMapPos(targetId);
+    const pos = mapPosOf(targetId);
     const boosted = StatusEffects.isConfused(targetId) ||
       StatusEffects.fireTilesForMap(MapView.currentMapId).some((t) => pos && t.x === pos.x && t.y === pos.y);
     if (pos) StatusEffects.igniteTile(MapView.currentMapId, pos.x, pos.y, { dps: boosted ? 300 : 200, ticks: 3 });
@@ -1729,7 +1746,7 @@ const STRATEGY_EFFECTS = {
   },
   yeonhwangye(targetId, deputyId, casterId) {
     const chained = enemiesOf(casterId).slice(0, 5);
-    if (chained.length >= 2) StatusEffects.linkChain(chained, 0.3);
+    if (chained.length >= 2) StatusEffects.linkChain(chained, 0.3, isSopaeSiege() ? 3 : undefined);
     return `적 군세 ${chained.length}개가 쇠사슬로 묶여 서로의 피해를 나눠 받게 되었다.`;
   },
   // 인접한 적 "전부"가 대상 - 반목(B급)은 같은 로직에서 1명만 고른다.
@@ -1789,6 +1806,7 @@ const STRATEGY_EFFECTS = {
   },
   byeokryeokgeo(targetId, deputyId, casterId) {
     if (unitTypeOf(armyFor(casterId)) !== 'archer') return '궁병 군세가 아니라 벽력거를 배치할 수 없었다.';
+    if (isSopaeSiege()) StatusEffects.applyArmyStatus(casterId,'sopaeArtillery',{turns:1});
     StatusEffects.applyArmyStatus(casterId, 'rangeOverride', { turns: 1, magnitude: 10 });
     StatusEffects.applyArmyStatus(casterId, 'dmgDealtMult', { turns: 1, magnitude: 1.3 });
     return '벽력거를 배치해 사거리가 크게 늘고, 다음 공격의 위력도 크게 강해졌다.';
@@ -1897,7 +1915,7 @@ const STRATEGY_EFFECTS = {
     return `${ROSTER[targetId].name}의 진영에 물난리가 나 움직임이 크게 둔해졌다.`;
   },
   hwagong(targetId) {
-    const pos = npcMapPos(targetId);
+    const pos = mapPosOf(targetId);
     if (pos) StatusEffects.igniteTile(MapView.currentMapId, pos.x, pos.y, {});
     return `${ROSTER[targetId].name}의 진영에 불을 놓았다.`;
   },
@@ -1905,8 +1923,8 @@ const STRATEGY_EFFECTS = {
     StatusEffects.applyArmyStatus(targetId, 'confuse', { turns: 2, sourceId: deputyId });
     return `${ROSTER[targetId].name}의 군세가 혼란에 빠졌다.`;
   },
-  dobal(targetId, deputyId) {
-    StatusEffects.applyArmyStatus(targetId, 'taunt', { turns: 2, sourceId: deputyId });
+  dobal(targetId, deputyId, casterId) {
+    StatusEffects.applyArmyStatus(targetId, 'taunt', { turns: 2, sourceId: isSopaeSiege() ? casterId : deputyId });
     return `${ROSTER[targetId].name}의 군세가 도발에 넘어갔다.`;
   },
   heojangseongse(targetId, deputyId) {
@@ -2016,13 +2034,14 @@ function applyStrategyEffect(sid, targetId, deputyId, casterId) {
 
 function castNamedStrategy(sid, targetId, deputyId, casterCommanderId, engagementId = targetId) {
   const desc = applyStrategyEffect(sid, targetId, deputyId, casterCommanderId);
-  markStrategyUsed(sid);
+  markStrategyUsed(sid,casterCommanderId);
   Dialogue.show([{ speaker: ROSTER[deputyId].name, text: `${STRATEGIES[sid].name}!` }, { speaker: '내레이션', text: desc }], () => {
     updateHUD();
     // 허보/공심계처럼 대상이 그 자리에서 퇴각해버릴 수 있다 - 이미 지도에서
     // 사라진 상대에게는 다시 커맨드 메뉴를 띄우지 않는다(전투 종료/맵 클리어
     // 체크는 기존 퇴각 처리와 동일하게 넘긴다).
     if (stage === 'warmap') checkWarmapClear();
+    if (isSopaeSiege() && checkSopaeBattle()) return;
     // 의병모집처럼 아군(자기 자신)을 대상으로 쓰는 책략은 targetId가 곧
     // casterCommanderId다 - 이 경우까지 그대로 openWarCommandMenu(targetId)를
     // 부르면 "유비 군세와 마주쳤다"는 메뉴가 뜨고, 여기서 [전투]를 고르면
@@ -2053,7 +2072,8 @@ function attemptStrategy(id) {
   }
   // 실제 효과가 구현된 책략 중, 지금 쓸 수 있는(전투당/월 1회 제한에 걸리지
   // 않은) 것만 골라 범용 책략과 함께 선택지로 보여준다.
-  const castable = strategiesFor(deputyId).filter((sid) => STRATEGY_EFFECTS[sid] && strategyIsUsable(sid));
+  const castable = strategiesFor(deputyId).filter((sid) => STRATEGY_EFFECTS[sid] && strategyIsUsable(sid) &&
+    (sid !== 'byeokryeokgeo' || !isSopaeSiege() || unitTypeOf(ctx.army) === 'archer'));
   const basic = () => {
     if (spendCombatAP(STRATEGY_AP_COST)) castGenericStrategy(id, ctx, deputy);
   };
@@ -2109,7 +2129,8 @@ function attemptStrategySelf(commanderId) {
     if (!target) { toast('인접한 적이 없습니다.'); return; }
     cb(target);
   };
-  const castable = strategiesFor(deputyId).filter((sid) => STRATEGY_EFFECTS[sid] && strategyIsUsable(sid));
+  const castable = strategiesFor(deputyId).filter((sid) => STRATEGY_EFFECTS[sid] && strategyIsUsable(sid) &&
+    (sid !== 'byeokryeokgeo' || !isSopaeSiege() || unitTypeOf(army) === 'archer'));
   const options = castable.map((sid) => ({
     label: `${STRATEGIES[sid].name}(${STRATEGIES[sid].grade}급)`,
     cb: () => {
@@ -2273,11 +2294,15 @@ function resolveArmyBattle(id, opts) {
   const rd = ROSTER[id];
   const ctx = opts.commanderId ? {army:armyFor(opts.commanderId),commanderId:opts.commanderId} : resolveWarArmy(rd);
   if (!ctx?.army?.troop) { toast(`${rd.name}과(와) 싸우려면 먼저 맞설 군세를 편성해야 합니다.`); return; }
-  if (!opts.freeAction && !spendCombatAP(ARMY_BATTLE_AP_COST)) return;
+  const siege = isSopaeSiege();
+  const siegeMode = opts.engagement;
+  const apCost = ARMY_BATTLE_AP_COST * (siegeMode === '공성교전' ? 2 : 1);
+  if (!opts.freeAction && !spendCombatAP(apCost)) return;
   if (opts.initiator === 'enemy' && engagementBudget >= STRATEGY_AP_COST && maybeEnemyCastsStrategy(rd,ctx)) {
     engagementBudget -= STRATEGY_AP_COST;
   }
   const army = ctx.army;
+  if (siegeMode === '성문 출격') MapView.showSopaeGateSortie(mapPosOf(ctx.commanderId));
   opts.onStart?.(army);
   const commanderName = ROSTER[ctx.commanderId].name;
   const playerKey = ctx.commanderId; // 유비군 전투는 유비 마커에, 관우군 전투는 관우 본인에 공격/피격 연출을 건다.
@@ -2305,16 +2330,16 @@ function resolveArmyBattle(id, opts) {
   const enemyPos = mapPosOf(id);
   const playerRange = armyAttackRange(playerKey, army);
   const enemyRange = armyAttackRange(id, rd);
-  const playerCanReach = initiator === 'player' || inAttackRange(playerPos, enemyPos, playerRange);
-  const enemyCanReach = initiator === 'enemy' || inAttackRange(playerPos, enemyPos, enemyRange);
+  const playerCanReach = siege ? (siegeMode === '성문 출격' || !!sopaeEngagement(playerKey,id)) : initiator === 'player' || inAttackRange(playerPos, enemyPos, playerRange);
+  const enemyCanReach = siege ? (siegeMode === '성문 출격' || !!sopaeEngagement(id,playerKey)) : initiator === 'enemy' || inAttackRange(playerPos, enemyPos, enemyRange);
 
   // 연환계로 묶인 군세끼리는 한쪽이 입는 피해의 일부를 나머지도 함께 입는다.
   function chainDamage(otherId, amount) {
-    const other = ROSTER[otherId];
+    const other = siege ? armyFor(otherId) : ROSTER[otherId];
     if (!other) return;
     other.troop = Math.max(0, other.troop - amount);
     MapView.showDamageFloat(otherId, amount);
-    lines.push({ speaker: '내레이션', text: `연환계로 묶인 ${other.name}의 군세에도 ${amount}명 피해가 전이되었다.` });
+    lines.push({ speaker: '내레이션', text: `연환계로 묶인 ${ROSTER[otherId].name}의 군세에도 ${amount}명 피해가 전이되었다.` });
   }
 
   // 책략 버프(주는/받는피해 배율)는 새 시스템을 안 만들고 이 마지막 계산
@@ -2325,7 +2350,9 @@ function resolveArmyBattle(id, opts) {
     const attackerType = attackerId === playerKey ? playerType : enemyType;
     const defenderType = attackerId === playerKey ? enemyType : playerType;
     const typeMult = unitTypeDamageMult(attackerId, defenderId, attackerType, defenderType);
-    const withMult = Math.max(1, Math.round(baseDmg * StatusEffects.dmgDealtMult(attackerId) * StatusEffects.dmgTakenMult(defenderId) * typeMult));
+    const wallBonus = (sopaeStanding(attackerId)?.kind === 'wall' ? 1.3 : 1) *
+      (sopaeStanding(defenderId)?.kind === 'wall' ? 0.8 : 1);
+    const withMult = Math.max(1, Math.round(baseDmg * StatusEffects.dmgDealtMult(attackerId) * StatusEffects.dmgTakenMult(defenderId) * typeMult * wallBonus));
     return StatusEffects.rollEvade(defenderId) ? 0 : withMult;
   }
 
@@ -2344,6 +2371,7 @@ function resolveArmyBattle(id, opts) {
     MapView.showDamageFloat(playerKey, dmg);
     MapView.showAttackBump(id);
     lines.push({ speaker: '내레이션', text: dmg > 0 ? `${rd.name}의 군세가 공격! ${commanderName}군이 ${dmg}명 피해를 입었다.` : `${rd.name}의 군세가 공격! ${commanderName}군이 완전히 회피했다.` });
+    if (siege && dmg > 0) StatusEffects.propagateDamage(playerKey,dmg,chainDamage);
     if (army.troop <= 0) playerDown = true;
   }
 
@@ -2386,6 +2414,17 @@ function resolveArmyBattle(id, opts) {
     }
   }
 
+  if (siege) {
+    if (enemyDown) {
+      MapView.removeNpc(id);
+      clearEnemyWarLocks(id);
+    }
+    if (playerDown && playerKey !== GameState.mainHero) MapView.removeNpc(playerKey);
+    MapView.render();
+    updateHUD();
+    if (!opts.silent) Dialogue.show(lines,()=>onComplete({enemyDown,playerDown}));
+    return;
+  }
   if (opts.silent) {
     if (enemyDown) {
       MapView.removeNpc(id);
@@ -3400,7 +3439,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
   }
   if (warIndex >= warOrder.length) { monthAdvanceClick(); return; }
   const id = warOrder[warIndex];
-  if (id === GameState.mainHero || isPlayerSide(id)) {
+  if ((id === GameState.mainHero || isPlayerSide(id)) && !sopaeStoryArmy(id)) {
     const isAlly = id !== GameState.mainHero;
     // 여기서 null 대신 항상 GameState.mainHero를 명시해야 한다 - null로
     // 두면 resolveWarArmy가 activeCommanderId를 못 본 걸로 취급해 정적인
@@ -3410,7 +3449,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
     MapView.setControlledUnit(isAlly ? id : null);
     MapView.lockMovement(false);
     if (!preserveAp) {
-      const ap = stage === 'bogyang' ? Math.floor(effectiveApMax() * StatusEffects.apMult(id)) : effectiveApMax();
+      const ap = (stage === 'bogyang' || isSopaeSiege()) ? Math.floor(effectiveApMax() * StatusEffects.apMult(id)) : effectiveApMax();
       if (isAlly) { GameState.allyApMax = effectiveApMax(); GameState.allyAp = ap; }
       else GameState.ap = ap;
     }
@@ -3423,7 +3462,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
     MapView.setControlledUnit(null);
     setWarTurnUi(id, false);
     const round = warOrder;
-    if (stage === 'bogyang' || isNangyaBattle() || isSopaePass()) MapView.lockMovement(true);
+    if (stage === 'bogyang' || isNangyaBattle() || isSopaePass() || isSopaeSiege()) MapView.lockMovement(true);
     const next = (engaged) => {
       if (!warRoundActive || warOrder !== round) return;
       warIndex++;
@@ -3436,7 +3475,8 @@ function activateWarUnit({ preserveAp = false } = {}) {
         advance();
       })();
     };
-    if (stage === 'bogyang') runBogyangUnitTurn(id, next);
+    if (isSopaeSiege()) runSopaeUnitTurn(id,next);
+    else if (stage === 'bogyang') runBogyangUnitTurn(id, next);
     else if (isNangyaBattle()) runNangyaEnemyTurn(id, next);
     else if (isSopaePass()) runSopaePassEnemyTurn(id,next);
     else MapView.runAiTurn(next, [id], WAR_AI_MOVE_BUDGET);
@@ -4371,6 +4411,7 @@ document.querySelectorAll('.hero-card').forEach((card) => {
       enterChapter2(card.dataset.hero);
       return;
     }
+    restoreSopaeRoster();
     GameState.reset(card.dataset.hero);
     MAPS.pyeongwon.apMovement = false; // 이전 회차의 장순의 난 군세 이동모드가 남아있지 않도록 초기화
     GameState.flags.takhyeonOpening = 'rescue';
@@ -4943,6 +4984,7 @@ function departHanae() {
 // 거친다. carry가 있으면 이어서 applyChapter2Inheritance가 금/쌀/명성/
 // 등용장수를 넘겨받는다.
 function enterChapter2(heroId, carry) {
+  restoreSopaeRoster();
   // 챕터1도 전쟁맵마다 이니셔티브 엔진(warRoundActive/activeCommanderId 등)을
   // 쓰므로, 챕터1 엔딩 직후 곧바로 이어서 들어오는 이 경로에서도 혹시 남아
   // 있을 흔적을 확실히 걷어내고 시작한다 - 이미 꺼져 있으면 아무 일도
@@ -4996,19 +5038,29 @@ function applyChapterInheritance(carry) {
 }
 
 function loadChapter3Sopae() {
+  const scene = sopaeScene();
+  if (scene.phase === 'battle') { loadSopaeBattle(); return; }
   const officers = ['yubi', 'jangbi', 'michuk', 'ganong', 'songgeon', 'sangin'];
   MapView.load('sopae_chapter3', {
-    npcFilter: npc => officers.includes(npc.id),
+    npcFilter: npc => officers.includes(npc.id) && (npc.id !== 'ganong' || scene.phase === 'council'),
     onInteract: interactNPC,
     onApSpent: updateActionHud,
     onApBlocked,
-    onStep: renderMinimap,
+    onStep: sopaeExploreStep,
   });
+  MapView.removeNpc('songgeon');
+  MapView.addNpc('songgeon',{x:21,y:10,fixed:true});
+  if (scene.phase !== 'council') {
+    MapView.removeNpc('jangbi');
+    MapView.addNpc('jangbi',{x:18,y:16,fixed:true});
+    MapView.shelterResidents();
+  }
   MapView.addNpc('mibang', {x:26, y:15, label:'미방', fixed:true});
   MapView.lockMovement(false);
 }
 
 function enterChapter3(carry) {
+  restoreSopaeRoster();
   endWarInitiative();
   engagementBudget = null;
   GameState.reset('gwanwoo');
@@ -5028,9 +5080,7 @@ function enterChapter3(carry) {
   showScreen('screen-explore');
   loadChapter3Sopae();
   updateHUD();
-  if (deceased.length) {
-    Dialogue.show([{speaker:'내레이션', text:`그 사이 ${deceased.join(', ')}의 부고가 전해졌다.`}]);
-  }
+  sopaeOpening(deceased);
 }
 
 function learnRandomSkill(hero) {
@@ -5719,9 +5769,11 @@ function writeSaveSlots(slots) {
 
 function canSaveNow() {
   if (!SAVE_RESUMABLE_STAGES.includes(stage)) return false;
-  if (isScriptedScenePlaying()) return false;
+  if (isScriptedScenePlaying() || (stage === 'chapter3_sopae' && sopaeCutscene)) return false;
   if (!document.getElementById('screen-explore').classList.contains('active')) return false;
   if (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden')) return false;
+  if (stage === 'chapter3_sopae' && (!document.getElementById('army-box').classList.contains('hidden') || SceneAssets.waiting)) return false;
+  if (isSopaeSiege() && (!warRoundActive || !activeCommanderId || warUiBusy())) return false;
   if (stage === 'warmap' && warRoundActive && !isPlayerSide(warOrder[warIndex])) return false;
   // 일기토 화면은 #screen-explore 위에 별도로 떠 있는 오버레이라 화면 전환
   // 시스템(showScreen)을 거치지 않는다 - 전투 중인지는 직접 확인해야 한다.
@@ -5740,6 +5792,7 @@ function canSaveNow() {
 // 그대로 저장해뒀다가 불러올 때 그 지도로 정확히 복원한다.
 function buildSaveSnapshot() {
   if (stage === 'bogyang') bogyangSync();
+  if (isSopaeSiege()) sopaeRememberEnemyState();
   const mapId = MapView.currentMapId;
   const pos = MapView.playerPos;
   return {
@@ -5750,7 +5803,7 @@ function buildSaveSnapshot() {
     mapId,
     playerPos: { x: pos.x, y: pos.y },
     gameState: JSON.parse(JSON.stringify(GameState)),
-    warTurn: stage === 'bogyang' && warRoundActive ? {order:[...warOrder],index:warIndex} : stage === 'warmap' && warRoundActive ? {
+    warTurn: isSopaeSiege() && warRoundActive ? {order:[...warOrder],index:warIndex} : stage === 'bogyang' && warRoundActive ? {order:[...warOrder],index:warIndex} : stage === 'warmap' && warRoundActive ? {
       order:[...warOrder], index:warIndex,
       npcs: MapView.liveNpcIds.map((id) => {
         const rd = ROSTER[id];
@@ -5869,6 +5922,7 @@ function restoreSavedWarTurn(turn) {
 }
 
 function applySaveSnapshot(snap) {
+  restoreSopaeRoster();
   endWarInitiative();
   engagementBudget = null;
   GameState.clearBattleEffects();
@@ -5889,6 +5943,12 @@ function applySaveSnapshot(snap) {
     else startWarRound();
   }
   closeSaveBox();
+  if (isSopaeSiege() && snap.warTurn) {
+    warRoundActive = true;
+    warOrder = snap.warTurn.order;
+    warIndex = snap.warTurn.index;
+    activateWarUnit({preserveAp:true});
+  }
   if (stage === 'warmap' && MapView.currentMapId === 'warmap' && GameState.npcStatus.yeopo === 'fled') {
     checkWarmapClear();
   } else {
@@ -6733,7 +6793,7 @@ function runAmbientEvent(kind) {
 // 다 돌고 나서야 실제로 이 달의 마무리 처리(monthAdvanceClick)를 부른다 -
 // activateWarUnit이 라운드 끝에서 직접 호출한다.
 function monthAdvanceClick() {
-  if (isScriptedScenePlaying()) return;
+  if (isScriptedScenePlaying() || (stage === 'chapter3_sopae' && (sopaeCutscene || warUiBusy()))) return;
   if (stage === 'jangryo_sopae_siege' || (stage === 'jangryo_habi_taken' && ['chase','return'].includes(habiPhase()))) return;
   if (['changan', 'hanae', 'bogyang', 'jangryo_habi', 'jangryo_sopae', 'jangryo_habi_taken'].includes(stage) && (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden'))) return;
   const triggerBogyangRescue = stage === 'bogyang' && GameState.flags.bogyangPhase === 'supplies' && GameState.resources.rice >= BOGYANG_FOOD_TRIGGER;
@@ -6742,7 +6802,7 @@ function monthAdvanceClick() {
   GameState.merchantBought = { rice: 0, bow: 0, horse: 0 }; // 상인의 월간 판매 한도 초기화
   // 체력은 병사와 달리 매달 휴식하면서 회복된다 (병사수/군량처럼 전쟁 중 손실이 누적되지는 않음).
   // 같은 달 안에서 연달아 전투를 치를 때만 체력이 그대로 이어진다 - 휴식(다음달)을 거치면 항상 완전 회복.
-  const inCampaign = stage === 'warmap';
+  const inCampaign = stage === 'warmap' || isSopaeSiege();
   if (stage === 'bogyang') { GameState.flags.bogyangYeopoHp = null; GameState.flags.bogyangDuelHp = {}; }
   const inBogyangBattle = stage === 'bogyang' && isBogyangBattle();
   const inChanganBattle = stage === 'changan' && !!GameState.army;
@@ -6758,12 +6818,12 @@ function monthAdvanceClick() {
   }
   if ((inCampaign || inChanganBattle) && GameState.army) {
     GameState.army.rice = Math.max(0, GameState.army.rice - monthlyRiceUpkeep(GameState.army.troop));
-    if (GameState.army.rice <= 0) GameState.changeMorale(-1); // 군량 고갈시 매턴 사기 하락
+    if (GameState.army.rice <= 0) StatusEffects.drainMorale(GameState.mainHero,1); // 군량 고갈시 매턴 사기 하락
   }
   // 적 군세도 아군과 같은 기준(1인당 월 2석)으로 군량을 소모한다 - 로스터
   // 데이터에 미리 값을 넣어두는 대신, 이 전장에서 처음 맞닥뜨리는 순간
   // 자기 병력 기준 10달치를 스스로 챙겨온 것으로 본다.
-  const additionalArmies = isNangyaBattle() ? playerArmies().filter(army => army !== GameState.army) : inBogyangBattle ? playerArmies() : [];
+  const additionalArmies = (isSopaeSiege() || isNangyaBattle()) ? playerArmies().filter(army => army !== GameState.army) : inBogyangBattle ? playerArmies() : [];
   for (const army of additionalArmies) {
     army.rice = Math.max(0, army.rice - monthlyRiceUpkeep(army.troop));
     if (army.rice <= 0) StatusEffects.drainMorale(army.commanderId, 1);
@@ -6788,7 +6848,7 @@ function monthAdvanceClick() {
   const riceIncome = territoryRiceIncome();
   if (riceIncome > 0) GameState.addResource({ rice: riceIncome });
   updateHUD();
-  if (checkDeadlines()) return;
+  if (stage !== 'chapter3_sopae' && checkDeadlines()) return;
 
   // 관우군이 첫 휴식을 취하는 순간, 먼저 앞서갔던 유비군이 장순과 격돌해 패퇴한다 (1회성 서사).
   if (inJangsunMarch && !GameState.flags.yubiArmyDefeated) {
@@ -6827,7 +6887,8 @@ function monthAdvanceClick() {
     // 순서대로 새로 시작한다 - "적 전원 동시 이동"하던 예전 방식은 이제
     // 전쟁 지도 어디에도 쓰지 않는다. 각 유닛의 "~의 차례다" 토스트가
     // 턴 진행 피드백을 대신하므로, 예전의 "이 달이 되었다" 안내는 여기서는 생략한다.
-    if (isNangyaBattle()) checkNangyaBattle(startWarRound);
+    if (isSopaeSiege()) finishSopaeRound();
+    else if (isNangyaBattle()) checkNangyaBattle(startWarRound);
     else if (isSopaePass()) checkSopaePass(startWarRound);
     else startWarRound();
   } else if (stage === 'changan') {

@@ -179,6 +179,12 @@ function worldMapTimeline(stage, mapId, flags, recruited = []) {
       hoegye:'원술과 결별한 손책이 강동에서 세력을 넓힘',
     });
     timeline.flag = stage === 'chapter3_sopae' || flags.sopaeRecoveryComplete ? 'sopae' : 'habi';
+    if (stage === 'chapter3_sopae' && flags.sopaeChapter3?.phase === 'complete') {
+      Object.assign(timeline.factions,{sopae:'jojo',habi:'jojo',nangya:'jojo'});
+      timeline.notes.sopae = '유비군 철수 이후 조조군이 서주를 장악';
+      timeline.notes.habi = '하비 함락 · 백문루에서 여포의 최후';
+      timeline.notes.nangya = '여포가 몰락하고 장패가 조조에게 귀순';
+    }
     return timeline;
   }
 

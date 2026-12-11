@@ -153,7 +153,10 @@ const StatusEffects = (function () {
     return !!playerArmyFor(id);
   }
   function drainMorale(id, amount) {
-    if (isPlayerCommander(id)) GameState.changeMorale(-amount);
+    if (isSopaeSiege() && isPlayerCommander(id)) {
+      const army = armyFor(id);
+      army.morale = Math.max(0,Math.min(100,(army.morale ?? 100)-amount));
+    } else if (isPlayerCommander(id)) GameState.changeMorale(-amount);
     else if (ROSTER[id]) ROSTER[id].morale = Math.max(0, (ROSTER[id].morale != null ? ROSTER[id].morale : 100) - amount);
   }
 
@@ -175,6 +178,9 @@ const StatusEffects = (function () {
   // 상태이상이 걸려 있는 모든 대상을 한 번에 틱한다 - 매달 휴식마다 한 번씩만 부르면 된다.
   function tickAllArmyStatus() {
     for (const id in GameState.armyStatus) tickArmyStatus(id);
+    for (const [id,chain] of Object.entries(GameState.warChains)) {
+      if (chain.turnsLeft != null && --chain.turnsLeft <= 0) delete GameState.warChains[id];
+    }
   }
 
   // ---- 화염 타일 ----
@@ -213,9 +219,9 @@ const StatusEffects = (function () {
 
   // ---- 연환계 (피해 전이 사슬) ----
   // 사슬로 묶인 군세끼리는 한쪽이 입는 피해의 일부를 나머지도 함께 입는다.
-  function linkChain(ids, shareRatio) {
+  function linkChain(ids, shareRatio, turnsLeft) {
     const ratio = shareRatio == null ? 0.5 : shareRatio;
-    for (const id of ids) GameState.warChains[id] = { members: ids.filter((x) => x !== id), ratio };
+    for (const id of ids) GameState.warChains[id] = { members: ids.filter((x) => x !== id), ratio, turnsLeft };
   }
   function unlinkChain(id) {
     const chain = GameState.warChains[id];

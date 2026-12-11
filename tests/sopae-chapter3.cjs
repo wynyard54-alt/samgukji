@@ -1,0 +1,130 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+async function run() {
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
+  try {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(process.argv[2] || 'http://127.0.0.1:8144');
+
+    async function advanceDialogue() {
+      while (await page.evaluate(() => Dialogue.isActive())) {
+        await page.waitForFunction(() => !SceneAssets.waiting);
+        await page.locator('#dialogue-box').evaluate(box => box.click());
+        await page.waitForTimeout(35);
+      }
+    }
+
+    await page.locator('#btn-start').click();
+    await page.locator('#chapter-card-3').click();
+    await page.locator('#btn-chapter-next').click();
+    await page.locator('#btn-faction3-next').click();
+    await page.locator('.hero-card[data-hero="gwanwoo"][data-chapter="3"]').click();
+    await advanceDialogue();
+    await page.waitForFunction(() => !sopaeCutscene);
+    await page.evaluate(() => interactNPC('yubi'));
+    await advanceDialogue();
+    await page.waitForFunction(() => sopaeScene().phase === 'muster' && !sopaeCutscene);
+
+    await page.evaluate(() => interactNPC('songgeon'));
+    await advanceDialogue();
+    await page.getByRole('button', { name: '관우군 편성', exact: true }).click();
+    await page.locator('#army-confirm').click();
+    await page.locator('#choice-buttons').getByRole('button', { name: '닫기', exact: true }).click();
+    await page.evaluate(() => interactNPC('yubi'));
+    await advanceDialogue();
+    await page.waitForFunction(() => sopaeScene().phase === 'wall' && !sopaeCutscene);
+    await page.evaluate(() => {
+      MapView.setPlayerPos(9,11);
+      MapView.tryMove(-1,0);
+    });
+    await advanceDialogue();
+    await page.waitForFunction(() => Dialogue.isActive() || sopaeScene().phase === 'report');
+    await advanceDialogue();
+    await page.waitForFunction(() => sopaeScene().phase === 'report');
+    await page.evaluate(() => interactNPC('yubi'));
+    await advanceDialogue();
+    await page.waitForFunction(() => Dialogue.isActive());
+    await advanceDialogue();
+    await page.waitForFunction(() => activeCommanderId === 'gwanwoo');
+
+    const start = await page.evaluate(() => ({
+      fame: GameState.fame,
+      troop: GameState.army.troop,
+      units: MapView.liveNpcIds.length,
+      map: MapView.currentMapId,
+    }));
+    assert.equal(start.troop, 4000);
+    assert.equal(start.units, 9);
+    assert.equal(start.map, 'sopae_chapter3_battle');
+
+    const effects = await page.evaluate(() => {
+      const army = GameState.army;
+      army.unitType = 'archer';
+      const standingRange = armyAttackRange('gwanwoo',army);
+      sopaeScene().hp['5,12'] = 0;
+      sopaeScene().hp['19,17'] = 0;
+      GameState.ap = 3;
+      const snapshot = buildSaveSnapshot();
+      applySaveSnapshot(snapshot);
+      const state = {
+        standingRange,
+        breachedRange: armyAttackRange('gwanwoo',GameState.army),
+        gateBreached: !sopaeStanding('yubi'),
+        ap: GameState.ap,
+      };
+      delete sopaeScene().hp['5,12'];
+      delete sopaeScene().hp['19,17'];
+      GameState.army.unitType = 'infantry';
+      // Stabilize the fixture so the round, reward and ending assertions are
+      // independent of balancing the actual player and enemy troop counts.
+      GameState.army.troop = 16000;
+      sopaeScene().story.yubi.troop = 14000;
+      return state;
+    });
+    assert.deepEqual(effects, { standingRange:4, breachedRange:2, gateBreached:true, ap:3 });
+
+    for (let round = 0; round < 5; round++) {
+      await page.waitForFunction(i => activeCommanderId === 'gwanwoo' && sopaeScene().round === i, round);
+      await page.locator('#btn-nextmonth').click();
+      if (round === 2) {
+        await page.waitForFunction(() => Dialogue.isActive());
+        await advanceDialogue();
+        await page.waitForFunction(() => activeCommanderId === 'gwanwoo');
+        const reinforcements = await page.evaluate(() => {
+          applySaveSnapshot(buildSaveSnapshot());
+          return MapView.liveNpcIds.filter(id => id === 'yeopo').length;
+        });
+        assert.equal(reinforcements, 1);
+      }
+    }
+    await page.getByRole('button', { name: '결과 확인', exact: true }).click();
+    await advanceDialogue();
+    await page.waitForFunction(() => Dialogue.isActive());
+    await advanceDialogue();
+    await page.waitForFunction(() => sopaeScene().phase === 'complete');
+    assert.equal(await page.evaluate(() => GameState.fame), start.fame + 50);
+    assert.equal(await page.evaluate(() => GameState.npcStatus.jingung), 'dead');
+
+    const inherited = await page.evaluate(() => {
+      const carry = chapterCarry();
+      carry.recruited = ['mibang'];
+      carry.gold = 527;
+      carry.rice = 75000;
+      enterChapter3(carry);
+      return {
+        troop:GameState.resources.troop,bow:GameState.resources.bow,horse:GameState.resources.horse,
+        gold:GameState.resources.gold,rice:GameState.resources.rice,officers:GameState.recruited,
+      };
+    });
+    assert.deepEqual(inherited, { troop:10000,bow:4000,horse:3000,gold:527,rice:75000,officers:['mibang'] });
+    assert.deepEqual(errors, []);
+    console.log('Chapter 3 Sopae regression passed.');
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });
