@@ -1178,3 +1178,53 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
     backgroundKey:'sopaePass', apMovement:true, aiPathfinding:'shortest',
   };
 }
+
+// The siege map keeps the familiar market and roads. The ramparts are separate
+// objects registered to the painted wall atlas, one object per wall tile.
+{
+  const town = MAPS.sopae;
+  const tiles = town.tiles.map(row => row.slice());
+  const facilities = [];
+  const pointBetween = (a, b, part) => a.map((value, i) => value + (b[i] - value) * part);
+  const add = (id, kind, cells, outline, stand) => {
+    facilities.push({id, kind, cells, outline, stand});
+  };
+  const addRun = (name, cells, outer, inner, deckPosition) => {
+    cells.forEach(([x,y], index) => {
+      const start = index / cells.length;
+      const end = (index + 1) / cells.length;
+      const middle = (start + end) / 2;
+      const outline = [
+        pointBetween(...outer, start), pointBetween(...outer, end),
+        pointBetween(...inner, end), pointBetween(...inner, start),
+      ];
+      const stand = pointBetween(pointBetween(...outer,middle), pointBetween(...inner,middle),deckPosition);
+      add(`${name}-${index}`, 'wall', [[x,y]], outline, stand);
+    });
+  };
+  const row = (y, first, last) => Array.from({length:last-first+1}, (_,i)=>[first+i,y]);
+  const column = x => Array.from({length:12}, (_,i)=>[x,i+5]);
+
+  rectFill(tiles,6,4,33,4,0);
+  rectFill(tiles,6,17,33,17,0);
+  rectFill(tiles,6,5,6,16,0);
+  rectFill(tiles,33,5,33,16,0);
+  addRun('northwest',row(4,5,7),[[206,107],[285,107]],[[198,226],[285,226]],.47);
+  addRun('north',row(4,10,34),[[374,107],[1276,107]],[[374,226],[1300,226]],.47);
+  addRun('west',column(5),[[198,226],[151,642]],[[282,226],[252,642]],.58);
+  addRun('east',column(34),[[1296,226],[1352,642]],[[1210,226],[1254,642]],.57);
+  addRun('southwest',row(17,5,17),[[151,734],[636,734]],[[151,610],[666,610]],.80);
+  addRun('southeast',row(17,22,34),[[857,734],[1352,734]],[[832,610],[1352,610]],.80);
+  add('north-gate','gate',row(4,8,9),[[285,114],[374,114],[374,232],[285,232]]);
+  add('south-gate','gate',row(17,18,21),[[636,576],[857,576],[857,734],[636,734]]);
+
+  MAPS.sopae_chapter3 = {
+    ...town, tiles, facilities,
+    backgroundKey:'sopae_siege_ground',
+    facilityArtKey:'sopae_siege_facilities',
+    facilityArtSize:{width:1500, height:1049},
+    foregroundCrops:town.foregroundCrops.slice(1,-1),
+    sceneGates:{},
+    playerStart:{x:19,y:15},
+  };
+}

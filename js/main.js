@@ -230,6 +230,7 @@ const LOCATION_NAMES = {
   nangya: '낭야 방어전',
   heodo_court: '허도 · 조정',
   sopae_pass: '소패 · 회남 퇴로',
+  sopae_chapter3: '소패성',
   hoesu: '회수평야',
   sopae: '소패성',
   changan: '장안 · 도성',
@@ -402,6 +403,13 @@ function renderMinimap() {
           if (palisade && nangyaPalisadeHp(palisade,tx) === 0) continue;
           ctx.fillRect(tx * tileW, ty * tileH, Math.ceil(tileW), Math.ceil(tileH));
         }
+      }
+    }
+    const destroyed = GameState.flags.destroyedFacilities?.[mapId] || [];
+    for (const facility of map.facilities || []) {
+      if (destroyed.includes(facility.id)) continue;
+      for (const [x,y] of facility.cells) {
+        ctx.fillRect(x * tileW, y * tileH, Math.ceil(tileW), Math.ceil(tileH));
       }
     }
   }
@@ -4297,7 +4305,7 @@ const chapterNextButton = document.getElementById('btn-chapter-next');
 const chapterChoices = [
   {id:'chapter-card-1', art:'assets/illust/dowon_oath.jpg', next:'screen-factions', maps:['takhyeon']},
   {id:'chapter-card-2', art:'assets/illust/habi_yeopo_march.jpg', next:'screen-factions-2', maps:['seoju','changan']},
-  {id:'chapter-card-3', art:'assets/illust/guandu-chapter-preview.webp', next:'screen-factions-3', maps:['sopae']},
+  {id:'chapter-card-3', art:'assets/illust/guandu-chapter-preview.webp', next:'screen-factions-3', maps:['sopae_chapter3']},
 ];
 for (const choice of chapterChoices) {
   const card = document.getElementById(choice.id);
@@ -4989,7 +4997,7 @@ function applyChapterInheritance(carry) {
 
 function loadChapter3Sopae() {
   const officers = ['yubi', 'jangbi', 'michuk', 'ganong', 'songgeon', 'sangin'];
-  MapView.load('sopae', {
+  MapView.load('sopae_chapter3', {
     npcFilter: npc => officers.includes(npc.id),
     onInteract: interactNPC,
     onApSpent: updateActionHud,

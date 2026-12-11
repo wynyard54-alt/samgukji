@@ -55,6 +55,8 @@ const FieldAssets = (function () {
     sopaePass:'sopae_pass.jpg?v=2',
     sopaePassBoulder:'sopae_pass_boulder.webp?v=3',
     sopae_overview:'sopae_map_v1.jpg',
+    sopae_siege_ground:'sopae-siege/ground.webp',
+    sopae_siege_facilities:'sopae-siege/facilities.webp',
     changan_overview:'changan_map_v1.jpg?v=4',
   };
 

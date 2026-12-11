@@ -280,7 +280,7 @@ const MapView = (function () {
         (id === 'takhyeon' && (n.id === 'yubi' || n.id === 'yuwongi')) ||
         (id === 'pyeongwon' && n.id === 'yubi') ||
         id === 'habi' || // 관청 안의 인물들은 등용/처치 상태와 무관하게 늘 그 자리에 있다
-        id === 'sopae' || (id === 'bogyang' && n.id === 'jingung');
+        id === 'sopae' || id === 'sopae_chapter3' || (id === 'bogyang' && n.id === 'jingung');
       if (status === 'dead' || status === 'fled') return false;
       if ((status === 'recruited' || status === 'resolved') && !fixedInTown && !n.residence) return false;
       if (n.randomSpawn && !GameState.npcSpawnPos[n.id]) return false; // 아직 등장 시점이 되지 않음
@@ -306,6 +306,7 @@ const MapView = (function () {
     const assets = [map.backgroundKey,hero || (GameState.mainHero === 'gwanwoo' ? 'hero_gwanwoo' : 'hero_jangbi'),
       ...liveNpcs.map(n=>n.sprite?.key || ROSTER[n.id]?.sprite?.key),
       ...crowd.map(n=>`npc_${n.archetype}`),...(map.fieldProps || []).map(prop=>prop.key)];
+    if (map.facilityArtKey) assets.push(map.facilityArtKey);
     if (mapId === 'sopae_pass') assets.push('sopaePassBoulder');
     if (GameState.army || map.apMovement) assets.push('npc_guard');
     for (const army of [...playerArmies(),...liveNpcs.map(n=>ROSTER[n.id])]) {
@@ -507,6 +508,7 @@ const MapView = (function () {
   function isWalkable(x, y) {
     if (!map || x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const tile = map.tiles[Math.round(y)] && map.tiles[Math.round(y)][Math.round(x)];
+    if (facilityAt(x,y)) return false;
     const rock = mapId === 'sopae_pass' && sopaePassRockAt(Math.round(x),Math.round(y));
     if (rock && sopaePassRockHp(rock)>0) return false;
     if (TILE_BLOCKED[tile]) {
@@ -568,6 +570,49 @@ const MapView = (function () {
     }
   }
 
+  function facilityPresent(facility) {
+    return !GameState.flags.destroyedFacilities?.[mapId]?.includes(facility.id);
+  }
+
+  function facilityAt(x, y) {
+    return map.facilities?.find(facility => facilityPresent(facility) &&
+      facility.cells.some(([cx,cy]) => cx === x && cy === y));
+  }
+
+  function drawFacilities() {
+    if (!map.facilities) return;
+    const art = FieldAssets.get(map.facilityArtKey);
+    if (!FieldAssets.ready(art)) return;
+    const {width, height} = map.facilityArtSize;
+    for (const facility of map.facilities) {
+      if (!facilityPresent(facility)) continue;
+      ctx.save();
+      ctx.beginPath();
+      facility.outline.forEach(([x,y], i) => {
+        const px = worldX(x * map.width / width);
+        const py = worldY(y * map.height / height);
+        if (i === 0) ctx.moveTo(px,py);
+        else ctx.lineTo(px,py);
+      });
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(art, worldX(0), worldY(0), map.width*TILE, map.height*TILE);
+      ctx.restore();
+    }
+  }
+
+  function wallActorPosition(actor, footY) {
+    const facility = facilityAt(actor.tileX ?? actor.x, actor.tileY ?? actor.y);
+    if (!facility?.stand) return actor;
+    const [x,y] = facility.stand;
+    const {width, height} = map.facilityArtSize;
+    return {
+      ...actor,
+      tileX:actor.tileX ?? actor.x, tileY:actor.tileY ?? actor.y,
+      x:x * map.width / width - .5, y:y * map.height / height - footY,
+    };
+  }
+
   function drawFieldProp(prop) {
     const {key,x,y,w,h,durability} = prop;
     if (!durability) {
@@ -611,6 +656,7 @@ const MapView = (function () {
       ctx.fillStyle = 'rgba(25,20,42,.24)';
       ctx.fillRect(0,0,camera.w,camera.h);
     }
+    drawFacilities();
     drawClosedSceneGates();
     drawFireTiles();
     drawSceneEffects();
@@ -1168,6 +1214,7 @@ const MapView = (function () {
 
   function drawNpc(n) {
     const rd=ROSTER[n.id]; if(!rd) return;
+    n = wallActorPosition(n,.9);
     const x=worldX(n.x)+TILE/2, y=worldY(n.y)+TILE*.9-attackBumpOffset(n.id);
     if (n.sceneProp === 'habiWeddingCart') {
       const dir = n._dir || n.direction;
@@ -1252,6 +1299,7 @@ const MapView = (function () {
   }
 
   function drawHero(hero) {
+    hero = wallActorPosition(hero,.94);
     const id=GameState.mainHero;
     const x=worldX(hero.x)+TILE/2, y=worldY(hero.y)+TILE*.94;
     const spriteY=y-attackBumpOffset(id);
