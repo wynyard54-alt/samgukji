@@ -5225,10 +5225,11 @@ function renderBagWeapon(name, hero) {
   script.classList.toggle('hidden', !!artSrc);
   if (artSrc && art.getAttribute('src') !== artSrc) art.src = artSrc;
   if (!artSrc) art.removeAttribute('src');
-  const wearer = document.getElementById('bag-wearer');
-  document.getElementById('bag-wearer-row').classList.toggle('hidden', !starter);
-  wearer.replaceChildren();
-  if (starter) wearer.append(rosterArt(hero), hero.name);
+  const owner = ROSTER[weapon?.owner];
+  const ownerName = document.getElementById('bag-original-owner');
+  document.getElementById('bag-original-owner-row').classList.toggle('hidden', !owner);
+  ownerName.replaceChildren();
+  if (owner) ownerName.append(rosterArt(owner), owner.name);
   document.querySelector('#bag-box .inventory-paper').scrollTop = 0;
 }
 

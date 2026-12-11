@@ -515,7 +515,7 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 .bag-item-details div{ border:1px solid #d3ba8d; border-radius:6px; padding:6px 8px; background:#f3e6c5; min-width:0; }
 .bag-item-details dt{ font-size:12px; color:#685537; }
 .bag-item-details dd{ margin:2px 0 0; display:flex; min-height:26px; align-items:center; gap:5px; font-size:14px; font-weight:700; }
-#bag-wearer :is(img,canvas){ width:25px; height:25px; object-fit:cover; object-position:center 25%; border-radius:4px; }
+#bag-original-owner :is(img,canvas){ width:25px; height:25px; object-fit:cover; object-position:center 25%; border-radius:4px; }
 .bag-slot.filled{
   display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:3px;
   aspect-ratio:auto; overflow:hidden; padding:4px;
@@ -532,7 +532,7 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 #bag-grid.bag-catalog{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 button.bag-slot{ color:#f4e7cc; font-family:inherit; cursor:pointer; min-width:0; }
 .bag-slot.filled:not([aria-pressed="true"]){ border-color:#806747; background:#312a22; }
-#bag-wearer-row.hidden{ display:none; }
+#bag-original-owner-row.hidden{ display:none; }
 #bag-item-description{ margin:0 0 7px; font-size:14px; line-height:1.5; word-break:keep-all; }
 #bag-item-bonus{ color:#315b3a; }
 .bag-slot small{ color:#e4d2a9; font-size:10px; }
