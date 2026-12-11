@@ -172,25 +172,9 @@ function interactSopaeChapter3(id, context) {
   showChoice('유비: “운장아, 무슨 일인가?”',[
     ...(storyLabel ? [{label:storyLabel,cb:sopaeYubiStory}] : []),
     {label:'훈련하기 (AP2)',cb:()=>trainWithHero('유비')},
-    {label:'아군 장수에게 부탁한다',cb:sopaeGarrisonMenu},
     {label:'그만두기'},
   ]);
   return true;
-}
-
-function sopaeGarrisonMenu() {
-  const scene = sopaeScene();
-  const ids = new Set([...GameState.recruited,...MapView.liveNpcIds.filter(
-    id=>['michuk','mibang','ganong','songgeon'].includes(id),
-  )]);
-  const options = [...ids].filter(id=>ROSTER[id] && !['dead','departed','fled'].includes(GameState.npcStatus[id]) &&
-    id !== 'yubi' && id !== 'jangbi' && (id !== 'ganong' || scene.phase === 'council'))
-    .map(id=>({
-      label:`${ROSTER[id].name} · ${isScholarType(ROSTER[id]) ? '모병' : '훈련'}`,
-      cb:()=>interactRecruitedGeneral(id),
-    }));
-  options.push({label:'그만두기'});
-  showChoice('아군 장수',options);
 }
 
 function sopaeYubiStory() {
