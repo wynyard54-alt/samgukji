@@ -1439,3 +1439,13 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
   z-index: 1000;
 }
 #scene-loading.hidden { display: none; }
+
+/* 상점의 월간 무기 재고 */
+#merchant-weapons{ margin-top:12px; }
+#merchant-weapons h3{ margin:0 0 6px; font-size:15px; }
+.merchant-weapon-row{
+  display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:7px;
+  padding:5px 0; border-bottom:1px solid var(--panel-border); font-size:13px;
+}
+.merchant-weapon-row img{ width:40px; height:40px; border-radius:5px; }
+#merchant-weapons.hidden{ display:none; }

@@ -4960,6 +4960,7 @@ function applyChapter2Inheritance(carry) {
   GameState.resources.rice = carry.rice;
   GameState.addFame(carry.fame);
   GameState.restoreHeroGrowth(carry.heroGrowth);
+  GameState.ownedWeapons = carry.ownedWeapons ?? [];
   const deceased = [];
   carry.recruited.forEach((id) => {
     const rd = ROSTER[id];
@@ -5181,34 +5182,37 @@ function renderRosterDetail(rd, label) {
 
 // ---- 가방(인벤토리) ----
 const BAG_SLOTS = 10;
+function weaponBonusText(bonus = {}) {
+  return Object.entries(bonus).map(([stat,value]) => `${STAT_LABELS[stat]} +${value}`).join(' · ');
+}
+
 function weaponArtSrc(weapon) {
   return weapon?.art ? `assets/ui/renewal/items/${weapon.art}.webp` : '';
 }
 
 function renderBagWeapon(name, hero) {
   const weapon = WEAPON_ITEMS[name];
-  const equipped = !!name && name === hero.weapon;
+  const starter = !!name && name === hero.weapon;
   document.getElementById('bag-equipment-card').classList.toggle('hidden', !name);
   document.getElementById('bag-empty').classList.toggle('hidden', !!name);
   document.getElementById('bag-item-name').textContent = name || '';
   document.getElementById('bag-equipped').textContent = [
-    equipped ? '현재 장착' : '', weapon ? `${weapon.grade}급` : '',
+    starter ? '기본 무기' : '', weapon ? `${weapon.grade}급` : '',
   ].filter(Boolean).join(' · ');
-  document.getElementById('bag-item-bonus').textContent = weapon
-    ? Object.entries(weapon.bonus).map(([stat,value]) => `${STAT_LABELS[stat]} +${value}`).join(' · ') : '';
+  document.getElementById('bag-item-bonus').textContent = weaponBonusText(weapon?.bonus);
   document.getElementById('bag-item-description').textContent = weapon?.description || '';
   const art = document.getElementById('bag-weapon-image');
   const artSrc = weaponArtSrc(weapon);
   const script = document.getElementById('bag-weapon-script');
-  script.textContent = (equipped && hero.battleArt?.weapon) || name || '';
+  script.textContent = (starter && hero.battleArt?.weapon) || name || '';
   art.classList.toggle('hidden', !artSrc);
   script.classList.toggle('hidden', !!artSrc);
   if (artSrc && art.getAttribute('src') !== artSrc) art.src = artSrc;
   if (!artSrc) art.removeAttribute('src');
   const wearer = document.getElementById('bag-wearer');
-  document.getElementById('bag-wearer-row').classList.toggle('hidden', !equipped);
+  document.getElementById('bag-wearer-row').classList.toggle('hidden', !starter);
   wearer.replaceChildren();
-  if (equipped) wearer.append(rosterArt(hero), hero.name);
+  if (starter) wearer.append(rosterArt(hero), hero.name);
   document.querySelector('#bag-box .inventory-paper').scrollTop = 0;
 }
 
@@ -5216,10 +5220,14 @@ function renderBagPanel(view = 'inventory') {
   const grid = document.getElementById('bag-grid');
   const hero = GameState.heroData();
   const catalog = view === 'catalog';
-  const names = catalog ? Object.keys(WEAPON_ITEMS) : Array.from({length:BAG_SLOTS}, (_, i) => i === 0 ? hero.weapon : null);
+  const owned = GameState.ownedWeaponNames();
+  const names = catalog ? Object.keys(WEAPON_ITEMS)
+    : [...owned, ...Array(Math.max(0,BAG_SLOTS-owned.length)).fill(null)];
   document.querySelectorAll('[data-bag-view]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.bagView === view));
   });
+  const bonusText = weaponBonusText(GameState.weaponBonuses());
+  document.getElementById('bag-total-bonus').textContent = bonusText ? `적용 중 · ${bonusText}` : '';
   document.getElementById('bag-owner').textContent = catalog ? '' : `${hero.name}의 소지품`;
   grid.classList.toggle('bag-catalog', catalog);
   grid.replaceChildren();
@@ -5246,7 +5254,7 @@ function renderBagPanel(view = 'inventory') {
     const title = document.createElement('strong');
     title.textContent = name;
     const state = document.createElement('small');
-    state.textContent = name === hero.weapon ? '장착 중' : `${weapon.grade}급`;
+    state.textContent = name === hero.weapon ? '기본 무기' : weapon ? `${weapon.grade}급` : '';
     slot.append(title,state);
     slot.onclick = () => {
       grid.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
@@ -5773,7 +5781,11 @@ function applySaveSnapshot(snap) {
   endWarInitiative();
   engagementBudget = null;
   GameState.clearBattleEffects();
-  Object.keys(snap.gameState).forEach((k) => { GameState[k] = snap.gameState[k]; });
+  Object.keys(snap.gameState).forEach((k) => {
+    if (k !== 'equippedWeapon') GameState[k] = snap.gameState[k];
+  });
+  GameState.weaponShop = snap.gameState.weaponShop ?? null;
+  GameState.ownedWeapons = snap.gameState.ownedWeapons ?? [];
   GameState.restoreHeroGrowth(snap.gameState.heroGrowth);
   // 기존 소패 저장에는 원문사극 발동 여부만 기록되어 있었다.
   if (snap.stage === 'sopae_free' && GameState.flags.sopaeInvasionStarted && GameState.flags.sopaeInvasionResolved == null) {
@@ -6265,6 +6277,76 @@ function wireMerchantBuyButtons() {
   });
 }
 
+const MERCHANT_WEAPON_CHANCES = { C:0.20, B:0.05, A:0.01 };
+const MERCHANT_WEAPON_PRICES = { C:100, B:200, A:500, S:1000 };
+
+function weaponOwnerDied(owner) {
+  if (!owner || owner === GameState.mainHero) return false;
+  if (GameState.npcStatus[owner] === 'dead') return true;
+  const deathYear = ROSTER[owner]?.deathReal;
+  return deathYear != null && GameState.year >= deathYear;
+}
+
+function refreshMerchantWeapons() {
+  const month = GameState.year * 12 + GameState.month;
+  if (GameState.weaponShop?.month === month) return;
+  const owned = new Set(GameState.ownedWeaponNames());
+  const available = Object.entries(WEAPON_ITEMS).filter(([name]) => !owned.has(name));
+  const deadOwners = new Set(available.filter(([, weapon]) => weaponOwnerDied(weapon.owner)).map(([name]) => name));
+  const stock = [];
+  for (const [grade, chance] of Object.entries(MERCHANT_WEAPON_CHANCES)) {
+    if (Math.random() >= chance) continue;
+    const pool = available.filter(([name, weapon]) => weapon.grade === grade && !deadOwners.has(name));
+    if (pool.length) stock.push(pool[Math.floor(Math.random() * pool.length)][0]);
+  }
+  for (const name of deadOwners) {
+    if (Math.random() < 0.05) stock.push(name);
+  }
+  GameState.weaponShop = { month, stock };
+}
+
+function renderMerchantWeapons() {
+  refreshMerchantWeapons();
+  const section = document.getElementById('merchant-weapons');
+  const list = document.getElementById('merchant-weapon-list');
+  const stock = GameState.weaponShop.stock;
+  section.classList.toggle('hidden', stock.length === 0);
+  list.replaceChildren();
+  for (const name of stock) {
+    const weapon = WEAPON_ITEMS[name];
+    const price = MERCHANT_WEAPON_PRICES[weapon.grade];
+    const row = document.createElement('div');
+    row.className = 'merchant-weapon-row';
+    const img = document.createElement('img');
+    img.src = weaponArtSrc(weapon);
+    img.alt = '';
+    const detail = document.createElement('div');
+    const bonus = weaponBonusText(weapon.bonus);
+    detail.textContent = `${name} · ${weapon.grade}급 · ${bonus}`;
+    const buy = document.createElement('button');
+    buy.type = 'button';
+    buy.className = 'big-btn small-btn';
+    buy.textContent = `금 ${price} · 구매`;
+    buy.onclick = () => {
+      if (!GameState.weaponShop.stock.includes(name) || GameState.ownedWeaponNames().includes(name)) return;
+      if (GameState.resources.gold < price) {
+        document.getElementById('merchant-hint').textContent = '금이 부족합니다.';
+        return;
+      }
+      GameState.resources.gold -= price;
+      GameState.ownedWeapons.push(name);
+      GameState.weaponShop.stock = GameState.weaponShop.stock.filter(item => item !== name);
+      document.getElementById('merchant-gold').textContent = GameState.resources.gold.toLocaleString();
+      document.getElementById('merchant-hint').textContent = `${name}을(를) 가방에 넣었습니다.`;
+      renderMerchantWeapons();
+      updateHUD();
+      MERCHANT_DEALS.forEach(updateMerchantRow);
+    };
+    row.append(img,detail,buy);
+    list.append(row);
+  }
+}
+
 function renderMerchantBox() {
   document.getElementById('merchant-gold').textContent = GameState.resources.gold.toLocaleString();
   MERCHANT_DEALS.forEach((deal) => {
@@ -6273,6 +6355,7 @@ function renderMerchantBox() {
   });
   document.getElementById('merchant-hint').textContent = '';
   wireMerchantBuyButtons();
+  renderMerchantWeapons();
 }
 
 function openMerchantShop(id, greeting = ROSTER[id].intro) {
@@ -6553,6 +6636,7 @@ function monthAdvanceClick() {
   if (['changan', 'hanae', 'bogyang', 'jangryo_habi', 'jangryo_sopae', 'jangryo_habi_taken'].includes(stage) && (Dialogue.isActive() || !document.getElementById('choice-box').classList.contains('hidden'))) return;
   const triggerBogyangRescue = stage === 'bogyang' && GameState.flags.bogyangPhase === 'supplies' && GameState.resources.rice >= BOGYANG_FOOD_TRIGGER;
   GameState.nextMonth();
+  refreshMerchantWeapons();
   GameState.merchantBought = { rice: 0, bow: 0, horse: 0 }; // 상인의 월간 판매 한도 초기화
   // 체력은 병사와 달리 매달 휴식하면서 회복된다 (병사수/군량처럼 전쟁 중 손실이 누적되지는 않음).
   // 같은 달 안에서 연달아 전투를 치를 때만 체력이 그대로 이어진다 - 휴식(다음달)을 거치면 항상 완전 회복.
@@ -6689,6 +6773,7 @@ document.getElementById('btn-ending-continue').onclick = () => {
     rice: GameState.resources.rice,
     fame: GameState.fame,
     heroGrowth: GameState.heroGrowth,
+    ownedWeapons: [...GameState.ownedWeapons],
     recruited: [...GameState.recruited],
   };
   enterChapter2(GameState.mainHero, carry);

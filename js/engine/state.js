@@ -8,6 +8,8 @@ const GameState = {
   allyApMax: 0,
   resources: { rice: 100000, gold: 120, troop: 80, bow: 0, horse: 0 },
   merchantBought: { rice: 0, bow: 0, horse: 0 }, // 도시맵 상인에게서 이번 달에 이미 산 양 (다음달마다 0으로 초기화, 월간 판매 한도용)
+  weaponShop: null,
+  ownedWeapons: [],
   fame: 0, // 명성 (100당 최대 행동력 +1, 최대 1000)
   morale: 100, // 군세 사기 (기본 100, 일기토 승패 ±10, 군량 고갈시 매턴 -1, 0 이하면 붕괴)
   capturedCommanders: [], // 일기토 압도적 승리로 포획한 적 사령관 id 목록 (전쟁 종료 후 등용 제안)
@@ -54,6 +56,8 @@ const GameState = {
     this.allyAp = 0; this.allyApMax = 0;
     this.resources = { rice: 100000, gold: 120, troop: 80, bow: 0, horse: 0 };
     this.merchantBought = { rice: 0, bow: 0, horse: 0 };
+    this.weaponShop = null;
+    this.ownedWeapons = [];
     this.fame = 0;
     this.morale = 100;
     this.capturedCommanders = [];
@@ -78,12 +82,26 @@ const GameState = {
 
   heroData() {
     const hero = ROSTER[this.mainHero];
-    return this.withWeaponBonus(hero && this.heroGrowth ? { ...hero, ...this.heroGrowth } : hero);
+    if (!hero) return hero;
+    return this.withWeaponBonus({ ...hero, ...this.heroGrowth }, this.weaponBonuses());
   },
 
-  withWeaponBonus(officer) {
-    const bonus = WEAPON_ITEMS[officer?.weapon]?.bonus;
-    if (!bonus) return officer;
+  ownedWeaponNames() {
+    return [...new Set([ROSTER[this.mainHero]?.weapon, ...this.ownedWeapons].filter(Boolean))];
+  },
+
+  weaponBonuses() {
+    const bonuses = {};
+    for (const name of this.ownedWeaponNames()) {
+      for (const [stat, value] of Object.entries(WEAPON_ITEMS[name]?.bonus ?? {})) {
+        bonuses[stat] = Math.max(bonuses[stat] ?? 0, value);
+      }
+    }
+    return bonuses;
+  },
+
+  withWeaponBonus(officer, bonus = WEAPON_ITEMS[officer?.weapon]?.bonus) {
+    if (!bonus || !Object.keys(bonus).length) return officer;
     const stats = { ...officer.stats };
     for (const [stat, value] of Object.entries(bonus)) stats[stat] = (stats[stat] ?? 0) + value;
     return { ...officer, stats };
