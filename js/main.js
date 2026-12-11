@@ -4254,7 +4254,11 @@ function goEnding(chapter = 1) {
     stage === 'hanae_departed' ? '장료 편 · 하내 완료'
       : stage === 'changan_departed' ? '장료 편 · 장안 탈출 완료'
       : chapter === 2 ? '챕터 2 · 군웅할거 완료' : '챕터1 클리어';
-  document.getElementById('btn-ending-continue').classList.toggle('hidden', chapter === 2);
+  const continueButton = document.getElementById('btn-ending-continue');
+  const canEnterChapter3 = chapter === 2 && GameState.mainHero === 'gwanwoo' && GameState.flags.sopaeRecoveryComplete;
+  continueButton.classList.toggle('hidden', chapter === 2 && !canEnterChapter3);
+  continueButton.textContent = canEnterChapter3 ? '계승하여 챕터3로' : '계승하여 챕터2로';
+  continueButton.onclick = canEnterChapter3 ? continueToChapter3 : continueToChapter2;
   document.getElementById('btn-ending-map').hidden = chapter !== 2;
   showScreen('screen-ending');
   const list = GameState.recruited.map((id) => ROSTER[id].name).join(', ') || '없음';
@@ -4950,7 +4954,7 @@ function enterChapter2(heroId, carry) {
   GameState.flags.act1 = true;
   MAPS.pyeongwon.apMovement = false;
   showScreen('screen-explore');
-  const deceased = carry ? applyChapter2Inheritance(carry) : [];
+  const deceased = carry ? applyChapterInheritance(carry) : [];
   if (deceased.length) {
     Dialogue.show([{
       speaker: '내레이션',
@@ -4966,7 +4970,7 @@ function enterChapter2(heroId, carry) {
 // 능력치와 필살기도 함께 계승한다. 등용장수 중에는, 챕터 사이 흐른
 // 10년(184~194년) 동안 실제(deathReal, 연의 기준 우선) 천수를 다한 이가
 // 있을 수 있어 그런 이는 자동으로 이탈시키고 이름을 돌려준다.
-function applyChapter2Inheritance(carry) {
+function applyChapterInheritance(carry) {
   GameState.resources.gold = carry.gold;
   GameState.resources.rice = carry.rice;
   GameState.addFame(carry.fame);
@@ -4996,17 +5000,29 @@ function loadChapter3Sopae() {
   MapView.lockMovement(false);
 }
 
-function enterChapter3() {
+function enterChapter3(carry) {
   endWarInitiative();
   engagementBudget = null;
   GameState.reset('gwanwoo');
   GameState.year = 198;
   GameState.month = 1;
-  for (const id of ['michuk', 'mibang', 'ganong', 'songgeon']) GameState.recruit(id, 0);
+  Object.assign(GameState.resources, {troop:10000, bow:4000, horse:3000});
+
+  const deceased = carry ? applyChapterInheritance(carry) : [];
+  if (carry) {
+    GameState.trainingEv = carry.trainingEv;
+    GameState.combatStatUps = carry.combatStatUps;
+    GameState.skillThreshold = carry.skillThreshold;
+  } else {
+    for (const id of ['michuk', 'mibang', 'ganong', 'songgeon']) GameState.recruit(id, 0);
+  }
   stage = 'chapter3_sopae';
   showScreen('screen-explore');
   loadChapter3Sopae();
   updateHUD();
+  if (deceased.length) {
+    Dialogue.show([{speaker:'내레이션', text:`그 사이 ${deceased.join(', ')}의 부고가 전해졌다.`}]);
+  }
 }
 
 function learnRandomSkill(hero) {
@@ -6845,8 +6861,8 @@ document.getElementById('btn-nextmonth').onclick = () => {
   monthAdvanceClick();
 };
 
-document.getElementById('btn-ending-continue').onclick = () => {
-  const carry = {
+function chapterCarry() {
+  return {
     gold: GameState.resources.gold,
     rice: GameState.resources.rice,
     fame: GameState.fame,
@@ -6854,8 +6870,20 @@ document.getElementById('btn-ending-continue').onclick = () => {
     ownedWeapons: [...GameState.ownedWeapons],
     recruited: [...GameState.recruited],
   };
-  enterChapter2(GameState.mainHero, carry);
-};
+}
+
+function continueToChapter2() {
+  enterChapter2(GameState.mainHero, chapterCarry());
+}
+
+function continueToChapter3() {
+  const carry = chapterCarry();
+  carry.recruited = [...new Set(carry.recruited)].filter(id => GameState.npcStatus[id] !== 'dead');
+  carry.trainingEv = GameState.trainingEv;
+  carry.combatStatUps = GameState.combatStatUps;
+  carry.skillThreshold = GameState.skillThreshold;
+  enterChapter3(carry);
+}
 document.getElementById('btn-ending-map').onclick = openWorldMapBox;
 document.getElementById('btn-ending-chapters').onclick = () => showScreen('screen-chapter');
 
