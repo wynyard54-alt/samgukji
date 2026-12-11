@@ -136,16 +136,59 @@ function interactSopaeChapter3(id, context) {
     else if (Object.hasOwn(SOPAE_ASSAULT,id) && ROSTER[id].kind === 'enemy') openSopaeTarget(mapPosOf(id),id);
     return true;
   }
+  if (id === 'jangbi') {
+    offerBarracksTraining('나랑 같이 몸 좀 풀어볼텐가?', '장비');
+    return true;
+  }
   if (id === 'songgeon' && scene.phase === 'muster') {
-    if (scene.briefed) sopaeMuster();
-    else sopaeTalk([
-      ['손건','관장군, 궁병을 성벽 위에 배치하면 멀리서부터 적을 공격할 수 있습니다. 보병도 성벽 위에서 적의 접근을 막을 수 있지요.'],
-      ['손건','기병은 성벽에 오를 수 없지만 성문을 지키는 데 활용할 수 있습니다.'],
-      ['관우','성벽과 성문에 군사를 나누어 배치해야겠군.'],
-    ],()=>{ scene.briefed = true; sopaeMuster(); });
+    const prepare = () => {
+      if (scene.briefed) { sopaeMuster(); return; }
+      sopaeTalk([
+        ['손건','관장군, 궁병을 성벽 위에 배치하면 멀리서부터 적을 공격할 수 있습니다. 보병도 성벽 위에서 적의 접근을 막을 수 있지요.'],
+        ['손건','기병은 성벽에 오를 수 없지만 성문을 지키는 데 활용할 수 있습니다.'],
+        ['관우','성벽과 성문에 군사를 나누어 배치해야겠군.'],
+      ],()=>{ scene.briefed = true; sopaeMuster(); });
+    };
+    interactRecruitedGeneral(id,[{label:'소패성 방어 준비',cb:prepare}]);
+    return true;
+  }
+  if (['michuk','mibang','ganong','songgeon'].includes(id) && MapView.liveNpcIds.includes(id)) {
+    interactRecruitedGeneral(id);
     return true;
   }
   if (id !== 'yubi') return false;
+  const storyLabel = {
+    council:'정찰병의 보고를 듣는다',
+    muster:'방어 준비를 보고한다',
+    report:'구원군 소식을 보고한다',
+    complete:'다음 장면을 확인한다',
+  }[scene.phase];
+  showChoice('유비: “운장아, 무슨 일인가?”',[
+    ...(storyLabel ? [{label:storyLabel,cb:sopaeYubiStory}] : []),
+    {label:'훈련하기 (AP2)',cb:()=>trainWithHero('유비')},
+    {label:'아군 장수에게 부탁한다',cb:sopaeGarrisonMenu},
+    {label:'그만두기'},
+  ]);
+  return true;
+}
+
+function sopaeGarrisonMenu() {
+  const scene = sopaeScene();
+  const ids = new Set([...GameState.recruited,...MapView.liveNpcIds.filter(
+    id=>['michuk','mibang','ganong','songgeon'].includes(id),
+  )]);
+  const options = [...ids].filter(id=>ROSTER[id] && !['dead','departed','fled'].includes(GameState.npcStatus[id]) &&
+    id !== 'yubi' && id !== 'jangbi' && (id !== 'ganong' || scene.phase === 'council'))
+    .map(id=>({
+      label:`${ROSTER[id].name} · ${isScholarType(ROSTER[id]) ? '모병' : '훈련'}`,
+      cb:()=>interactRecruitedGeneral(id),
+    }));
+  options.push({label:'그만두기'});
+  showChoice('아군 장수',options);
+}
+
+function sopaeYubiStory() {
+  const scene = sopaeScene();
   if (scene.phase === 'council') sopaeCouncil();
   if (scene.phase === 'muster') {
     if (!scene.briefed || !GameState.army?.troop) {
@@ -174,7 +217,6 @@ function interactSopaeChapter3(id, context) {
     ['장비','둘째 형님, 동쪽은 내가 맡겠소.'],
   ],startSopaeBattle);
   if (scene.phase === 'complete') sopaeTalk([['내레이션','SCENE 1 완료. 다음 장면은 황제가 있는 도시, 허도입니다.']]);
-  return true;
 }
 
 function sopaeScriptWalk(id,waypoints,follow=false) {

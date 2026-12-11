@@ -25,15 +25,41 @@ async function run() {
     await advanceDialogue();
     await page.waitForFunction(() => !sopaeCutscene);
     await page.evaluate(() => interactNPC('yubi'));
+    await page.getByRole('button', {name:'정찰병의 보고를 듣는다',exact:true}).click();
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'muster' && !sopaeCutscene);
 
+    const resourcesBefore = await page.evaluate(() => ({
+      ap:GameState.ap, gold:GameState.resources.gold, troops:GameState.resources.troop,
+    }));
+    await page.evaluate(() => interactNPC('mibang'));
+    await page.getByRole('button',{name:'함께 훈련한다 (AP2)',exact:true}).click();
+    await advanceDialogue();
+    assert.equal(await page.evaluate(() => GameState.ap),resourcesBefore.ap-2);
     await page.evaluate(() => interactNPC('songgeon'));
+    await page.getByRole('button',{name:'모병을 부탁한다 (AP2, 금30)',exact:true}).click();
+    await advanceDialogue();
+    const recruited = await page.evaluate(() => ({
+      ap:GameState.ap, gold:GameState.resources.gold, troops:GameState.resources.troop,
+      expected:300+2*ROSTER.songgeon.stats.cha,
+    }));
+    assert.equal(recruited.ap,resourcesBefore.ap-4);
+    assert.equal(recruited.gold,resourcesBefore.gold-30);
+    assert.equal(recruited.troops,resourcesBefore.troops+recruited.expected);
+    await page.evaluate(() => interactNPC('sangin'));
+    await advanceDialogue();
+    await page.locator('#merchant-box').waitFor();
+    await page.locator('#merchant-close').click();
+    await page.locator('#btn-nextmonth').click();
+    assert.equal(await page.evaluate(() => GameState.ap),resourcesBefore.ap);
+    await page.evaluate(() => interactNPC('songgeon'));
+    await page.getByRole('button', {name:'소패성 방어 준비',exact:true}).click();
     await advanceDialogue();
     await page.getByRole('button', { name: '관우군 편성', exact: true }).click();
     await page.locator('#army-confirm').click();
     await page.locator('#choice-buttons').getByRole('button', { name: '닫기', exact: true }).click();
     await page.evaluate(() => interactNPC('yubi'));
+    await page.getByRole('button', {name:'방어 준비를 보고한다',exact:true}).click();
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'wall' && !sopaeCutscene);
     await page.evaluate(() => {
@@ -45,6 +71,7 @@ async function run() {
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'report');
     await page.evaluate(() => interactNPC('yubi'));
+    await page.getByRole('button', {name:'구원군 소식을 보고한다',exact:true}).click();
     await advanceDialogue();
     await page.waitForFunction(() => Dialogue.isActive());
     await advanceDialogue();

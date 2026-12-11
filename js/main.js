@@ -810,7 +810,7 @@ function interactNPC(id, context) {
   // 마을(탁현/평원)뿐 아니라 챕터2의 서주·하비·소패 관청에서도 그대로 열려
   // 있어야 한다 - 안 그러면 미축·미방·진규 같은 책사형 인물들이 등용된 뒤
   // 그냥 인사만 나누는 장식으로만 남아버린다.
-  if (st === 'recruited' && (stage === 'takhyeon_free' || stage === 'pyeongwon_free' || stage === 'seoju_free' || stage === 'habi_camp' || stage === 'sopae_free')) { interactRecruitedGeneral(id); return; }
+  if (st === 'recruited' && (stage === 'takhyeon_free' || stage === 'pyeongwon_free' || stage === 'seoju_free' || stage === 'habi_camp' || stage === 'sopae_free' || stage === 'chapter3_sopae')) { interactRecruitedGeneral(id); return; }
   if (st === 'recruited' || st === 'resolved' || st === 'dead' || st === 'fled') return;
 
   // 유비군이 자기 차례로 실제 전투에 참여 중일 때 유비를 클릭하면(적을
@@ -5066,13 +5066,13 @@ function loadChapter3Sopae() {
     onStep: sopaeExploreStep,
   });
   MapView.removeNpc('songgeon');
-  MapView.addNpc('songgeon',{x:21,y:10,fixed:true});
+  if (GameState.npcStatus.songgeon !== 'dead') MapView.addNpc('songgeon',{x:21,y:10,fixed:true});
   if (scene.phase !== 'council') {
     MapView.removeNpc('jangbi');
     MapView.addNpc('jangbi',{x:18,y:16,fixed:true});
     MapView.shelterResidents();
   }
-  MapView.addNpc('mibang', {x:26, y:15, label:'미방', fixed:true});
+  if (GameState.npcStatus.mibang !== 'dead') MapView.addNpc('mibang', {x:26, y:15, label:'미방', fixed:true});
   MapView.lockMovement(false);
 }
 
@@ -5190,16 +5190,18 @@ function conscriptViaGeneral(id) {
 }
 
 // ---- 등용된 장수와의 상시 상호작용 (등용 지역에 남아 훈련/모병을 돕는다) ----
-function interactRecruitedGeneral(id) {
+function interactRecruitedGeneral(id, extraOptions = []) {
   const rd = ROSTER[id];
   if (isScholarType(rd)) {
     showChoice(`${rd.name}: "무슨 일로 오셨습니까?" (${rd.name} 매력 ${rd.stats.cha})`, [
       { label: '모병을 부탁한다 (AP2, 금30)', cb: () => conscriptViaGeneral(id) },
+      ...extraOptions,
       { label: '그냥 안부만 묻는다', cb: () => Dialogue.show([{ speaker: rd.name, text: '언제든 불러주십시오.' }]) },
     ]);
   } else {
     showChoice(`${rd.name}: "무슨 일로 오셨습니까?"`, [
       { label: '함께 훈련한다 (AP2)', cb: () => trainWithGeneral(id) },
+      ...extraOptions,
       { label: '그냥 안부만 묻는다', cb: () => Dialogue.show([{ speaker: rd.name, text: '언제든 불러주십시오.' }]) },
     ]);
   }
