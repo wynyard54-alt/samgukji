@@ -503,8 +503,17 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
   color:#e6ca91; background:radial-gradient(ellipse at 46% 24%,#5e5238,#29271e 75%);
   box-shadow:inset 0 0 0 5px #2b261f,inset 0 0 0 6px #af8a4e;
 }
-.bag-item-art:has(img:not(.hidden)){ padding:0; }
-#bag-weapon-image{ display:block; width:100%; aspect-ratio:1; object-fit:contain; }
+#bag-box .bag-item-art:has(#bag-weapon-image:not(.hidden)){
+  position:relative; margin:11px 0 11px 11px; padding:4px;
+  border:1px solid #967347; border-radius:10px;
+  background:linear-gradient(145deg,#ac8b5b,#453329 47%,#765b3c);
+  box-shadow:0 3px 7px #51381936,inset 0 0 0 1px #d3b27c65;
+}
+#bag-box .bag-item-art:has(#bag-weapon-image:not(.hidden))::after{
+  content:""; position:absolute; inset:4px; border-radius:6px;
+  box-shadow:inset 0 0 0 1px #e7c08438,inset 0 0 8px #0f0c0a6b; pointer-events:none;
+}
+#bag-weapon-image{ display:block; width:100%; aspect-ratio:1; object-fit:contain; border-radius:6px; }
 #bag-weapon-image.hidden,#bag-weapon-script.hidden{ display:none; }
 #bag-weapon-script{
   font-family:"Song Myung",serif; font-size:clamp(13px,3vmin,22px); word-break:keep-all;
@@ -521,7 +530,7 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
   aspect-ratio:auto; overflow:hidden; padding:4px;
 }
 .bag-slot strong{ max-width:100%; overflow-wrap:anywhere; }
-.bag-slot img{ display:block; width:min(100%,96px); max-width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:4px; }
+.bag-slot img{ display:block; width:min(100%,96px); max-width:100%; height:auto; aspect-ratio:1; object-fit:cover; border:1px solid #a989566b; border-radius:6px; box-shadow:0 1px 4px #0007; }
 #bag-views{ display:flex; gap:4px; margin-bottom:8px; }
 #bag-views button{
   flex:1; min-height:34px; padding:4px; border:1px solid #806747; border-radius:6px;
