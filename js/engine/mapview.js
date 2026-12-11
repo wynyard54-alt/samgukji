@@ -1748,6 +1748,25 @@ const MapView = (function () {
     render();
   }
 
+  async function shelterResidentsThroughSouthGate() {
+    clearInterval(crowdTimer);
+    const residents = crowd.filter(person=>person.y >= 17);
+    await Promise.all(residents.map(async (person,index)=>{
+      // Stagger the residents as they pass the open south gate.
+      const entrance = {x:19+index%2,y:17};
+      const path = shortestAiRoute(person,entrance,0);
+      if (!path.length && (person.x !== entrance.x || person.y !== entrance.y)) return;
+      path.push({x:entrance.x,y:16},{x:entrance.x,y:15});
+      await new Promise(resolve=>setTimeout(resolve,index*400));
+      await new Promise(resolve=>walkFieldPath(person,path,190,resolve,false));
+      person._homeX = person.x;
+      person._homeY = person.y;
+      person.wander = 0;
+    }));
+    shelterResidents();
+    startCrowd();
+  }
+
   function setSceneExtras(extras) {
     sceneExtras = extras;
     render();
@@ -1777,7 +1796,7 @@ const MapView = (function () {
     const duration = Math.round(npcStepDuration(npc, stepMs) / SCRIPTED_WALK_SPEED);
     let step = 0;
     const tick = () => {
-      if (player !== currentPlayer || (npc !== player && !liveNpcs.includes(npc))) return;
+      if (player !== currentPlayer || (npc !== player && !liveNpcs.includes(npc) && !crowd.includes(npc))) return;
       moveFieldActor(npc, path[step].x, path[step].y, duration);
       if (npc === player) player.dir = player._dir || player.dir;
       if (follow) cameraFocus = {actor:npc};
@@ -2420,7 +2439,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,isWalkable,
+    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,shelterResidentsThroughSouthGate,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,isWalkable,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,showSopaeGateSortie,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
     get mediaReady(){return mapMedia;},

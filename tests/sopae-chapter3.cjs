@@ -92,6 +92,7 @@ async function run() {
     await page.getByRole('button', {name:'방어 준비를 보고한다',exact:true}).click();
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'wall' && !sopaeCutscene);
+    assert.equal(await page.locator('#minimap-title').textContent(),'목표 · 서쪽 성벽');
     assert(await page.evaluate(() => {
       applySaveSnapshot(buildSaveSnapshot());
       return MapView.liveNpcIds.includes('jangryo');
@@ -105,6 +106,7 @@ async function run() {
     await page.waitForFunction(() => Dialogue.isActive() || sopaeScene().phase === 'report');
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'report');
+    assert.equal(await page.locator('#minimap-title').textContent(),'소패성');
     await page.evaluate(() => interactNPC('yubi'));
     await page.getByRole('button', {name:'구원군 소식을 보고한다',exact:true}).click();
     await advanceDialogue();

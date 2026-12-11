@@ -23,6 +23,7 @@ const sopaeRosterBeforeBattle = new Map();
 const sopaeScene = () => GameState.flags.sopaeChapter3 ??= {phase:'council',round:0,support:{}};
 const isSopaeSiege = () => stage === 'chapter3_sopae' &&
   GameState.flags.sopaeChapter3?.phase === 'battle' && MapView.currentMapId === 'sopae_chapter3_battle';
+const SOPAE_WEST_WALL_TARGET = {x:8,y:11};
 const sopaeStoryArmy = id => isSopaeSiege() && (id === 'yubi' || id === 'jangbi');
 const sopaeLines = (lines, art) => lines.map(([speaker,text]) => ({
   speaker,text,...(art ? {scene:`assets/illust/sopae-ch3-${art}.webp`} : {}),
@@ -96,7 +97,11 @@ function sopaeCouncil() {
     await sopaeScriptWalk('ganong',[[15,10],[9,10],[9,5],[9,2]],true);
     MapView.removeNpc('ganong');
     await sopaeScriptWalk('jangbi',[[18,11],[18,16]],true);
-    MapView.shelterResidents();
+    await bogyangPan(19,18);
+    await bogyangWait(500);
+    await MapView.shelterResidentsThroughSouthGate();
+    await bogyangWait(600);
+    await bogyangPan(MapView.playerPos.x,MapView.playerPos.y);
     sopaeScene().phase = 'muster';
     MapView.clearCameraFocus();
     sopaeCutscene = false;
@@ -222,7 +227,7 @@ function sopaeScriptWalk(id,waypoints,follow=false) {
 
 function sopaeExploreStep() {
   renderMinimap();
-  if (sopaeScene().phase !== 'wall' || MapView.playerPos.x > 8 ||
+  if (sopaeScene().phase !== 'wall' || MapView.playerPos.x > SOPAE_WEST_WALL_TARGET.x ||
       MapView.playerPos.y < 6 || MapView.playerPos.y > 16 || Dialogue.isActive()) return;
   sopaeTalk([
     ['장료','관공, 그대와 또다시 마주하게 되었구려.'],

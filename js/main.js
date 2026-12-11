@@ -459,6 +459,22 @@ function renderMinimap() {
     }
   }
 
+  if (mapId === 'sopae_chapter3' && sopaeScene().phase === 'wall') {
+    const {x,y} = SOPAE_WEST_WALL_TARGET;
+    const px = (x+.5)/size.w*w, py = (y+.5)/size.h*h;
+    ctx.fillStyle = '#75d7ff';
+    ctx.strokeStyle = '#153346';
+    ctx.beginPath();
+    ctx.moveTo(px,py-5);
+    ctx.lineTo(px+5,py);
+    ctx.lineTo(px,py+5);
+    ctx.lineTo(px-5,py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    document.getElementById('minimap-title').textContent = '목표 · 서쪽 성벽';
+  }
+
   if (isSopaeSiege()) {
     for (const army of playerArmies()) {
       if (!army.troop || army.commanderId === GameState.mainHero) continue;
