@@ -5087,7 +5087,7 @@ function loadChapter3Sopae() {
     onStep: sopaeExploreStep,
   });
   MapView.removeNpc('songgeon');
-  if (GameState.npcStatus.songgeon !== 'dead') MapView.addNpc('songgeon',{x:21,y:10,fixed:true});
+  if (GameState.npcStatus.songgeon !== 'dead') MapView.addNpc('songgeon',{x:21,y:10,fixed:true,residence:null});
   if (scene.phase !== 'council') {
     MapView.removeNpc('jangbi');
     MapView.addNpc('jangbi',{x:18,y:16,fixed:true});

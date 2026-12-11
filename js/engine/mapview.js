@@ -2420,7 +2420,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,
+    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,isWalkable,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,showSopaeGateSortie,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
     get mediaReady(){return mapMedia;},

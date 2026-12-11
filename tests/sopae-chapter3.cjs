@@ -43,6 +43,11 @@ async function run() {
     await page.getByRole('button', {name:'정찰병의 보고를 듣는다',exact:true}).click();
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'muster' && !sopaeCutscene);
+    assert(await page.evaluate(() => {
+      MapView.setPlayerPos(19,11);
+      return MapView.tryMove(1,0,{interactOnContact:false});
+    }));
+
 
     const resourcesBefore = await page.evaluate(() => ({
       ap:GameState.ap, gold:GameState.resources.gold, troops:GameState.resources.troop,
@@ -71,6 +76,10 @@ async function run() {
     await page.getByRole('button', {name:'소패성 방어 준비',exact:true}).click();
     await advanceDialogue();
     await page.getByRole('button', { name: '관우군 편성', exact: true }).click();
+    await page.getByRole('button',{name:/궁병.*보유 활/}).click();
+    await page.locator('#army-confirm').click();
+    await page.getByRole('button',{name:'미방군 편성',exact:true}).click();
+    await page.getByRole('button',{name:/기병.*보유 군마/}).click();
     await page.locator('#army-confirm').click();
     await page.locator('#choice-buttons').getByRole('button', { name: '닫기', exact: true }).click();
     const marchCost = await page.evaluate(() => {
@@ -108,14 +117,16 @@ async function run() {
       troop: GameState.army.troop,
       units: MapView.liveNpcIds.length,
       map: MapView.currentMapId,
+      support: MapView.npcPos('mibang'),
     }));
     assert.equal(start.troop, 4000);
-    assert.equal(start.units, 9);
+    assert.equal(start.units,10);
+    assert.deepEqual(start.support,{x:10,y:16});
     assert.equal(start.map, 'sopae_chapter3_battle');
 
     const effects = await page.evaluate(() => {
       const army = GameState.army;
-      army.unitType = 'archer';
+      const initialAp = GameState.ap;
       const standingRange = armyAttackRange('gwanwoo',army);
       sopaeScene().hp['5,12'] = 0;
       sopaeScene().hp['19,17'] = 0;
@@ -130,17 +141,30 @@ async function run() {
       };
       delete sopaeScene().hp['5,12'];
       delete sopaeScene().hp['19,17'];
-      GameState.army.unitType = 'infantry';
-      // Stabilize the fixture so the round, reward and ending assertions are
-      // independent of balancing the actual player and enemy troop counts.
-      GameState.army.troop = 16000;
-      sopaeScene().story.yubi.troop = 14000;
+      GameState.ap = initialAp;
       return state;
     });
     assert.deepEqual(effects, { standingRange:4, breachedRange:2, gateBreached:true, ap:3 });
 
+    async function attackInRange() {
+      while (await page.evaluate(() => {
+        const id = activeCommanderId;
+        const ap = id === GameState.mainHero ? GameState.ap : GameState.allyAp;
+        return id && ap >= 2 && enemiesInScene().some(enemy => sopaeEngagement(id,enemy));
+      })) {
+        await page.evaluate(() => MapView.interactFacing());
+        await page.locator('#choice-buttons button').first().click();
+        await advanceDialogue();
+      }
+    }
+
     for (let round = 0; round < 5; round++) {
       await page.waitForFunction(i => activeCommanderId === 'gwanwoo' && sopaeScene().round === i, round);
+      await attackInRange();
+      await page.locator('#btn-nextmonth').click();
+      await page.waitForFunction(()=>activeCommanderId === 'mibang');
+      assert.equal(await page.evaluate(()=>MapView.controlledUnitId),'mibang');
+      await attackInRange();
       await page.locator('#btn-nextmonth').click();
       if (round === 2) {
         await page.waitForFunction(() => Dialogue.isActive());

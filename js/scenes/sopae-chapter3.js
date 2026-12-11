@@ -457,11 +457,14 @@ async function startSopaeBattle() {
     MapView.setPlayerPos(unitTypeOf(GameState.army) === 'cavalry' ? 6 : 5,12);
     const occupied = new Set([12*40+MapView.playerPos.x,...Object.values(scene.units).map(p=>p.y*40+p.x)]);
     const candidates = [[11,17],[28,17],[10,16],[28,16],[12,17],[27,17]];
-    const map = MAPS.sopae_chapter3_battle;
     for (let y=16;y>=5;y--) for (let x=7;x<=32;x++) candidates.push([x,y]);
     for (const army of Object.values(scene.support).filter(Boolean)) {
-      const spot = candidates.find(([x,y])=>!occupied.has(y*40+x) && (sopaeFacilityAt(x,y)
-        ? unitTypeOf(army) !== 'cavalry' : !TILE_BLOCKED[map.tiles[y][x]]));
+      const spot = candidates.find(([x,y])=>{
+        if (occupied.has(y*40+x)) return false;
+        const facility = sopaeFacilityAt(x,y);
+        if (facility?.kind === 'wall') return unitTypeOf(army) !== 'cavalry';
+        return MapView.isWalkable(x,y);
+      });
       if (!spot) throw new Error('소패성 아군 배치 공간이 부족합니다.');
       const [x,y] = spot;
       occupied.add(y*40+x);
@@ -520,7 +523,11 @@ async function runSopaeUnitTurn(id, done) {
     spent = await MapView.sopaeMarch(id,goal,budget-attackCost,breach ? 0 : range);
   }
   if (!isSopaeSiege() || scene !== sopaeScene() || !warRoundActive) return;
-  const reachable = enemies.filter(other=>sopaeEngagement(id,other));
+  const reachable = enemies.filter(other=>{
+    const engagement = sopaeEngagement(id,other);
+    // 유비군 생존이 방어 목표이므로 폐쇄된 남문에서는 엄폐를 유지한다.
+    return engagement && (id !== 'yubi' || engagement !== '성문 출격');
+  });
   const attack = reachable.includes(source) ? source : nearest(reachable);
   if (facility && budget-spent >= ARMY_BATTLE_AP_COST && sopaeCanAttackFacility(id,facility)) {
     sopaeHitFacility(id,facility);
