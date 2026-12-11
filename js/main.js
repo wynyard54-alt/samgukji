@@ -459,6 +459,23 @@ function renderMinimap() {
     }
   }
 
+  if (isSopaeSiege()) {
+    for (const army of playerArmies()) {
+      if (!army.troop || army.commanderId === GameState.mainHero) continue;
+      const point = MapView.npcPos(army.commanderId);
+      if (!point) continue;
+      const active = army.commanderId === MapView.controlledUnitId;
+      ctx.fillStyle = active ? '#ffe16b' : '#65cf90';
+      ctx.beginPath();
+      ctx.arc((point.x+.5)/size.w*w,(point.y+.5)/size.h*h,active ? 4.3 : 2.8,0,Math.PI*2);
+      ctx.fill();
+      if (active) {
+        ctx.strokeStyle = '#332313';
+        ctx.stroke();
+      }
+    }
+  }
+
   if (mapId === 'hoesu' && map) {
     const liveIds2 = new Set(MapView.liveNpcIds);
     ctx.fillStyle = '#e74c3c';
@@ -554,7 +571,7 @@ function renderMinimap() {
   if (marker) {
     const px = (marker.x / Math.max(1, size.w)) * w;
     const py = (marker.y / Math.max(1, size.h)) * h;
-    ctx.fillStyle = '#f2c94c';
+    ctx.fillStyle = isSopaeSiege() && MapView.controlledUnitId ? '#65cf90' : '#f2c94c';
     ctx.beginPath();
     ctx.arc(px, py, 3.5, 0, Math.PI * 2);
     ctx.fill();

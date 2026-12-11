@@ -75,19 +75,22 @@ const MapView = (function () {
   // 논리 좌표는 정수 타일로 유지하고, 화면에서만 발 위치를 보간한다.
   function visualActor(actor, appearance = actor) {
     const walk = walks.get(actor);
-    if (!walk || walk.toX !== appearance.x || walk.toY !== appearance.y) return appearance;
+    const footY = actor === player ? .94 : .9;
+    const destination = wallActorPosition(appearance,footY);
+    if (!walk || walk.toX !== appearance.x || walk.toY !== appearance.y) return destination;
     const progress = clamp((frameTime - walk.start) / walk.duration, 0, 1);
     if (progress === 1) {
       walks.delete(actor);
-      return appearance;
+      return destination;
     }
     walkingOnScreen = true;
-    if (reducedMotion.matches) return appearance;
+    if (reducedMotion.matches) return destination;
+    const origin = wallActorPosition({x:walk.fromX,y:walk.fromY},footY);
     return {
-      ...appearance,
+      ...destination,
       tileX:appearance.x, tileY:appearance.y,
-      x:walk.fromX + (walk.toX - walk.fromX) * progress,
-      y:walk.fromY + (walk.toY - walk.fromY) * progress,
+      x:origin.x + (destination.x - origin.x) * progress,
+      y:origin.y + (destination.y - origin.y) * progress,
       _walkFrame:progress < .72 ? walk.stride : 0,
     };
   }
@@ -388,6 +391,7 @@ const MapView = (function () {
   function setControlledUnit(id) {
     clearMovementInput();
     controlledId = id || null;
+    if (isSopaeSiege()) { clearCameraFocus(); return; }
     updateCamera(true);
     render();
   }
@@ -600,34 +604,39 @@ const MapView = (function () {
     setTimeout(close,520);
   }
 
+  let facilityLayer = null;
   function drawFacilities() {
     if (!map.facilities) return;
     const art = FieldAssets.get(map.facilityArtKey);
     if (!FieldAssets.ready(art)) return;
-    const {width, height} = map.facilityArtSize;
-    for (const facility of map.facilities) {
-      const [a,b,c,d] = facility.outline;
-      facility.cells.forEach(([x,y],index)=>{
-        if (!facilityPresent(facility,x,y) ||
-            (sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y)) return;
-        const part = index / facility.cells.length;
-        const next = (index+1) / facility.cells.length;
+    const {width,height} = map.facilityArtSize;
+    const visible = map.facilities.map(facility=>facility.cells.map(([x,y])=>
+      facilityPresent(facility,x,y) &&
+      !(sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y)));
+    const key = visible.flat().map(shown=>shown ? '1' : '0').join('');
+    if (facilityLayer?.map !== map || facilityLayer.key !== key) {
+      const layer = document.createElement('canvas');
+      layer.width = width;
+      layer.height = height;
+      const paint = layer.getContext('2d');
+      paint.beginPath();
+      map.facilities.forEach(({outline:[a,b,c,d],cells}, index)=>{
         const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
-        const outline = [point(a,b,part),point(a,b,next),point(d,c,next),point(d,c,part)];
-        ctx.save();
-        ctx.beginPath();
-        outline.forEach(([x,y], i) => {
-          const px = worldX(x * map.width / width);
-          const py = worldY(y * map.height / height);
-          if (i === 0) ctx.moveTo(px,py);
-          else ctx.lineTo(px,py);
+        cells.forEach((_,cell)=>{
+          if (!visible[index][cell]) return;
+          const start = cell/cells.length, end = (cell+1)/cells.length;
+          paint.moveTo(...point(a,b,start));
+          paint.lineTo(...point(a,b,end));
+          paint.lineTo(...point(d,c,end));
+          paint.lineTo(...point(d,c,start));
+          paint.closePath();
         });
-        ctx.closePath();
-        ctx.clip();
-        ctx.drawImage(art, worldX(0), worldY(0), map.width*TILE, map.height*TILE);
-        ctx.restore();
       });
+      paint.clip();
+      paint.drawImage(art,0,0,width,height);
+      facilityLayer = {map,key,layer};
     }
+    ctx.drawImage(facilityLayer.layer,worldX(0),worldY(0),map.width*TILE,map.height*TILE);
   }
 
   function wallActorPosition(actor, footY) {
@@ -1243,7 +1252,7 @@ const MapView = (function () {
 
   function drawNpc(n) {
     const rd=ROSTER[n.id]; if(!rd) return;
-    n = wallActorPosition(n,.9);
+    drawSopaeActiveRing(n,n.id,.9);
     const x=worldX(n.x)+TILE/2, y=worldY(n.y)+TILE*.9-attackBumpOffset(n.id);
     if (n.sceneProp === 'habiWeddingCart') {
       const dir = n._dir || n.direction;
@@ -1327,8 +1336,21 @@ const MapView = (function () {
     }
   }
 
+  function drawSopaeActiveRing(actor,id,footY) {
+    if (!isSopaeSiege() || activeCommanderId !== id) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(worldX(actor.x)+TILE/2,worldY(actor.y)+TILE*footY,16,7,0,0,2*Math.PI);
+    ctx.fillStyle = '#96752688';
+    ctx.strokeStyle = '#ffdd7e';
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawHero(hero) {
-    hero = wallActorPosition(hero,.94);
+    drawSopaeActiveRing(hero,GameState.mainHero,.94);
     const id=GameState.mainHero;
     const x=worldX(hero.x)+TILE/2, y=worldY(hero.y)+TILE*.94;
     const spriteY=y-attackBumpOffset(id);
