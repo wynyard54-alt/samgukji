@@ -604,6 +604,33 @@ const MapView = (function () {
     setTimeout(close,520);
   }
 
+  function facilityCellOutline(facility,index) {
+    const [a,b,c,d] = facility.outline;
+    const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
+    const start = index/facility.cells.length, end = (index+1)/facility.cells.length;
+    return [point(a,b,start),point(a,b,end),point(d,c,end),point(d,c,start)];
+  }
+
+  function tappedSopaeFacility(wx,wy) {
+    const {width,height} = map.facilityArtSize;
+    const px = wx / (map.width*TILE) * width, py = wy / (map.height*TILE) * height;
+    for (const facility of map.facilities) {
+      for (const [index,[x,y]] of facility.cells.entries()) {
+        if (!facilityPresent(facility,x,y)) continue;
+        const corners = facilityCellOutline(facility,index);
+        // Atlas segments are convex and carry the same clockwise winding.
+        if (corners.every(([ax,ay],i)=>{
+          const [bx,by] = corners[(i+1)%corners.length];
+          return (bx-ax)*(py-ay)-(by-ay)*(px-ax) >= 0;
+        }) || corners.every(([ax,ay],i)=>{
+          const [bx,by] = corners[(i+1)%corners.length];
+          return (bx-ax)*(py-ay)-(by-ay)*(px-ax) <= 0;
+        })) return {x,y};
+      }
+    }
+    return null;
+  }
+
   let facilityLayer = null;
   function drawFacilities() {
     if (!map.facilities) return;
@@ -620,15 +647,13 @@ const MapView = (function () {
       layer.height = height;
       const paint = layer.getContext('2d');
       paint.beginPath();
-      map.facilities.forEach(({outline:[a,b,c,d],cells}, index)=>{
-        const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
-        cells.forEach((_,cell)=>{
+      map.facilities.forEach((facility,index)=>{
+        facility.cells.forEach((_,cell)=>{
           if (!visible[index][cell]) return;
-          const start = cell/cells.length, end = (cell+1)/cells.length;
-          paint.moveTo(...point(a,b,start));
-          paint.lineTo(...point(a,b,end));
-          paint.lineTo(...point(d,c,end));
-          paint.lineTo(...point(d,c,start));
+          facilityCellOutline(facility,cell).forEach(([x,y],corner)=>{
+            if (corner === 0) paint.moveTo(x,y);
+            else paint.lineTo(x,y);
+          });
           paint.closePath();
         });
       });
@@ -1593,6 +1618,23 @@ const MapView = (function () {
     const dirs = mover.dir==='up' ? [[0,-1],[-1,0],[1,0],[0,1]] :
       mover.dir==='down' ? [[0,1],[-1,0],[1,0],[0,-1]] :
       mover.dir==='left' ? [[-1,0],[0,-1],[0,1],[1,0]] : [[1,0],[0,-1],[0,1],[-1,0]];
+    if (isSopaeSiege() && activeCommanderId) {
+      const enemy = enemiesInScene().filter(id=>sopaeEngagement(activeCommanderId,id))
+        .sort((a,b)=>tileDist(mover,npcPos(a))-tileDist(mover,npcPos(b)))[0];
+      if (enemy) {
+        openSopaeTarget(npcPos(enemy),enemy);
+        return;
+      }
+      for (const [dx,dy] of dirs) {
+        const pos = {x:mover.x+dx,y:mover.y+dy};
+        if (sopaeCanAttackFacility(activeCommanderId,pos)) {
+          openSopaeTarget(pos,npcAt(pos.x,pos.y)?.id);
+          return;
+        }
+      }
+      toast('사거리 안에 공격할 수 있는 대상이 없습니다.');
+      return;
+    }
     // 행동 버튼(정면 상호작용)은 항상 인접 1칸만 본다 - 궁병처럼 사거리가
     // 2 이상인 군세로 먼 적을 공격하는 건 "어느 방향을 보고 있는지"에 기대는
     // 이 버튼보다, 지도에서 적을 직접 클릭하는 쪽이 더 직관적이라 그쪽으로만
@@ -1600,7 +1642,6 @@ const MapView = (function () {
     for (const [dx,dy] of dirs) {
       const x = mover.x+dx, y = mover.y+dy;
       const npc = npcAt(x,y);
-      if (isSopaeSiege() && facilityAt(x,y) && openSopaeTarget({x,y},npc?.id)) return;
       if (npc) { interact(npc,false); return; }
       const rock = mapId === 'sopae_pass' && sopaePassRockAt(x,y);
       if (rock && sopaePassRockHp(rock)>0) { openSopaePassRockAttack(x,y); return; }
@@ -2292,9 +2333,26 @@ const MapView = (function () {
     }
     const x=Math.floor(wx/TILE), y=Math.floor(wy/TILE);
     const tileNpc=npcAt(x,y);
-    if (isSopaeSiege() && !movementLocked && !tileNpc && facilityAt(x,y)) {
-      const labeled = npcAtLabel(wx,wy,tileNpc);
-      if (!labeled && openSopaeTarget({x,y})) return;
+    if (isSopaeSiege()) {
+      if (movementLocked || !activeCommanderId) return;
+      const npc = npcAtLabel(wx,wy,tileNpc);
+      if (npc?.id === controlledId) { interact(npc,false); return; }
+      if (npc && enemiesInScene().includes(npc.id)) {
+        openSopaeTarget(npcPos(npc.id),npc.id);
+        return;
+      }
+      const heroBadge = armyBadges.find(badge=>badge.id===GameState.mainHero);
+      const sx = wx-camera.x, sy = wy-camera.y;
+      if (!controlledId && heroBadge &&
+          (x===player.x && y===player.y ||
+           (Math.abs(sx-heroBadge.x)<=22 && sy>=heroBadge.y && sy<=heroBadge.y+70) ||
+           (sx>=heroBadge.left && sx<=heroBadge.left+heroBadge.w && sy>=heroBadge.top && sy<=heroBadge.top+18))) {
+        onInteract?.(GameState.mainHero,{selfClick:true});
+        return;
+      }
+      const facility = tappedSopaeFacility(wx,wy) || (facilityAt(x,y) ? {x,y} : null);
+      if (facility) openSopaeTarget(facility,npcAt(facility.x,facility.y)?.id);
+      return;
     }
     if (mapId === 'sopae_pass' && !movementLocked && !tileNpc) {
       const rock = sopaePassRockAt(x,y) || sopaePassRockAt(x,y+1);

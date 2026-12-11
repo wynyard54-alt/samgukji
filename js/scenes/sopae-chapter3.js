@@ -316,7 +316,8 @@ function openSopaeTarget(pos,id) {
   if (!isSopaeSiege() || !pos || !activeCommanderId || warUiBusy()) return false;
   const commanderId = activeCommanderId;
   const options = [];
-  const engagement = id && sopaeEngagement(commanderId,id);
+  const enemy = id && enemiesInScene().includes(id);
+  const engagement = enemy && sopaeEngagement(commanderId,id);
   if (engagement) {
     options.push({label:engagement,cb:()=>resolveArmyBattle(id,{commanderId,engagement,onComplete:checkSopaeBattle})});
     options.push({label:'책략',cb:()=>attemptStrategy(id)});
@@ -328,7 +329,9 @@ function openSopaeTarget(pos,id) {
   });
   if (!options.length) {
     if (f?.kind === 'wall' && !id) sopaeHint('wallHp','성벽은 벽력거로 공격할 수 있습니다. 일반 군세는 성문이나 성벽 위 수비군을 노리세요.');
-    else if (f || id) toast('이 위치나 병종에서는 해당 대상을 공격할 수 없습니다.');
+    else if (enemy && !inAttackRange(mapPosOf(commanderId),pos,armyAttackRange(commanderId,armyFor(commanderId)))) {
+      toast('적군이 사거리 밖에 있습니다.');
+    } else if (f || id) toast('이 위치나 병종에서는 해당 대상을 공격할 수 없습니다.');
     return !!(f || id);
   }
   options.push({label:'그만두기'});
@@ -339,7 +342,7 @@ function openSopaeTarget(pos,id) {
   };
   if (notices[engagement]) sopaeHint(engagement,notices[engagement]);
   else if (f && !id) sopaeHint('facility','시설이 파괴되면 해당 타일이 열립니다. 적군이 남아 있으면 먼저 격파해야 합니다.');
-  showChoice(id ? warCommandSummary(id) : '시설 공격',options);
+  showChoice(enemy ? warCommandSummary(id) : '시설 공격',options);
   return true;
 }
 
@@ -470,9 +473,11 @@ async function runSopaeUnitTurn(id, done) {
   const target = candidates.includes(source) ? source : nearest(candidates);
   const breach = !ally && !target && gate.cells.map(([x,y])=>({x,y})).find(p=>sopaeFacilityHp(gate,p.x,p.y)===0);
   const goal = facility || (target && mapPosOf(target)) || breach;
+  const assaultWall = !facility && target && unitTypeOf(army) === 'infantry' && sopaeStanding(target)?.kind === 'wall';
+  const attackCost = ARMY_BATTLE_AP_COST * (assaultWall ? 2 : 1);
   let spent = 0;
-  if (goal && !ally && budget > ARMY_BATTLE_AP_COST) {
-    spent = await MapView.sopaeMarch(id,goal,budget-ARMY_BATTLE_AP_COST,breach ? 0 : range);
+  if (goal && !ally && budget > attackCost) {
+    spent = await MapView.sopaeMarch(id,goal,budget-attackCost,breach ? 0 : range);
   }
   if (!isSopaeSiege() || scene !== sopaeScene() || !warRoundActive) return;
   const reachable = enemies.filter(other=>sopaeEngagement(id,other));
