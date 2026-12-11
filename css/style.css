@@ -1449,3 +1449,7 @@ body:has(#battle-screen.duel-guide) #dialogue-box { bottom:76px; }
 }
 .merchant-weapon-row img{ width:40px; height:40px; border-radius:5px; }
 #merchant-weapons.hidden{ display:none; }
+
+#bag-views.hidden{ display:none; }
+.bag-slot.locked{ color:#bca886; border-style:dashed; }
+.bag-slot.locked span{ font:700 22px "Song Myung",serif; }

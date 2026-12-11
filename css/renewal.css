@@ -24,7 +24,7 @@
 .title-wrap h1 {
   font-size: clamp(48px, calc(var(--ui-height) * .17), 120px);
   line-height: .98;
-  margin-bottom: clamp(18px, calc(var(--ui-height) * .075), 42px);
+  margin-bottom: clamp(12px, calc(var(--ui-height) * .052), 34px);
   white-space: nowrap;
   text-shadow: 0 3px 12px #130d07;
 }
@@ -36,11 +36,11 @@
 }
 .title-actions {
   align-items: flex-start;
-  gap: 9px;
+  gap: clamp(5px, 1.5vmin, 9px);
 }
 .title-actions .big-btn {
   width: min(250px, 100%);
-  padding-block: clamp(9px, calc(var(--ui-height) * .03), 15px);
+  padding-block: clamp(7px, calc(var(--ui-height) * .022), 13px);
   font-size: clamp(15px, calc(var(--ui-height) * .042), 24px);
 }
 
@@ -161,11 +161,11 @@
   border: 1px solid var(--ui-gold);
   box-shadow: none;
 }
-.title-actions #btn-continue {
+.title-actions :is(#btn-continue,#btn-catalog) {
   background: var(--ui-paper);
   color: var(--ui-ink);
 }
-.title-actions #btn-continue:hover { background: #dbc8a4; }
+.title-actions :is(#btn-continue,#btn-catalog):hover { background: #dbc8a4; }
 :is(.title-actions,.step-nav,#army-box,#merchant-box,#bag-box,#roster-box,#settings-box,#worldmap-box,#save-box,#log-box) .big-btn:hover,
 #choice-buttons button:hover { background: var(--ui-green-hover); color: #fff1d5; }
 :is(.big-btn,.hero-card,.pick-card,.btn-secondary,#bottom-menu button,#choice-buttons button):focus-visible {

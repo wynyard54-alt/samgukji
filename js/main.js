@@ -46,6 +46,7 @@ function showScreen(id) {
   if (id === 'screen-title' && MapView.currentMapId === 'changan') restoreChanganEnemyArmies();
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+  if (id === 'screen-explore') rememberWeapons(GameState.ownedWeaponNames());
 }
 
 // 구석의 작은 토스트는 모바일 화면에서 특히 잘 안 보인다는 피드백이 있어,
@@ -5182,6 +5183,21 @@ function renderRosterDetail(rd, label) {
 
 // ---- 가방(인벤토리) ----
 const BAG_SLOTS = 10;
+const discoveredWeapons = new Set();
+try {
+  const stored = JSON.parse(localStorage.getItem('samgukji_discovered_weapons_v1') || '[]');
+  if (Array.isArray(stored)) stored.filter(name => WEAPON_ITEMS[name]?.art).forEach(name => discoveredWeapons.add(name));
+} catch {}
+
+function rememberWeapons(names) {
+  const before = discoveredWeapons.size;
+  for (const name of names) if (WEAPON_ITEMS[name]?.art) discoveredWeapons.add(name);
+  if (before === discoveredWeapons.size) return;
+  try {
+    localStorage.setItem('samgukji_discovered_weapons_v1', JSON.stringify([...discoveredWeapons]));
+  } catch {}
+}
+
 function weaponBonusText(bonus = {}) {
   return Object.entries(bonus).map(([stat,value]) => `${STAT_LABELS[stat]} +${value}`).join(' · ');
 }
@@ -5192,7 +5208,7 @@ function weaponArtSrc(weapon) {
 
 function renderBagWeapon(name, hero) {
   const weapon = WEAPON_ITEMS[name];
-  const starter = !!name && name === hero.weapon;
+  const starter = !!name && name === hero?.weapon;
   document.getElementById('bag-equipment-card').classList.toggle('hidden', !name);
   document.getElementById('bag-empty').classList.toggle('hidden', !!name);
   document.getElementById('bag-item-name').textContent = name || '';
@@ -5218,17 +5234,22 @@ function renderBagWeapon(name, hero) {
 
 function renderBagPanel(view = 'inventory') {
   const grid = document.getElementById('bag-grid');
-  const hero = GameState.heroData();
-  const catalog = view === 'catalog';
-  const owned = GameState.ownedWeaponNames();
+  const fromTitle = document.getElementById('screen-title').classList.contains('active');
+  const hero = fromTitle ? null : GameState.heroData();
+  const catalog = fromTitle || view === 'catalog';
+  const owned = fromTitle ? [] : GameState.ownedWeaponNames();
+  rememberWeapons(owned);
+  document.getElementById('bag-title').textContent = fromTitle ? '보물 도감' : '가방';
+  document.getElementById('bag-views').classList.toggle('hidden', fromTitle);
+  document.getElementById('bag-empty').textContent = catalog ? '게임에서 무기를 발견하면 그림이 열립니다.' : '보유한 소지품이 없습니다.';
   const names = catalog ? Object.keys(WEAPON_ITEMS)
     : [...owned, ...Array(Math.max(0,BAG_SLOTS-owned.length)).fill(null)];
   document.querySelectorAll('[data-bag-view]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.bagView === view));
   });
-  const bonusText = weaponBonusText(GameState.weaponBonuses());
+  const bonusText = fromTitle ? '' : weaponBonusText(GameState.weaponBonuses());
   document.getElementById('bag-total-bonus').textContent = bonusText ? `적용 중 · ${bonusText}` : '';
-  document.getElementById('bag-owner').textContent = catalog ? '' : `${hero.name}의 소지품`;
+  document.getElementById('bag-owner').textContent = catalog ? `발견 ${discoveredWeapons.size} / ${names.length}` : `${hero.name}의 소지품`;
   grid.classList.toggle('bag-catalog', catalog);
   grid.replaceChildren();
   for (const name of names) {
@@ -5238,11 +5259,18 @@ function renderBagPanel(view = 'inventory') {
       grid.append(empty);
       continue;
     }
+    if (catalog && !discoveredWeapons.has(name)) {
+      const locked = document.createElement('div');
+      locked.className = 'bag-slot locked';
+      locked.innerHTML = '<span aria-hidden="true">?</span><small>미발견</small>';
+      grid.append(locked);
+      continue;
+    }
     const weapon = WEAPON_ITEMS[name];
     const slot = document.createElement('button');
     slot.type = 'button';
     slot.className = 'bag-slot filled';
-    slot.setAttribute('aria-pressed', String(name === hero.weapon));
+    slot.setAttribute('aria-pressed', String(name === hero?.weapon));
     const src = weaponArtSrc(weapon);
     if (src) {
       const img = document.createElement('img');
@@ -5254,7 +5282,7 @@ function renderBagPanel(view = 'inventory') {
     const title = document.createElement('strong');
     title.textContent = name;
     const state = document.createElement('small');
-    state.textContent = name === hero.weapon ? '기본 무기' : weapon ? `${weapon.grade}급` : '';
+    state.textContent = name === hero?.weapon ? '기본 무기' : weapon ? `${weapon.grade}급` : '';
     slot.append(title,state);
     slot.onclick = () => {
       grid.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
@@ -6130,6 +6158,16 @@ document.getElementById('settings-gotitle').onclick = () => { closeSettingsMenu(
 document.getElementById('settings-quit').onclick = () => { closeSettingsMenu(); confirmQuit(); };
 
 document.getElementById('btn-continue').onclick = () => openSaveBox();
+document.getElementById('btn-catalog').onclick = () => {
+  for (const save of loadSaveSlots()) {
+    if (!save?.gameState) continue;
+    const { mainHero, ownedWeapons } = save.gameState;
+    rememberWeapons([ROSTER[mainHero]?.weapon, ...(ownedWeapons ?? [])]);
+  }
+  renderBagPanel('catalog');
+  document.getElementById('bag-box').classList.remove('hidden');
+  document.getElementById('bag-close').focus();
+};
 
 // ---------------- 대화 기록 ----------------
 // 휙 지나가버린 NPC 대사나 어르신의 이야기 등을 다시 볼 수 있게, 실제로 화면에
@@ -6310,6 +6348,7 @@ function renderMerchantWeapons() {
   const section = document.getElementById('merchant-weapons');
   const list = document.getElementById('merchant-weapon-list');
   const stock = GameState.weaponShop.stock;
+  rememberWeapons(stock);
   section.classList.toggle('hidden', stock.length === 0);
   list.replaceChildren();
   for (const name of stock) {
