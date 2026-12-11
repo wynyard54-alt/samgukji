@@ -7,10 +7,15 @@ const SOPAE_ASSAULT = {
   seongryeom: [3000,'infantry',37,13],
   sopaeArchers: [3000,'archer',16,22],
   yeopo: [8000,'cavalry',20,25],
+  sopaeReserve: [8000,'cavalry',20,25],
 };
 ROSTER.sopaeArchers = {
   id:'sopaeArchers', name:'궁병대', kind:'enemy', affiliation:'여포군',
   stats:{atk:65,def:56,spd:62,int:45,cha:45,lead:62},
+};
+ROSTER.sopaeReserve = {
+  id:'sopaeReserve',name:'여포군 후속대',kind:'enemy',affiliation:'여포군',
+  stats:{...ROSTER.yeopo.stats},
 };
 ROSTER.sopaeScout = {id:'sopaeScout',name:'정찰병',kind:'flavor',stats:{}};
 let sopaeCutscene = false;
@@ -65,6 +70,7 @@ function sopaeOpening(deceased = []) {
     MapView.addNpc('sopaeScout',{x:20,y:19,fixed:true});
     MapView.walkNpcPath('sopaeScout',Array.from({length:9},(_,i)=>({x:20,y:18-i})),115,async ()=>{
       await bogyangPan(MapView.playerPos.x,MapView.playerPos.y);
+      sopaeScene().scoutArrived = true;
       MapView.clearCameraFocus();
       sopaeCutscene = false;
       MapView.lockMovement(false);
@@ -202,7 +208,7 @@ function sopaeYubiStory() {
       ['전령','관장군! 서쪽 성벽에 장료군이 나타났습니다!'],
     ],()=>sopaePanFronts([[19,20],[5,10]],()=>{
       scene.phase = 'wall';
-      MapView.addNpc('jangryo',{x:4,y:11,fixed:true,personOnly:true});
+      if (!GameState.recruited.includes('jangryo')) MapView.addNpc('jangryo',{x:4,y:11,fixed:true,personOnly:true});
       MapView.lockMovement(false);
       updateHUD();
     }));
@@ -405,21 +411,24 @@ function sopaeRememberEnemyState() {
   if (!isSopaeSiege()) return;
   sopaeScene().units = Object.fromEntries(MapView.liveNpcIds.filter(id=>id !== 'sopaeScout').map(id=>{
     const rd = ROSTER[id];
-    const enemy = Object.hasOwn(SOPAE_ASSAULT,id);
-    return [id,{...MapView.npcPos(id),...(enemy ? {troop:rd.troop,rice:rd.rice,morale:rd.morale} : {})}];
+    const enemy = Object.hasOwn(SOPAE_ASSAULT,id) && !isPlayerSide(id);
+    return [id,{...MapView.npcPos(id),...(enemy ? {troop:rd.troop,rice:rd.rice,morale:rd.morale,deputy:rd.deputy} : {})}];
   }));
 }
 
 function sopaeAddBattleUnit(id,pos) {
   const enemy = SOPAE_ASSAULT[id];
   if (enemy && !isPlayerSide(id)) {
+    if (GameState.recruited.includes(id)) return;
     const rd = ROSTER[id];
     if (!sopaeRosterBeforeBattle.has(id)) {
       sopaeRosterBeforeBattle.set(id,Object.fromEntries(['kind','troop','rice','morale','unitType','deputy','generals','army']
         .map(key=>[key,rd[key]])));
     }
+    const advisor = Object.hasOwn(pos,'deputy') ? pos.deputy : sopaeRosterBeforeBattle.get(id).deputy;
+    const deputy = advisor && !GameState.recruited.includes(advisor) ? advisor : null;
     Object.assign(rd,{kind:'enemy',troop:pos.troop ?? enemy[0],unitType:enemy[1],
-      rice:pos.rice ?? monthlyRiceUpkeep(enemy[0])*5,morale:pos.morale ?? 100,deputy:null,generals:[],army:null});
+      rice:pos.rice ?? monthlyRiceUpkeep(enemy[0])*5,morale:pos.morale ?? 100,deputy,generals:[],army:null});
   }
   MapView.addNpc(id,{x:pos.x,y:pos.y,fixed:true,roadOnly:false,forceShow:true,dir:enemy ? 'up' : 'down',label:`${ROSTER[id].name}군`});
 }
@@ -440,7 +449,12 @@ async function startSopaeBattle() {
     if (army.unitType === 'archer') resources.bow += army.troop;
     if (army.unitType === 'cavalry') resources.horse += army.troop;
   }
-  scene.retry = {resources,year:GameState.year,month:GameState.month};
+  scene.retry = {
+    resources,year:GameState.year,month:GameState.month,heroHp:GameState.heroHp,
+    merchantBought:{...GameState.merchantBought},
+    weaponShop:GameState.weaponShop && { ...GameState.weaponShop, stock:[...GameState.weaponShop.stock] },
+    npcStatus:{...GameState.npcStatus},strategyUsedInMonth:{...GameState.strategyUsedInMonth},
+  };
   scene.phase = 'battle';
   scene.round = 0;
   scene.hp = {};
@@ -451,7 +465,7 @@ async function startSopaeBattle() {
   }]));
   scene.units = {yubi:{x:19,y:17},jangbi:{x:34,y:12}};
   for (const [id,[,,x,y]] of Object.entries(SOPAE_ASSAULT)) {
-    if (id === 'yeopo' || isPlayerSide(id)) continue;
+    if (id === 'yeopo' || id === 'sopaeReserve' || GameState.recruited.includes(id) || isPlayerSide(id)) continue;
     scene.units[id] = {x,y};
   }
   await sopaeSceneTransition(async () => {
@@ -505,7 +519,7 @@ async function runSopaeUnitTurn(id, done) {
   const nearest = ids => ids.sort((a,b)=>tileDist(pos,mapPosOf(a))-tileDist(pos,mapPosOf(b)))[0];
   const gate = MAPS.sopae_chapter3_battle.facilities.find(f=>f.id === 'south-gate');
   const gateTiles = gate.cells.map(([x,y])=>({x,y})).filter(p=>sopaeFacilityHp(gate,p.x,p.y)>0);
-  const siegeGate = !ally && ['gosun','huseong','yeopo'].includes(id) &&
+  const siegeGate = !ally && ['gosun','huseong','yeopo','sopaeReserve'].includes(id) &&
     gateTiles.length === gate.cells.length;
   const facility = siegeGate ? gateTiles.sort((a,b)=>sopaeFacilityHp(gate,a.x,a.y) -
     sopaeFacilityHp(gate,b.x,b.y) || tileDist(pos,a)-tileDist(pos,b))[0] : null;
@@ -528,7 +542,13 @@ async function runSopaeUnitTurn(id, done) {
     sopaeHitFacility(id,facility);
   } else if (attack) {
     const engagement = sopaeEngagement(id,attack);
-    if (budget-spent >= ARMY_BATTLE_AP_COST * (engagement === '공성교전' ? 2 : 1)) {
+    const engagementCost = ARMY_BATTLE_AP_COST * (engagement === '공성교전' ? 2 : 1);
+    if (budget-spent >= engagementCost) {
+      if (!ally && budget-spent >= engagementCost + STRATEGY_AP_COST) {
+        maybeEnemyCastsStrategy(ROSTER[id],{army:armyFor(attack),commanderId:attack});
+        if (checkSopaeBattle()) { done(false); return; }
+        if (!armyFor(attack)?.troop) { done(false); return; }
+      }
       resolveArmyBattle(ally ? attack : id,{
         commanderId:ally ? id : attack,initiator:ally ? 'player' : 'enemy',
         engagement,freeAction:true,silent:true,
@@ -565,13 +585,15 @@ function finishSopaeRound() {
       const p = MapView.npcPos(id);
       return p?.x === x && p?.y === arrivalY;
     });
-    sopaeAddBattleUnit('yeopo',{x,y:approach ? arrivalY : y});
+    const commander = GameState.recruited.includes('yeopo') ? 'sopaeReserve' : 'yeopo';
+    sopaeAddBattleUnit(commander,{x,y:approach ? arrivalY : y});
     sopaeCutscene = true;
     const announce = async () => {
       await bogyangPan(x,y);
       await bogyangWait(260);
       sopaeTalk([
-        ['여포','아직도 소패를 함락하지 못했는가? 남문에 공격을 집중하라!'],
+        commander === 'yeopo' ? ['여포','아직도 소패를 함락하지 못했는가? 남문에 공격을 집중하라!']
+          : ['전령','주공! 소패 남문으로 여포군의 후속대가 진군하고 있습니다!'],
         ['유비','여포의 본대까지 도착했구나. 운장, 무리하지 말고 군사를 지켜다오.'],
         ['관우','예, 형님. 남은 군사들을 모아 방어하겠습니다.'],
       ],async ()=>{
@@ -583,7 +605,7 @@ function finishSopaeRound() {
         startWarRound();
       });
     };
-    if (approach && arrivalY !== y) MapView.walkNpcPath('yeopo',[{x,y}],155,announce,true);
+    if (approach && arrivalY !== y) MapView.walkNpcPath(commander,[{x,y}],155,announce,true);
     else announce();
   } else startWarRound();
 }
@@ -617,6 +639,13 @@ function finishSopaeBattle(success) {
         Object.assign(GameState.resources,retry.resources);
         GameState.year = retry.year;
         GameState.month = retry.month;
+        GameState.heroHp = retry.heroHp ?? null;
+        GameState.merchantBought = retry.merchantBought ?? {rice:0,bow:0,horse:0};
+        GameState.weaponShop = retry.weaponShop ?? null;
+        GameState.strategyUsedInMonth = retry.strategyUsedInMonth ?? {};
+        if (retry.npcStatus) GameState.npcStatus = retry.npcStatus;
+        else releaseCapturedOnDefeat();
+        GameState.capturedCommanders = [];
         scene.phase = 'muster';
         scene.withdrawn = [];
         GameState.ap = effectiveApMax();
@@ -638,6 +667,7 @@ function sopaeWithdrawal() {
     ['유비','군사들이 충분히 싸워주었다. 이제는 남은 병력을 보존해야 한다.'],
     ['관우','형님, 서북쪽 쪽문을 이용하면 성을 빠져나갈 수 있습니다.'],
     ['유비','그곳으로 철수하자. 백성들도 함께 대피시켜야 한다.'],
+    ...(GameState.capturedCommanders.length ? [['유비','포로들은 풀어주어라. 백성과 군사들의 철수가 먼저다.']] : []),
     ...(scene.story.jangbi.troop > 0 ? [['장비','형님, 두 분이 먼저 가시오. 내가 뒤를 맡겠소.']] : []),
   ],()=>{
     sopaeCutscene = true;
@@ -663,6 +693,8 @@ function sopaeWithdrawal() {
       for (const id of Object.keys(scene.support)) dissolveArmy(id,scene.support);
       dissolveArmy('army');
       GameState.addFame(50);
+      for (const id of GameState.capturedCommanders) GameState.npcStatus[id] = 'routed';
+      GameState.capturedCommanders = [];
       GameState.clearBattleEffects();
       restoreSopaeRoster();
       await sopaeSceneTransition(() => MapView.clearCameraFocus());

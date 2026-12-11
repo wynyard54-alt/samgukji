@@ -128,7 +128,7 @@ function subjectParticle(name) {
 const WARMAP_AP_CAP = 8; // 기병 이동 등이 한 턴에 지나치게 멀리 가지 않도록 전쟁맵에서만 행동력 상한을 건다
 
 function effectiveApMax() {
-  return stage === 'warmap' ? Math.min(GameState.apMax, WARMAP_AP_CAP) : GameState.apMax;
+  return stage === 'warmap' || isSopaeSiege() ? Math.min(GameState.apMax, WARMAP_AP_CAP) : GameState.apMax;
 }
 
 function heroMaxHp() { return Battle.maxHP(GameState.heroData().stats); }
@@ -616,7 +616,8 @@ function updateActionHud() {
   const showAllyAp = !!MapView.controlledUnitId;
   const apCur = showAllyAp ? gs.allyAp : gs.ap;
   const apMax = showAllyAp ? gs.allyApMax : effectiveApMax();
-  document.getElementById('hud-ap').textContent = `행동력 ${Math.floor(Math.min(apCur, apMax))}/${apMax}`;
+  const shownAp = isSopaeSiege() ? apCur : Math.min(apCur,apMax);
+  document.getElementById('hud-ap').textContent = `행동력 ${Math.floor(shownAp)}/${apMax}`;
 }
 
 function checkRecruitmentProgress() {
@@ -1263,9 +1264,11 @@ function maybeEnemyCastsStrategy(rd, ctx) {
   if (StatusEffects.hasStatus(rd.id, 'stratBlocked')) return; // 책략봉쇄에 걸려 있으면 아예 시전을 시도하지 않는다
   const advisor = ROSTER[rd.deputy];
   if (!advisor) return;
-  const sid = strategiesFor(rd.deputy).find((s) => STRATEGY_EFFECTS[s] && strategyIsUsable(s,rd.id));
+  const sid = strategiesFor(rd.deputy).find((s) => STRATEGY_EFFECTS[s] && strategyIsUsable(s,rd.id) &&
+    (s !== 'byeokryeokgeo' || unitTypeOf(rd) === 'archer'));
   if (!sid) return;
-  const desc = applyStrategyEffect(sid, ctx.commanderId, rd.deputy, rd.id);
+  const targetId = isSopaeSiege() && !STRATEGIES[sid].needsEnemy ? rd.id : ctx.commanderId;
+  const desc = applyStrategyEffect(sid,targetId,rd.deputy,rd.id);
   markStrategyUsed(sid,rd.id);
   toast(`${rd.name} 진영의 ${advisor.name}이(가) ${STRATEGIES[sid].name}을(를) 시전했다! ${desc}`);
   return true;
@@ -1656,8 +1659,9 @@ function shuffled(arr) {
 // 별도 스프라이트가 없음) 인접 판정상 자연히 대상이 안 잡힐 수 있는데, 이는
 // 실제 버그가 아니라 "플레이어 쪽엔 아직 걸 일이 없다"는 뜻이다.
 function triggerEnemyInfighting(targetId, maxAttackers, casterId) {
-  const pos = npcMapPos(targetId);
-  const pool = shuffled(enemiesOf(casterId).filter((eid) => eid !== targetId && tileDist(npcMapPos(eid), pos) <= 1));
+  const positionOf = isSopaeSiege() ? mapPosOf : npcMapPos;
+  const pos = positionOf(targetId);
+  const pool = shuffled(enemiesOf(casterId).filter(eid=>eid !== targetId && tileDist(positionOf(eid),pos) <= 1));
   const attackers = maxAttackers ? pool.slice(0, maxAttackers) : pool;
   const target = armyFor(targetId);
   const targetName = ROSTER[targetId].name;
@@ -1753,8 +1757,9 @@ const STRATEGY_EFFECTS = {
 
   // ---- A급 ----
   palmungeumswaejin(targetId, deputyId, casterId) {
-    const pos = npcMapPos(targetId);
-    const affected = enemiesOf(casterId).filter((eid) => tileDist(npcMapPos(eid), pos) <= 3);
+    const positionOf = isSopaeSiege() ? mapPosOf : npcMapPos;
+    const pos = positionOf(targetId);
+    const affected = enemiesOf(casterId).filter(eid=>tileDist(positionOf(eid),pos) <= 3);
     affected.forEach((eid) => {
       StatusEffects.applyArmyStatus(eid, 'gradeBoost', { turns: 3, magnitude: -1 });
       StatusEffects.applyArmyStatus(eid, 'stratSuccessMult', { turns: 3, magnitude: 0.5 });
@@ -1990,7 +1995,8 @@ const STRATEGY_EFFECTS = {
   jilju(targetId, deputyId, casterId) {
     if (isPlayerSide(casterId)) {
       const bonus = Math.round(effectiveApMax() * 0.5);
-      GameState.ap += bonus;
+      if (isSopaeSiege() && casterId !== GameState.mainHero) GameState.allyAp += bonus;
+      else GameState.ap += bonus;
       return `아군의 행동력이 즉시 ${bonus} 늘었다.`;
     }
     StatusEffects.applyArmyStatus(casterId, 'apMult', { turns: 1, magnitude: 1.5 });
@@ -2432,14 +2438,22 @@ function resolveArmyBattle(id, opts) {
   }
 
   if (siege) {
+    const capture = enemyDown && StatusEffects.hasStatus(id,'guaranteedCapture');
     if (enemyDown) {
       MapView.removeNpc(id);
       clearEnemyWarLocks(id);
+      StatusEffects.clearArmyStatus(id);
+      StatusEffects.unlinkChain(id);
     }
     if (playerDown && playerKey !== GameState.mainHero) MapView.removeNpc(playerKey);
     MapView.render();
     updateHUD();
-    if (!opts.silent) Dialogue.show(lines,()=>onComplete({enemyDown,playerDown}));
+    const finish = () => {
+      if (capture) captureCommander(id,()=>onComplete({enemyDown,playerDown}),{defeated:true,silent:opts.silent});
+      else onComplete({enemyDown,playerDown});
+    };
+    if (opts.silent) finish();
+    else Dialogue.show(lines,finish);
     return;
   }
   if (opts.silent) {
@@ -2565,10 +2579,17 @@ function armyGeneralSalvagePct(count) {
   return Math.min(count, 3) * 20;
 }
 
-function captureCommander(id, afterCb) {
+function captureCommander(id, afterCb, {defeated = false,silent = false} = {}) {
   const rd = ROSTER[id];
   GameState.npcStatus[id] = 'captured';
-  GameState.capturedCommanders.push(id);
+  if (!GameState.capturedCommanders.includes(id)) GameState.capturedCommanders.push(id);
+
+  if (defeated) {
+    const text = `퇴로가 막힌 ${rd.name}을(를) 사로잡았다!`;
+    if (silent) { toast(text); afterCb?.(); }
+    else Dialogue.show([{speaker:'내레이션',text}],afterCb);
+    return;
+  }
 
   const advisor = rd.deputy && ROSTER[rd.deputy];
   if (advisor) {
@@ -5073,6 +5094,12 @@ function loadChapter3Sopae() {
     MapView.shelterResidents();
   }
   if (GameState.npcStatus.mibang !== 'dead') MapView.addNpc('mibang', {x:26, y:15, label:'미방', fixed:true});
+  if (scene.phase === 'council' && scene.scoutArrived !== false) {
+    MapView.addNpc('sopaeScout',{x:20,y:10,fixed:true});
+  }
+  if (scene.phase === 'wall' && !GameState.recruited.includes('jangryo')) {
+    MapView.addNpc('jangryo',{x:4,y:11,fixed:true,personOnly:true});
+  }
   MapView.lockMovement(false);
 }
 
@@ -5094,6 +5121,7 @@ function enterChapter3(carry) {
     for (const id of ['michuk', 'mibang', 'ganong', 'songgeon']) GameState.recruit(id, 0);
   }
   stage = 'chapter3_sopae';
+  sopaeScene().scoutArrived = false;
   showScreen('screen-explore');
   loadChapter3Sopae();
   updateHUD();

@@ -24,6 +24,21 @@ async function run() {
     await page.locator('.hero-card[data-hero="gwanwoo"][data-chapter="3"]').click();
     await advanceDialogue();
     await page.waitForFunction(() => !sopaeCutscene);
+    const beforeMarch = await page.evaluate(() => {
+      const initial = GameState.ap;
+      MapView.setPlayerPos(20,20);
+      for (let i=0;i<10;i++) assertMove(i%2 ? -1 : 1);
+      function assertMove(dx) {
+        if (!MapView.tryMove(dx,0,{interactOnContact:false})) throw Error('소패 탐색 이동 실패');
+      }
+      return GameState.ap-initial;
+    });
+    assert.equal(beforeMarch,-1);
+    assert(await page.evaluate(() => {
+      applySaveSnapshot(buildSaveSnapshot());
+      return MapView.liveNpcIds.includes('sopaeScout');
+    }));
+    await page.waitForFunction(() => !SceneAssets.waiting);
     await page.evaluate(() => interactNPC('yubi'));
     await page.getByRole('button', {name:'정찰병의 보고를 듣는다',exact:true}).click();
     await advanceDialogue();
@@ -51,7 +66,7 @@ async function run() {
     await page.locator('#merchant-box').waitFor();
     await page.locator('#merchant-close').click();
     await page.locator('#btn-nextmonth').click();
-    assert.equal(await page.evaluate(() => GameState.ap),resourcesBefore.ap);
+    assert(await page.evaluate(() => GameState.ap === GameState.apMax));
     await page.evaluate(() => interactNPC('songgeon'));
     await page.getByRole('button', {name:'소패성 방어 준비',exact:true}).click();
     await advanceDialogue();
@@ -62,6 +77,11 @@ async function run() {
     await page.getByRole('button', {name:'방어 준비를 보고한다',exact:true}).click();
     await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'wall' && !sopaeCutscene);
+    assert(await page.evaluate(() => {
+      applySaveSnapshot(buildSaveSnapshot());
+      return MapView.liveNpcIds.includes('jangryo');
+    }));
+    await page.waitForFunction(() => !SceneAssets.waiting);
     await page.evaluate(() => {
       MapView.setPlayerPos(9,11);
       MapView.tryMove(-1,0);

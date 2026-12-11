@@ -1220,7 +1220,6 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
 
   MAPS.sopae_chapter3 = {
     ...town, sceneGates:{}, playerStart:{x:19,y:15},
-    freeFootMovement:true,
   };
   MAPS.sopae_chapter3_battle = {
     ...town, tiles, facilities, npcs:[], decor:[], ambient:[],

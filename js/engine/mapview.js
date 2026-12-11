@@ -1938,7 +1938,11 @@ const MapView = (function () {
       spent += cost;
       path.push(point);
     }
-    if (path.length) await new Promise(resolve=>walkNpcPath(id,path,stepMs,resolve));
+    if (path.length) {
+      const moraleCost = StatusEffects.moveMoraleCost(id);
+      if (moraleCost) StatusEffects.drainMorale(id,moraleCost*path.length);
+      await new Promise(resolve=>walkNpcPath(id,path,stepMs,resolve));
+    }
     return spent;
   }
 
