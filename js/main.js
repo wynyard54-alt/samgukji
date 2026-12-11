@@ -4293,7 +4293,7 @@ const chapterNextButton = document.getElementById('btn-chapter-next');
 const chapterChoices = [
   {id:'chapter-card-1', art:'assets/illust/dowon_oath.jpg', next:'screen-factions', maps:['takhyeon']},
   {id:'chapter-card-2', art:'assets/illust/habi_yeopo_march.jpg', next:'screen-factions-2', maps:['seoju','changan']},
-  {id:'chapter-card-3', art:'assets/illust/sopae_siege_standoff.jpg', next:'screen-factions-3', maps:['sopae']},
+  {id:'chapter-card-3', art:'assets/illust/guandu-chapter-preview.webp', next:'screen-factions-3', maps:['sopae']},
 ];
 for (const choice of chapterChoices) {
   const card = document.getElementById(choice.id);
