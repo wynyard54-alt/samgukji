@@ -3347,7 +3347,25 @@ function goWarmap() {
   });
   updateHUD();
   MapView.lockMovement(true);
-  Dialogue.show(STORY.warmap_intro, () => startWarRound());
+  Dialogue.show(STORY.warmap_intro, showHogwanFront);
+}
+
+async function showHogwanFront() {
+  mapBriefingActive = true;
+  const pan = (point,duration) => new Promise(resolve=>
+    MapView.panCameraTo(point.x,point.y,duration,resolve),
+  );
+  for (const {id} of MAPS.warmap.npcs) {
+    if (!Object.hasOwn(hogwanEnemyTroops,id)) continue;
+    const point = MapView.npcPos(id);
+    if (!point) continue;
+    await pan(point,850);
+    await bogyangWait(id === 'yeopo' ? 900 : 450);
+  }
+  await pan(MapView.playerPos,1450);
+  MapView.clearCameraFocus();
+  mapBriefingActive = false;
+  startWarRound();
 }
 
 function checkWarmapClear() {

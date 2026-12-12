@@ -64,8 +64,18 @@ async function run() {
       troop:ROSTER.yeopo.troop,morale:ROSTER.yeopo.morale,
       atStart:MAPS.warmap.npcs.find(n=>n.id==='yeopo').y,
     })),{player:[20,26],yeopo:{x:20,y:7},troop:5000,morale:100,atStart:7});
+    await page.evaluate(()=>{
+      window.hogwanCameraShots = [];
+      const pan = MapView.panCameraTo;
+      MapView.panCameraTo = (x,y,duration,done)=>{
+        window.hogwanCameraShots.push({x,y,turn:warRoundActive});
+        pan(x,y,duration,done);
+      };
+    });
     await finishDialogue();
     await page.waitForFunction(()=>warRoundActive && activeCommanderId==='gwanwoo');
+    assert.deepEqual(await page.evaluate(()=>window.hogwanCameraShots),
+      [20,15,11,7,26].map(y=>({x:20,y,turn:false})));
     assert.deepEqual(errors,[]);
     console.log('Hogwan defeat and retry passed.');
   } finally {
