@@ -293,7 +293,7 @@ const MapView = (function () {
       // 더는 새로 등장시키지 않는다. 이미 만난 뒤라면(관계가 진행 중이므로) 그대로 둔다.
       if (n.hideAfterJangsun && !status && GameState.npcStatus['jangsun'] === 'resolved') return false;
       return true;
-    });
+    }).map(n=>id === 'warmap' ? {...n} : n);
     for (const n of liveNpcs) {
       if (n.randomSpawn && GameState.npcSpawnPos[n.id]) { n.x = GameState.npcSpawnPos[n.id].x; n.y = GameState.npcSpawnPos[n.id].y; }
     }
@@ -1890,7 +1890,7 @@ const MapView = (function () {
   function addNpc(id, placement) {
     if (!map || liveNpcs.some((n) => n.id === id)) return;
     const original = map.npcs.find((n) => n.id === id);
-    const npc = placement ? { ...original, ...placement, id } : original;
+    const npc = placement ? { ...original, ...placement, id } : mapId === 'warmap' && original ? {...original} : original;
     if (npc) {
       liveNpcs.push(npc);
       render();
@@ -2144,6 +2144,7 @@ const MapView = (function () {
   function runAiTurn(callback, onlyIds, moveBudget) {
     const done = (battled, meta) => { if (callback) callback(battled, meta); };
     if (!map || !map.apMovement) { done(false); return; }
+    const currentPlayer = player;
     let hostiles = liveNpcs.filter((n0) => { const rd = ROSTER[n0.id]; return rd && rd.kind === 'enemy'; });
     if (onlyIds) hostiles = hostiles.filter((n0) => onlyIds.includes(n0.id));
 
@@ -2172,6 +2173,7 @@ const MapView = (function () {
     render();
 
     const finishTurn = () => {
+      if (player !== currentPlayer) return;
       let engaged = false, meta = null;
       for (const { n0, target, apUsed, range } of plans) {
         const n = effectiveNpc(n0);
@@ -2212,6 +2214,7 @@ const MapView = (function () {
     if (maxLen === 0) { finishTurn(); return; }
     let step = 0;
     const tick = () => {
+      if (player !== currentPlayer) return;
       for (const { n0, path } of plans) {
         if (step < path.length) moveFieldActor(n0, path[step].x, path[step].y, npcStepDuration(n0, AI_STEP_MS));
       }

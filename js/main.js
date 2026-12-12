@@ -1626,6 +1626,7 @@ function alliesOf(casterId) { return isPlayerSide(casterId) ? alliesInScene() : 
 function enemiesOf(casterId) { return isPlayerSide(casterId) ? enemiesInScene() : alliesInScene(); }
 function alliedCastersOf(casterId) { return isPlayerSide(casterId) ? alliedCasterIds() : enemyCasterIds(); }
 function npcMapPos(id) {
+  if (MapView.currentMapId === 'warmap') return MapView.npcPos(id);
   const mapSpec = MAPS[MapView.currentMapId];
   const n = mapSpec && mapSpec.npcs.find((x) => x.id === id);
   return n ? { x: n.x, y: n.y } : null;
@@ -3250,11 +3251,16 @@ function captureCoalitionDepartCheckpoint() {
 // "어양 도착 시점"이 아니라 "출정 직전" 스냅샷으로 되돌린다 - 장순의 난 진압과
 // 반동탁연합 합류 준비(등용/자원/친밀도 등)는 그대로 유지된다.
 function restoreToPyeongwonCheckpoint() {
+  endWarInitiative();
+  engagementBudget = null;
+  MapView.lockMovement(false);
   const hadAct2 = GameState.flags.act2;
   const departure = GameState.flags.coalitionDepartCheckpoint;
   if (hadAct2 && departure) {
     const snap = structuredClone(departure);
     Object.keys(snap).forEach((k) => { GameState[k] = snap[k]; });
+    dissolveArmy('army');
+    dissolveArmy('allyArmy');
     MAPS.pyeongwon.apMovement = false;
     goPyeongwonFree();
     return;
@@ -3262,6 +3268,7 @@ function restoreToPyeongwonCheckpoint() {
   // 출정 스냅샷이 없는 구버전 저장은 현재 병력과 자원을 가지고 어양으로 복귀한다.
   if (hadAct2) {
     dissolveArmy('army');
+    dissolveArmy('allyArmy');
     MAPS.pyeongwon.apMovement = false;
     GameState.ap = effectiveApMax();
     goPyeongwonFree();
@@ -3318,7 +3325,17 @@ function goSasugwan() {
   });
 }
 
+const hogwanEnemyTroops = Object.fromEntries(MAPS.warmap.npcs
+  .filter(({id})=>ROSTER[id]?.kind === 'enemy')
+  .map(({id})=>[id,ROSTER[id].troop]));
+
 function goWarmap() {
+  endWarInitiative();
+  engagementBudget = null;
+  for (const [id,troop] of Object.entries(hogwanEnemyTroops)) {
+    Object.assign(ROSTER[id],{troop,rice:null,morale:100,commanderCaptured:false,army:null});
+    delete ROSTER[id]._duelOfferRolled;
+  }
   stage = 'warmap';
   GameState.ap = effectiveApMax(); // 전쟁맵 진입시 행동력 상한(8)에 맞춰 재보급
   showScreen('screen-explore');
@@ -3329,6 +3346,7 @@ function goWarmap() {
     onStep: renderMinimap,
   });
   updateHUD();
+  MapView.lockMovement(true);
   Dialogue.show(STORY.warmap_intro, () => startWarRound());
 }
 
@@ -3516,7 +3534,7 @@ function activateWarUnit({ preserveAp = false } = {}) {
     MapView.setControlledUnit(null);
     setWarTurnUi(id, false);
     const round = warOrder;
-    if (stage === 'bogyang' || isNangyaBattle() || isSopaePass() || isSopaeSiege()) MapView.lockMovement(true);
+    if (stage === 'bogyang' || MapView.currentMapId === 'warmap' || isNangyaBattle() || isSopaePass() || isSopaeSiege()) MapView.lockMovement(true);
     const next = (engaged) => {
       if (!warRoundActive || warOrder !== round) return;
       warIndex++;
@@ -4330,6 +4348,9 @@ function startYeopoAssistScene() {
                 GameState.heroHp = result.playerHp;
                 updateHUD();
                 if (result.outcome === 'lose') {
+                  endWarInitiative();
+                  engagementBudget = null;
+                  MapView.lockMovement(true);
                   releaseCapturedOnDefeat();
                   Dialogue.show(STORY.warmap_yeopo_defeat, () => {
                     showChoice(`${GameState.heroData().name}이(가) 여포 저지에 실패했다. 어떻게 할까?`, [
