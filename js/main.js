@@ -6024,6 +6024,7 @@ function applySaveSnapshot(snap) {
     else startWarRound();
   }
   closeSaveBox();
+  if (stage === 'chapter3_sopae' && sopaeScene().phase === 'report') sopaeBattleDispatch();
   if (isSopaeSiege() && snap.warTurn) {
     warRoundActive = true;
     warOrder = snap.warTurn.order;

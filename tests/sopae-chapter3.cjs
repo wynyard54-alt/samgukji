@@ -113,20 +113,22 @@ async function run() {
       return MapView.liveNpcIds.includes('jangryo');
     }));
     await page.waitForFunction(() => !SceneAssets.waiting);
-    await page.evaluate(() => {
+    const departure = await page.evaluate(() => {
       MapView.setPlayerPos(9,11);
       MapView.tryMove(-1,0);
+      return {pos:MapView.playerPos,month:GameState.month};
     });
     await advanceDialogue();
     await page.waitForFunction(() => Dialogue.isActive() || sopaeScene().phase === 'report');
-    await advanceDialogue();
-    await page.waitForFunction(() => sopaeScene().phase === 'report');
-    assert.equal(await page.locator('#minimap-title').textContent(),'소패성');
-    await page.evaluate(() => interactNPC('yubi'));
-    await page.getByRole('button', {name:'구원군 소식을 보고한다',exact:true}).click();
-    await advanceDialogue();
-    await page.waitForFunction(() => Dialogue.isActive());
-    await advanceDialogue();
+    // Finish the illustrated sequence, the dispatch, and the battlefield introduction.
+    for (let i=0;i<6;i++) {
+      await advanceDialogue();
+      if (await page.evaluate(()=>warRoundActive)) break;
+      await page.waitForFunction(()=>Dialogue.isActive() || warRoundActive);
+    }
+    assert(await page.evaluate(() => GameState.month === sopaeScene().retry.month));
+    assert.equal(await page.evaluate(() => sopaeScene().retry.month),departure.month);
+    assert.equal(departure.pos.x,8);
     await page.waitForFunction(() => activeCommanderId === 'gwanwoo');
 
     const start = await page.evaluate(() => ({

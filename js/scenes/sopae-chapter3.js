@@ -35,7 +35,7 @@ function sopaeObjective() {
     council:'유비 형님을 만나시오',
     muster:scene.briefed ? '소패성 방어 준비 · 군세를 편성하고 유비에게 보고' : '소패성 방어 준비 · 손건과 대화',
     wall:'성벽 아래의 장료 · 서쪽 성벽으로 이동',
-    report:'구원군 소식 · 유비에게 보고',
+    report:'구원군의 패배 · 소패성 방어전',
     battle:scene.round < 3 ? `소패성 방어전 · ${scene.round}/3라운드 · 관우군과 유비군 생존`
       : `여포의 총공격 · ${scene.round-3}/2라운드 · 관우군과 유비군 생존`,
     complete:'SCENE 1 완료 · 다음 장면 황제가 있는 도시, 허도',
@@ -146,7 +146,7 @@ function interactSopaeChapter3(id, context) {
   }
   if (id === 'gosun' || id === 'jangryo') {
     if ((scene.phase === 'wall' || scene.phase === 'report') && MapView.npcPos(id)) {
-      toast(scene.phase === 'wall' ? '서쪽 성벽에서 장료군의 동향을 확인하자.' : '유비에게 원군 소식을 보고하자.');
+      if (scene.phase === 'wall') toast('서쪽 성벽에서 장료군의 동향을 확인하자.');
     }
     return true;
   }
@@ -174,7 +174,6 @@ function interactSopaeChapter3(id, context) {
   const storyLabel = {
     council:'정찰병의 보고를 듣는다',
     muster:'방어 준비를 보고한다',
-    report:'구원군 소식을 보고한다',
     complete:'다음 장면을 확인한다',
   }[scene.phase];
   showChoice('유비: “운장아, 무슨 일인가?”',[
@@ -197,16 +196,27 @@ function sopaeYubiStory() {
       ['유비','운장, 원군이 도착할 때까지 군사를 지켜야 한다. 함부로 성 밖으로 나가지 마라.'],
     ],showSopaeVanguard);
   }
-  if (scene.phase === 'report') sopaeTalk([
-    ['정찰병','주공! 하후돈 장군의 구원군이 고순에게 패했습니다!'],
-    ['정찰병','고순군이 다시 진군하고 있습니다. 장료군도 합류했습니다!'],
-    ['장비','형님, 남문의 방어 준비는 끝났습니다. 백성들도 모두 성 안으로 들어왔소.'],
-    ['손건','주공, 여포의 본대도 소패로 향하고 있다는 소식입니다.'],
-    ['유비','운장, 지금부터는 성을 지키는 것만큼 군사를 보존하는 것이 중요하다.'],
-    ['관우','예, 형님. 전군에 방어 명령을 내리겠습니다.'],
-    ['장비','둘째 형님, 동쪽은 내가 맡겠소.'],
-  ],startSopaeBattle);
   if (scene.phase === 'complete') sopaeTalk([['내레이션','SCENE 1 완료. 다음 장면은 황제가 있는 도시, 허도입니다.']]);
+}
+
+function sopaeBattleDispatch() {
+  sopaeScene().phase = 'report';
+  const {x,y} = MapView.playerPos;
+  const messenger = [[x+1,y],[x,y+1],[x,y-1],[x-1,y]].find(([px,py])=>
+    MapView.isWalkable(px,py) && !MapView.liveNpcIds.some(id=>{
+      const pos = MapView.npcPos(id);
+      return pos?.x === px && pos?.y === py;
+    }),
+  );
+  if (messenger) {
+    MapView.removeNpc('sopaeScout');
+    MapView.addNpc('sopaeScout',{x:messenger[0],y:messenger[1],fixed:true});
+  }
+  sopaeTalk([
+    ['정찰병','관장군! 구원군이 물러났습니다. 고순군은 다시 남문으로, 장료군은 서쪽으로 진군 중입니다!'],
+    ['정찰병','장비 장군은 동쪽을 맡았습니다. 유비 주공께서는 지금 자리에서 방어하시고 군사를 보존하라 하셨습니다.'],
+    ['관우','알겠다. 전군, 방어 위치로!'],
+  ],startSopaeBattle);
 }
 
 function placeSopaeVanguard(id,x,y,dir) {
@@ -280,7 +290,7 @@ function sopaeExploreStep() {
   ],()=>{
     GameState.flags.habudonEyeInjured = true;
     sopaeRemoveOfficer('joseong','dead');
-    sopaeScene().phase = 'report';
+    sopaeBattleDispatch();
   },'reinforcement'));
   },'standoff');
 }
