@@ -5113,9 +5113,8 @@ function loadChapter3Sopae() {
   if (scene.phase === 'council' && scene.scoutArrived !== false) {
     MapView.addNpc('sopaeScout',{x:20,y:10,fixed:true});
   }
-  if (scene.phase === 'wall' && !GameState.recruited.includes('jangryo')) {
-    MapView.addNpc('jangryo',{x:4,y:11,fixed:true,personOnly:true});
-  }
+  if (scene.phase === 'wall' || scene.phase === 'report') placeSopaeVanguard('gosun',19,20,'up');
+  if (scene.phase === 'wall') placeSopaeVanguard('jangryo',4,11,'right');
   MapView.lockMovement(false);
 }
 

@@ -144,6 +144,12 @@ function interactSopaeChapter3(id, context) {
     else if (Object.hasOwn(SOPAE_ASSAULT,id) && ROSTER[id].kind === 'enemy') openSopaeTarget(mapPosOf(id),id);
     return true;
   }
+  if (id === 'gosun' || id === 'jangryo') {
+    if ((scene.phase === 'wall' || scene.phase === 'report') && MapView.npcPos(id)) {
+      toast(scene.phase === 'wall' ? '서쪽 성벽에서 장료군의 동향을 확인하자.' : '유비에게 원군 소식을 보고하자.');
+    }
+    return true;
+  }
   if (id === 'jangbi') {
     offerBarracksTraining('나랑 같이 몸 좀 풀어볼텐가?', '장비');
     return true;
@@ -189,15 +195,7 @@ function sopaeYubiStory() {
       ['유비','운장, 준비는 마쳤느냐?'],
       ['관우','예, 형님. 군사들의 준비가 끝났습니다.'],
       ['유비','운장, 원군이 도착할 때까지 군사를 지켜야 한다. 함부로 성 밖으로 나가지 마라.'],
-      ['고순','조조와 손을 잡고 우리 주공을 치려 하셨으니, 군령을 받은 이상 물러설 수 없소.'],
-      ['고순','전군, 공격을 준비하라!'],
-      ['전령','관장군! 서쪽 성벽에 장료군이 나타났습니다!'],
-    ],()=>sopaePanFronts([[19,20],[5,10]],()=>{
-      scene.phase = 'wall';
-      if (!GameState.recruited.includes('jangryo')) MapView.addNpc('jangryo',{x:4,y:11,fixed:true,personOnly:true});
-      MapView.lockMovement(false);
-      updateHUD();
-    }));
+    ],showSopaeVanguard);
   }
   if (scene.phase === 'report') sopaeTalk([
     ['정찰병','주공! 하후돈 장군의 구원군이 고순에게 패했습니다!'],
@@ -209,6 +207,39 @@ function sopaeYubiStory() {
     ['장비','둘째 형님, 동쪽은 내가 맡겠소.'],
   ],startSopaeBattle);
   if (scene.phase === 'complete') sopaeTalk([['내레이션','SCENE 1 완료. 다음 장면은 황제가 있는 도시, 허도입니다.']]);
+}
+
+function placeSopaeVanguard(id,x,y,dir) {
+  if (GameState.recruited.includes(id)) return;
+  MapView.addNpc(id,{x,y,dir,fixed:true,personOnly:true,sceneArmy:true,label:`${ROSTER[id].name}군`});
+}
+
+async function showSopaeVanguard() {
+  sopaeCutscene = true;
+  MapView.lockMovement(true);
+  placeSopaeVanguard('gosun',19,24,'up');
+  await bogyangPan(19,20);
+  await sopaeScriptWalk('gosun',[[19,20]]);
+  sopaeTalk([
+    ['고순','조조와 손을 잡고 우리 주공을 치려 하셨으니, 군령을 받은 이상 물러설 수 없소.'],
+    ['고순','전군, 공격을 준비하라!'],
+  ],async ()=>{
+    sopaeCutscene = true;
+    MapView.lockMovement(true);
+    placeSopaeVanguard('jangryo',2,11,'right');
+    await bogyangPan(4,11);
+    await sopaeScriptWalk('jangryo',[[4,11]]);
+    sopaeTalk([['전령','관장군! 서쪽 성벽에 장료군이 나타났습니다!']],async ()=>{
+      sopaeCutscene = true;
+      MapView.lockMovement(true);
+      await bogyangPan(MapView.playerPos.x,MapView.playerPos.y);
+      sopaeScene().phase = 'wall';
+      MapView.clearCameraFocus();
+      sopaeCutscene = false;
+      MapView.lockMovement(false);
+      updateHUD();
+    });
+  });
 }
 
 function sopaeScriptWalk(id,waypoints,follow=false) {

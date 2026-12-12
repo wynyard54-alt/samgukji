@@ -100,6 +100,12 @@ async function run() {
     await page.evaluate(() => interactNPC('yubi'));
     await page.getByRole('button', {name:'방어 준비를 보고한다',exact:true}).click();
     await advanceDialogue();
+    await page.waitForFunction(() => Dialogue.isActive());
+    assert.deepEqual(await page.evaluate(() => MapView.npcPos('gosun')),{x:19,y:20});
+    await advanceDialogue();
+    await page.waitForFunction(() => Dialogue.isActive());
+    assert.deepEqual(await page.evaluate(() => MapView.npcPos('jangryo')),{x:4,y:11});
+    await advanceDialogue();
     await page.waitForFunction(() => sopaeScene().phase === 'wall' && !sopaeCutscene);
     assert.equal(await page.locator('#minimap-title').textContent(),'목표 · 서쪽 성벽');
     assert(await page.evaluate(() => {
