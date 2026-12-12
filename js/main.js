@@ -5658,6 +5658,23 @@ function updateArmyRiceHint() {
   hintEl.textContent = `병사 ${troop.toLocaleString()}명 기준 약 ${months}개월분 (월 ${monthlyRiceUpkeep(troop).toLocaleString()}가마 소비)`;
 }
 
+function openArmyCommanderPicker(onConfirm, {slots,excludeIds,initialTroops,onBack}) {
+  const candidates = availableOfficerIds().filter(id=>
+    id !== GameState.mainHero && ROSTER[id]?.stats && !isScholarType(ROSTER[id]) &&
+    armyMaxTroop(GameState.officerData(id)) >= ARMY_MIN_TROOP &&
+    !excludeIds.includes(id) && !['dead','departed','fled'].includes(GameState.npcStatus[id]),
+  );
+  const reopen = () => openArmyCommanderPicker(onConfirm,{slots,excludeIds,initialTroops,onBack});
+  const options = candidates.map(id=>({
+    label:ROSTER[id].name,
+    cb:()=>openArmyBox(onConfirm,{
+      commanderId:id,field:id,slots,excludeIds,initialTroops,onCancel:reopen,
+    }),
+  }));
+  options.push({label:'뒤로',cb:onBack});
+  showChoice(candidates.length ? '군세장을 선택하세요.' : '편성 가능한 군세장이 없습니다.',options);
+}
+
 // opts: { commanderId(기본 관우), field('army' 기본 | 'allyArmy'), excludeIds(다른 군세에
 // 이미 배정되어 중복 선택할 수 없는 인물), desc(안내 문구) } - 회남 벌판처럼 관우군과
 // 유비군을 각각 편성해야 하는 장면에서는 이 창을 커맨더/대상 필드만 바꿔 두 번 연다.
@@ -5759,7 +5776,9 @@ function openArmyBox(onConfirm, opts) {
   document.getElementById('army-formation-body').scrollTop = 0;
 
   document.getElementById('army-close').onclick = () => {
-    if (!opts.preview) box.classList.add('hidden');
+    if (opts.preview) return;
+    box.classList.add('hidden');
+    opts.onCancel?.();
   };
 
   document.getElementById('army-confirm').onclick = () => {

@@ -119,12 +119,9 @@ function sopaeMuster() {
     options.push({label:'관우군 편성',cb:()=>openArmyBox(sopaeMuster,{excludeIds:excluded,
       initialTroops:4000})});
   } else {
-    for (const id of GameState.recruited) {
-      if (!ROSTER[id] || isScholarType(ROSTER[id]) || excluded.includes(id)) continue;
-      options.push({label:`${ROSTER[id].name}군 편성`,cb:()=>openArmyBox(sopaeMuster,{
-        commanderId:id,field:id,slots:scene.support,excludeIds:excluded,initialTroops:3000,
-      })});
-    }
+    options.push({label:'다른군세 편성',cb:()=>openArmyCommanderPicker(sopaeMuster,{
+      slots:scene.support,excludeIds:excluded,initialTroops:3000,onBack:sopaeMuster,
+    })});
     for (const army of playerArmies()) {
       options.push({label:`${ROSTER[army.commanderId].name}군 해산`,cb:()=>{
         if (army === GameState.army) dissolveArmy('army');

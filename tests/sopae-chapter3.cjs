@@ -78,9 +78,18 @@ async function run() {
     await page.getByRole('button', { name: '관우군 편성', exact: true }).click();
     await page.getByRole('button',{name:/궁병.*보유 활/}).click();
     await page.locator('#army-confirm').click();
-    await page.getByRole('button',{name:'미방군 편성',exact:true}).click();
+    const otherArmy = page.getByRole('button',{name:'다른군세 편성',exact:true});
+    const mibang = page.getByRole('button',{name:'미방',exact:true});
+    await otherArmy.click();
+    await mibang.click();
+    assert.equal(await page.locator('#army-title').textContent(),'미방군 편성');
+    await page.locator('#army-close').click();
+    await mibang.click();
     await page.getByRole('button',{name:/기병.*보유 군마/}).click();
     await page.locator('#army-confirm').click();
+    await otherArmy.click();
+    assert.equal(await page.locator('#choice-text').textContent(),'편성 가능한 군세장이 없습니다.');
+    await page.getByRole('button',{name:'뒤로',exact:true}).click();
     await page.locator('#choice-buttons').getByRole('button', { name: '닫기', exact: true }).click();
     const marchCost = await page.evaluate(() => {
       const before = GameState.ap;
