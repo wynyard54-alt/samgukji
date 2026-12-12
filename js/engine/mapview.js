@@ -572,6 +572,22 @@ const MapView = (function () {
         const tx = mover.x + dx, ty = mover.y + dy;
         if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) continue;
         if (!inAttackRange(mover, { x: tx, y: ty }, range)) continue;
+        const facility = isSopaeSiege() && facilityAt(tx,ty);
+        if (facility) {
+          const id = activeCommanderId;
+          const npc = npcAt(tx,ty);
+          if (!id || (!sopaeCanAttackFacility(id,{x:tx,y:ty}) &&
+              !(npc && !isPlayerSide(npc.id) && sopaeEngagement(id,npc.id)))) continue;
+          const index = facility.cells.findIndex(([x,y])=>x===tx && y===ty);
+          const {width,height} = map.facilityArtSize;
+          const outline = facilityCellOutline(facility,index,facility.hitOutline)
+            .map(([x,y])=>[worldX(x*map.width/width),worldY(y*map.height/height)]);
+          ctx.beginPath();
+          traceFacilityOutline(ctx,outline);
+          ctx.fill();
+          ctx.stroke();
+          continue;
+        }
         ctx.fillRect(worldX(tx), worldY(ty), TILE, TILE);
         ctx.strokeRect(worldX(tx) + 1, worldY(ty) + 1, TILE - 2, TILE - 2);
       }
@@ -604,8 +620,8 @@ const MapView = (function () {
     setTimeout(close,520);
   }
 
-  function facilityCellOutline(facility,index) {
-    const [a,b,c,d] = facility.outline;
+  function facilityCellOutline(facility,index,outline = facility.outline) {
+    const [a,b,c,d] = outline;
     const point = (from,to,t) => from.map((v,i)=>v+(to[i]-v)*t);
     const start = index/facility.cells.length, end = (index+1)/facility.cells.length;
     return [point(a,b,start),point(a,b,end),point(d,c,end),point(d,c,start)];
@@ -617,18 +633,53 @@ const MapView = (function () {
     for (const facility of map.facilities) {
       for (const [index,[x,y]] of facility.cells.entries()) {
         if (!facilityPresent(facility,x,y)) continue;
-        const corners = facilityCellOutline(facility,index);
-        // Atlas segments are convex and carry the same clockwise winding.
-        if (corners.every(([ax,ay],i)=>{
+        const corners = facilityCellOutline(facility,index,facility.hitOutline);
+        const crossProducts = corners.map(([ax,ay],i)=>{
           const [bx,by] = corners[(i+1)%corners.length];
-          return (bx-ax)*(py-ay)-(by-ay)*(px-ax) >= 0;
-        }) || corners.every(([ax,ay],i)=>{
-          const [bx,by] = corners[(i+1)%corners.length];
-          return (bx-ax)*(py-ay)-(by-ay)*(px-ax) <= 0;
-        })) return {x,y};
+          return (bx-ax)*(py-ay)-(by-ay)*(px-ax);
+        });
+        if (crossProducts.every(value=>value>=0) || crossProducts.every(value=>value<=0)) return {x,y};
       }
     }
     return null;
+  }
+
+  function traceFacilityOutline(paint,outline) {
+    paint.moveTo(...outline[0]);
+    for (const point of outline.slice(1)) paint.lineTo(...point);
+    paint.closePath();
+  }
+
+  function paintGateOpening(paint,outline,ground,broken) {
+    const [a,b,c,d] = outline;
+    const bottom = Math.max(c[1],d[1]);
+    const top = Math.min(a[1],b[1]);
+    const left = Math.min(a[0],d[0]), right = Math.max(b[0],c[0]);
+    paint.save();
+    paint.beginPath();
+    traceFacilityOutline(paint,outline);
+    paint.clip();
+    if (FieldAssets.ready(ground)) paint.drawImage(ground,0,0,paint.canvas.width,paint.canvas.height);
+    const shadow = paint.createLinearGradient(0,top,0,bottom);
+    shadow.addColorStop(0,'#18120e');
+    shadow.addColorStop(.58,'#2b1d13c0');
+    shadow.addColorStop(1,'#2d21162f');
+    paint.fillStyle = shadow;
+    paint.fillRect(left,top,right-left,bottom-top);
+    if (broken) {
+      paint.fillStyle = '#634425';
+      paint.strokeStyle = '#352518';
+      paint.lineWidth = 1;
+      paint.beginPath();
+      paint.moveTo(left+2,bottom-2);
+      paint.lineTo(right-2,bottom-11);
+      paint.lineTo(right-1,bottom-7);
+      paint.lineTo(left+5,bottom);
+      paint.closePath();
+      paint.fill();
+      paint.stroke();
+    }
+    paint.restore();
   }
 
   let facilityLayer = null;
@@ -637,43 +688,65 @@ const MapView = (function () {
     const art = FieldAssets.get(map.facilityArtKey);
     if (!FieldAssets.ready(art)) return;
     const {width,height} = map.facilityArtSize;
-    const visible = map.facilities.map(facility=>facility.cells.map(([x,y])=>
-      facilityPresent(facility,x,y) &&
-      !(sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y)));
-    const key = visible.flat().map(shown=>shown ? '1' : '0').join('');
+    const states = map.facilities.map(facility=>facility.cells.map(([x,y])=>{
+      if (sopaeFacilityHp(facility,x,y) <= 0) return 'broken';
+      if (!facilityPresent(facility,x,y) ||
+          (sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y)) return 'open';
+      return 'closed';
+    }));
+    const key = states.flat().map(state=>state[0]).join('');
     if (facilityLayer?.map !== map || facilityLayer.key !== key) {
       const layer = document.createElement('canvas');
       layer.width = width;
       layer.height = height;
       const paint = layer.getContext('2d');
+      paint.save();
       paint.beginPath();
       map.facilities.forEach((facility,index)=>{
         facility.cells.forEach((_,cell)=>{
-          if (!visible[index][cell]) return;
-          facilityCellOutline(facility,cell).forEach(([x,y],corner)=>{
-            if (corner === 0) paint.moveTo(x,y);
-            else paint.lineTo(x,y);
-          });
-          paint.closePath();
+          if (facility.kind === 'gate' || states[index][cell] === 'closed') {
+            traceFacilityOutline(paint,facilityCellOutline(facility,cell));
+          }
         });
       });
       paint.clip();
       paint.drawImage(art,0,0,width,height);
+      paint.restore();
+
+      const ground = FieldAssets.get(map.backgroundKey);
+      map.facilities.forEach((facility,index)=>{
+        facility.cells.forEach((_,cell)=>{
+          const state = states[index][cell];
+          const outline = facilityCellOutline(facility,cell,facility.hitOutline);
+          if (facility.kind === 'gate' && state !== 'closed') {
+            paintGateOpening(paint,outline,ground,state === 'broken');
+          }
+          if (state === 'closed') {
+            paint.strokeStyle = facility.kind === 'gate' ? '#ffe2a2a0' : '#ffedbe7d';
+            paint.lineWidth = facility.kind === 'gate' ? 1.4 : 1;
+            paint.beginPath();
+            traceFacilityOutline(paint,outline);
+            paint.stroke();
+          }
+        });
+      });
       facilityLayer = {map,key,layer};
     }
     ctx.drawImage(facilityLayer.layer,worldX(0),worldY(0),map.width*TILE,map.height*TILE);
   }
 
   function wallActorPosition(actor, footY) {
-    const facility = facilityAt(actor.tileX ?? actor.x, actor.tileY ?? actor.y);
-    if (!facility?.stand) return actor;
-    const [x,y] = facility.stand;
-    const {width, height} = map.facilityArtSize;
-    return {
-      ...actor,
-      tileX:actor.tileX ?? actor.x, tileY:actor.tileY ?? actor.y,
-      x:x * map.width / width - .5, y:y * map.height / height - footY,
-    };
+    const tileX = actor.tileX ?? actor.x, tileY = actor.tileY ?? actor.y;
+    const activeFacility = facilityAt(tileX,tileY);
+    const damagedFacility = !activeFacility && map.facilities && sopaeFacilityAt(tileX,tileY);
+    const facility = activeFacility || (damagedFacility?.kind === 'gate' ? damagedFacility : null);
+    if (!facility?.hitOutline) return actor;
+    const index = facility.cells.findIndex(([x,y])=>x===tileX && y===tileY);
+    const [a,b,c,d] = facilityCellOutline(facility,index,facility.hitOutline);
+    const x = (a[0]+b[0]+c[0]+d[0])/4;
+    const y = facility.kind === 'gate' ? (c[1]+d[1])/2 - 3 : (a[1]+b[1]+c[1]+d[1])/4;
+    const {width,height} = map.facilityArtSize;
+    return {...actor,tileX,tileY,x:x*map.width/width-.5,y:y*map.height/height-footY};
   }
 
   function drawFieldProp(prop) {
@@ -2373,7 +2446,7 @@ const MapView = (function () {
         onInteract?.(GameState.mainHero,{selfClick:true});
         return;
       }
-      const facility = tappedSopaeFacility(wx,wy) || (facilityAt(x,y) ? {x,y} : null);
+      const facility = tappedSopaeFacility(wx,wy);
       if (facility) openSopaeTarget(facility,npcAt(facility.x,facility.y)?.id);
       return;
     }

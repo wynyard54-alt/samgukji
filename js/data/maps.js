@@ -1186,20 +1186,24 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
   const tiles = town.tiles.map(row => row.slice());
   const facilities = [];
   const pointBetween = (a, b, part) => a.map((value, i) => value + (b[i] - value) * part);
-  const add = (id, kind, cells, outline, stand) => {
-    facilities.push({id, kind, cells, outline, stand});
+  const add = (id, kind, cells, outline, hitOutline) => {
+    facilities.push({id, kind, cells, outline, hitOutline});
   };
   const addRun = (name, cells, outer, inner, deckPosition) => {
     cells.forEach(([x,y], index) => {
       const start = index / cells.length;
       const end = (index + 1) / cells.length;
-      const middle = (start + end) / 2;
       const outline = [
         pointBetween(...outer, start), pointBetween(...outer, end),
         pointBetween(...inner, end), pointBetween(...inner, start),
       ];
-      const stand = pointBetween(pointBetween(...outer,middle), pointBetween(...inner,middle),deckPosition);
-      add(`${name}-${index}`, 'wall', [[x,y]], outline, stand);
+      const [a,b,c,d] = outline;
+      const near = deckPosition - .13, far = deckPosition + .13;
+      const hitOutline = [
+        pointBetween(a,d,near),pointBetween(b,c,near),
+        pointBetween(b,c,far),pointBetween(a,d,far),
+      ];
+      add(`${name}-${index}`, 'wall', [[x,y]], outline, hitOutline);
     });
   };
   const row = (y, first, last) => Array.from({length:last-first+1}, (_,i)=>[first+i,y]);
@@ -1215,8 +1219,10 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
   addRun('east',column(34),[[1296,226],[1352,642]],[[1210,226],[1254,642]],.57);
   addRun('southwest',row(17,5,17),[[151,734],[636,734]],[[151,610],[666,610]],.80);
   addRun('southeast',row(17,22,34),[[857,734],[1352,734]],[[832,610],[1352,610]],.80);
-  add('north-gate','gate',row(4,8,9),[[285,114],[374,114],[374,232],[285,232]]);
-  add('south-gate','gate',row(17,18,21),[[636,576],[857,576],[857,734],[636,734]]);
+  add('north-gate','gate',row(4,8,9),[[285,114],[374,114],[374,232],[285,232]],
+    [[303,179],[350,179],[350,223],[303,223]]);
+  add('south-gate','gate',row(17,18,21),[[636,576],[857,576],[857,734],[636,734]],
+    [[709,649],[788,649],[790,700],[707,700]]);
 
   MAPS.sopae_chapter3 = {
     ...town, sceneGates:{}, armyApMovement:true, playerStart:{x:19,y:15},
