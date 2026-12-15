@@ -63,7 +63,7 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 }
 
 /* 타이틀 */
-#screen-title{ align-items:center; justify-content:center; background:
+#screen-title{ position:relative; align-items:center; justify-content:center; background:
   radial-gradient(ellipse at 50% 20%, rgba(255,255,255,0.08), transparent 60%), var(--paper); }
 .title-wrap{ text-align:center; width:100%; min-width:0; box-sizing:border-box; padding:20px; }
 .title-wrap h1{ font-size:48px; letter-spacing:.03em; margin-bottom:28px; }
@@ -167,7 +167,6 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
   display:block; image-rendering:pixelated;
   width:100%; height:100%; touch-action:none;
 }
-#map-hint{ font-size:11.5px; color:var(--ink-soft); margin-top:8px; text-align:center; }
 
 /* 컷신 일러스트 - 특정 대사 구간 동안 지도 위를 덮어 그 장면의 삽화를 보여준다 */
 #scene-illustration{ position:absolute; inset:0; z-index:2; background:#0d0b09; opacity:1; transition:opacity .5s ease; }
@@ -873,14 +872,10 @@ button.bag-slot{ color:#f4e7cc; font-family:inherit; cursor:pointer; min-width:0
 }
 body:has(#dialogue-box:not(.hidden), #choice-box:not(.hidden)) #btn-habi-council { display:none; }
 
-/* 지금 불러온 파일이 실제로 몇 번째 배포본인지 눈으로 바로 확인하는 배지 -
-   버그가 안 고쳐진 게 코드 문제인지, 그냥 캐시/인앱 브라우저가 옛날
-   파일을 계속 물고 있는 건지를 추측 대신 확인하려고 둔다. 다른 UI를
-   가리거나 클릭을 막지 않도록 아주 작고 옅게, 화면 구석에만 둔다. */
 #build-version{
-  position:fixed; right:12px; bottom:2px; z-index:999;
-  font-size:9px; color:rgba(0,0,0,0.35); pointer-events:none;
-  font-family:"Noto Sans KR",sans-serif;
+  position:absolute; right:12px; bottom:8px;
+  font-size:10px; color:#fff; text-shadow:0 1px 3px #000;
+  pointer-events:none;
 }
 
 /* ===== Duel VFX layer (GPT visual vertical slice / BASE 3b3524f) ===== */
@@ -1166,7 +1161,6 @@ body:has(#dialogue-box:not(.hidden), #choice-box:not(.hidden)) #btn-habi-council
 
 /* Tak Market Vertical Slice v1 — 큰 월드맵을 카메라로 보는 탐험 화면 */
 #game-canvas{ background:#8fa374; }
-#map-hint{max-width:800px;padding:0 12px;}
 
 /* ===== Field Art Pack v1 ===== */
 #screen-explore{background:#c7b896;}
