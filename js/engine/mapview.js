@@ -102,16 +102,6 @@ const MapView = (function () {
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function worldX(tx) { return tx * TILE - camera.x; }
   function worldY(ty) { return ty * TILE - camera.y; }
-
-  // 화면이 세로로 길고 좁을 때(모바일을 세로로 들고 있을 때)는 CSS에서 body 전체를
-  // 90도 회전시켜 처음부터 가로 게임 화면처럼 보여준다 (css/style.css의 회전 규칙 참고).
-  // 그 상태에서는 실제로 화면에 보이는 가로/세로 폭이 물리적 세로/가로 길이와 서로
-  // 맞바뀌므로, 캔버스 크기도 window.innerWidth/innerHeight를 바꿔 넣어 계산해야 한다.
-  // vw/vh 같은 CSS 뷰포트 단위는 회전 트랜스폼 아래에서 실기기 브라우저마다 다르게
-  // 계산되는 경우가 있어(카카오톡 인앱 브라우저 등), 여기서는 JS로 직접 픽셀 값을
-  // 계산해 #explore-viewport에 그대로 적용한다 - 여백을 최소화해 화면을 최대한 채운다.
-  const MAX_DESKTOP_VIEW_W = 1400; // 데스크톱에서 창이 아주 커도 지나치게 확대되지 않도록 두는 상한
-
   // css/style.css의 회전 규칙(@media (orientation:portrait) and (max-width:1024px))과
   // 정확히 같은 조건이어야 한다 - 실제로 body가 90도 돌아가 있는 상태를 판단하는 데
   // 쓰인다.
@@ -120,76 +110,25 @@ const MapView = (function () {
       window.innerWidth < window.innerHeight && window.innerWidth <= 1024;
   }
 
-  function computeCameraSize(map) {
-    const baseW = (map.camera && map.camera.viewportW) || Math.min(DEFAULT_VIEW_W, map.width * TILE);
-    const baseH = (map.camera && map.camera.viewportH) || Math.min(DEFAULT_VIEW_H, map.height * TILE);
-    const isRotated = isRotatedPresentation();
-    if (isRotated) {
-      // 회전된 상태의 가용 가로폭은 물리적 세로 길이, 가용 세로폭은 물리적 가로
-      // 길이에서 안내문구 한 줄 정도의 최소 공간만 뺀 값이다. 타일 카메라는
-      // 정해진 그림이 아니라 격자를 그대로 보여주는 창이라 가로세로 비율을
-      // 지킬 필요가 없다(격자를 더 보여주거나 덜 보여줄 뿐 찌그러지지 않는다).
-      // 예전에는 baseW/baseH 비율을 억지로 지키려고 letterbox(빈 여백)를
-      // 남겼는데, 그게 세로 모바일(특히 웹뷰로 감싼 APK)에서 화면 위아래에
-      // 큰 여백이 남는 원인이었다 - 비율 맞추기를 포기하고 가로/세로 각각
-      // 꽉 채운다.
-      // body에 준 안전영역 패딩(css/style.css의 회전 규칙 참고 - 안드로이드
-      // 내비게이션 바 위에 버튼이 겹쳐 눌리지 않도록 둔 여백)만큼도 실제
-      // 가용 공간에서 빼야 화면 밖으로 밀려나거나 다시 겹치지 않는다.
-      const bodyStyle = getComputedStyle(document.body);
-      const padX = (parseFloat(bodyStyle.paddingLeft) || 0) + (parseFloat(bodyStyle.paddingRight) || 0);
-      const padY = (parseFloat(bodyStyle.paddingTop) || 0) + (parseFloat(bodyStyle.paddingBottom) || 0);
-      const availW = window.innerHeight * 0.995 - padX;
-      const availH = Math.max(200, window.innerWidth - 30 - padY);
-      const w = Math.min(baseW * 1.6, availW);
-      const h = Math.min(baseH * 1.6, availH);
-      return { w: Math.round(w), h: Math.round(h) };
-    }
-    // 데스크톱/일반 가로화면: 지도 설계 비율(letterbox)을 유지한 채 창 크기에
-    // 맞춘다 - 예전에는 항상 baseW(보통 800)로 고정되어 큰 창에서 여백이
-    // 크게 남았다.
-    const ratio = baseW / baseH;
-    const availW = window.innerWidth * 0.98;
-    const availH = Math.max(200, window.innerHeight - 40);
-    let w = Math.min(MAX_DESKTOP_VIEW_W, availW);
-    let h = w / ratio;
-    if (h > availH) { h = availH; w = h * ratio; }
-    return { w: Math.round(w), h: Math.round(h) };
-  }
+  const COMPACT_HUD_THRESHOLD = 700;
 
-  const COMPACT_HUD_THRESHOLD = 700; // 실제 렌더링된 지도 폭이 이보다 좁으면 HUD를 컴팩트 배치로 전환
-
-  // computeCameraSize의 결과를 캔버스 내부 해상도와 #explore-viewport의 실제 표시
-  // 크기 양쪽에 그대로 반영한다 - CSS min()/vw/vh 계산에 기대지 않고 항상 일치시킨다.
-  // 컴팩트 HUD 여부도 (창 너비가 아니라) 실제로 계산된 지도 폭을 기준으로 판단한다 -
-  // 창은 넓어도 세로 공간이 부족해 지도가 좁게 그려지는 경우(가로로 든 폰 등)가 있어서다.
   function applyCameraSize() {
     if (!map) return;
-    const size = computeCameraSize(map);
-    camera.w = size.w;
-    camera.h = size.h;
+    const rotated = isRotatedPresentation();
+    const bodyStyle = getComputedStyle(document.body);
+    const padX = parseFloat(bodyStyle.paddingLeft) + parseFloat(bodyStyle.paddingRight);
+    const padY = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+    const width = Math.max(1, (rotated ? window.innerHeight : window.innerWidth) - padX);
+    const height = Math.max(1, (rotated ? window.innerWidth : window.innerHeight) - padY);
+
+    // 작은 지도는 화면 밖 지형을 그리는 대신 동일한 배율로 확대한다.
+    const scale = Math.max(1, width / (map.width * TILE), height / (map.height * TILE));
+    camera.w = Math.max(1, Math.round(width / scale));
+    camera.h = Math.max(1, Math.round(height / scale));
     canvas.width = camera.w;
     canvas.height = camera.h;
-    // CSS의 #game-canvas{width:100%;height:auto}가 내부 해상도(camera.w/h)
-    // 비율로 알아서 표시 크기를 맞춰주는 데 기대는 대신, 여기서 직접
-    // 픽셀로 못박는다 - handleCanvasTap이 canvas.getBoundingClientRect()로
-    // 되돌려 계산하는 sx/sy 배율이 이 표시 크기에 그대로 의존하므로, 자동
-    // 계산이 어긋나는 환경(카카오톡 인앱 브라우저 등)에서는 클릭이 전부
-    // 엉뚱한 칸으로 판정될 수 있다.
-    canvas.style.width = camera.w + 'px';
-    canvas.style.height = camera.h + 'px';
     if (viewportEl) {
-      viewportEl.style.width = camera.w + 'px';
-      // 높이는 CSS의 #game-canvas{height:auto}가 캔버스 width/height 속성
-      // 비율로부터 알아서 계산해주는 데 맡겨왔는데, 그 계산을 신뢰할 수
-      // 없는 웹뷰(카카오톡 인앱 브라우저 등)에서는 여기서 구한 camera.w/h
-      // 비율과 실제 화면에 그려지는 높이가 어긋날 수 있다 - 그러면 클릭
-      // 핸들러가 canvas.getBoundingClientRect()로 되돌려 계산하는 sx/sy
-      // 배율 전체가 틀어져, 화면에 보이는 범위 하이라이트와 달리 클릭이
-      // 전부 엉뚱한 칸으로 판정될 수 있다. width처럼 height도 직접 픽셀로
-      // 못박아 그 계산 자체를 없앤다.
-      viewportEl.style.height = camera.h + 'px';
-      viewportEl.classList.toggle('compact', camera.w < COMPACT_HUD_THRESHOLD);
+      viewportEl.classList.toggle('compact', width < COMPACT_HUD_THRESHOLD);
       // 회전 프리젠테이션(세로로 든 모바일)은 계산된 지도 폭 자체는 넓게 잡힐 때가
       // 많아 .compact(폭 기준)가 안 걸리지만, 실기기 화면은 작으므로 인물 스텟
       // 패널만이라도 항상 작게 줄인다 - 다른 컴팩트 레이아웃(하단 메뉴/터치패드

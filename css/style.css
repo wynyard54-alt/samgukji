@@ -44,13 +44,6 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
     padding-bottom: env(safe-area-inset-left, 0px);
   }
   .screen{ width:100%; height:100%; }
-  /* 실제 표시 크기는 mapview.js가 window.innerWidth/innerHeight를 직접 읽어
-     #explore-viewport에 인라인 스타일로 적용한다 (vw/vh는 회전 트랜스폼 아래에서
-     실기기 브라우저마다 다르게 계산되는 경우가 있어 신뢰하지 않는다).
-     여기서는 여백만 최소화해 화면을 최대한 채운다. */
-  #explore-viewport{ margin:2px auto 0; }
-  #map-hint{ margin-top:2px; }
-
   /* 세력설명 화면 카드가 늘어나면(챕터2는 7개) 세로로 든 모바일의 빠듯한
      세로 예산(물리적 화면 가로폭 정도) 안에서 맨 아래 "다음" 버튼까지
      스크롤 없이 한 화면에 들어오지 않는 경우가 있었다. 열을 더 촘촘히
@@ -166,15 +159,13 @@ h1,h2{ font-family:"Song Myung",serif; margin:0 0 8px; }
 .ready-badge.chapter-open{ background:var(--accent); font-weight:700; }
 
 /* 탐험 화면 — 오버레이 HUD 레이아웃 */
-#screen-explore{ flex-direction:column; align-items:center; background:var(--paper-deep); }
+#screen-explore{ width:100%; height:100%; }
 #explore-viewport{
-  position:relative; width:min(800px,96vw); margin:14px auto 0;
-  border-radius:8px; overflow:hidden;
-  box-shadow:0 10px 28px rgba(54,44,31,.22);
+  position:relative; width:100%; height:100%; overflow:hidden;
 }
 #game-canvas{
   display:block; image-rendering:pixelated;
-  width:100%; height:auto; touch-action:none;
+  width:100%; height:100%; touch-action:none;
 }
 #map-hint{ font-size:11.5px; color:var(--ink-soft); margin-top:8px; text-align:center; }
 
@@ -1181,14 +1172,7 @@ body:has(#dialogue-box:not(.hidden), #choice-box:not(.hidden)) #btn-habi-council
 #screen-explore{background:#c7b896;}
 #game-canvas{ background:#87956f; }
 
-/* ===== 오버레이 HUD 레이아웃 반응형 조정 =====
-   창 너비가 아니라 mapview.js가 실제로 계산한 지도 폭(#explore-viewport의 실제
-   렌더링 크기)을 기준으로 컴팩트 배치 여부를 정한다 - 창은 넓어도 세로 공간이
-   부족해 지도가 좁게 그려지는 경우(가로로 든 폰 등)가 있어, 창 너비만 보는 media
-   query로는 그런 경우를 놓쳐 컴팩트 배치를 안 하고 겹쳐버리는 문제가 있었다. */
-/* 캔버스 세로폭이 크게 줄어들어 데스크톱 패널을 다 얹으면 겹침 →
-   보조 패널(미니맵/임무 트래커)은 숨기고 필수 요소만 배치하되, 글자는 손에
-   들고 보기 충분한 크기를 유지한다 (너무 작게 줄이면 안 보인다는 피드백 반영). */
+/* 컴팩트 HUD는 회전을 반영한 게임 화면 너비를 기준으로 적용한다. */
 #explore-viewport.compact #hud-top{
   padding:5px 8px; gap:6px; font-size:10.5px;
   flex-wrap:nowrap;

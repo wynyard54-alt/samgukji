@@ -4427,7 +4427,16 @@ BattleEvents.on('battleEnd', (payload) => {
 
 // ---------------- 부팅 ----------------
 // 인트로(타이틀) -> 챕터 고르기 -> 당시 세력 설명 -> 장수 고르기 순서로 진행한다.
-document.getElementById('btn-start').onclick = () => showScreen('screen-chapter');
+function enterFullscreen() {
+  if (!document.fullscreenElement && document.fullscreenEnabled) {
+    return document.documentElement.requestFullscreen().catch(() => {});
+  }
+}
+
+document.getElementById('btn-start').onclick = () => {
+  enterFullscreen();
+  showScreen('screen-chapter');
+};
 document.getElementById('btn-chapter-back').onclick = () => {
   showScreen('screen-title');
   document.getElementById('btn-start').focus();
@@ -6401,7 +6410,23 @@ document.getElementById('settings-save').onclick = () => { closeSettingsMenu(); 
 document.getElementById('settings-gotitle').onclick = () => { closeSettingsMenu(); confirmGoTitle(); };
 document.getElementById('settings-quit').onclick = () => { closeSettingsMenu(); confirmQuit(); };
 
-document.getElementById('btn-continue').onclick = () => openSaveBox();
+document.getElementById('btn-continue').onclick = () => {
+  enterFullscreen();
+  openSaveBox();
+};
+
+const fullscreenButton = document.getElementById('settings-fullscreen');
+fullscreenButton.hidden = !document.fullscreenEnabled;
+fullscreenButton.onclick = () => {
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  } else {
+    enterFullscreen();
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  fullscreenButton.textContent = document.fullscreenElement ? '전체화면 해제' : '전체화면';
+});
 document.getElementById('btn-catalog').onclick = () => {
   for (const save of loadSaveSlots()) {
     if (!save?.gameState) continue;
