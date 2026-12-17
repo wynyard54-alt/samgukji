@@ -26,9 +26,9 @@ const SopaeView = (() => {
     canvas.addEventListener('webglcontextlost',onLoss,{once:true});
     const scene = new T.Scene();
     scene.background = new T.Color(0xffe4bb);
-    scene.fog = new T.FogExp2(0xf7d4a6,.012);
+    scene.fog = new T.FogExp2(0xffe2bd,.016);
     const camera = new T.PerspectiveCamera(40,1,.2,105);
-    const sunlight = new T.DirectionalLight(0xffe2b2,2.02);
+    const sunlight = new T.DirectionalLight(0xffe8c2,2.24);
     sunlight.position.set(2,30,24);
     sunlight.target.position.set(20,0,13);
     sunlight.castShadow = true;
@@ -36,7 +36,7 @@ const SopaeView = (() => {
     Object.assign(sunlight.shadow.camera,{left:-26,right:26,top:23,bottom:-23,near:1,far:76});
     sunlight.shadow.bias = -.0004;
     sunlight.shadow.normalBias = .024;
-    scene.add(sunlight,sunlight.target,new T.HemisphereLight(0xfff2d7,0xa38781,1.48));
+    scene.add(sunlight,sunlight.target,new T.HemisphereLight(0xe3eeff,0x947574,1.39));
 
     // 고정 장식은 형태별로 묶어서 그린다. 파괴되는 성곽만 별도로 갱신한다.
     // 단색 면에 원화처럼 밝은 윗모서리와 짙은 접합부를 넣는다.
@@ -195,7 +195,23 @@ const SopaeView = (() => {
     }
 
     const timber=0x794322, gold=0xe0a64e, tile=0x292e36;
+    // 등불은 깊이 검사를 받는 작은 빛 번짐으로 처리해 벽 너머에 비치지 않게 한다.
+    const glow=document.createElement('canvas');
+    glow.width=glow.height=64;
+    const light=glow.getContext('2d');
+    const halo=light.createRadialGradient(32,32,0,32,32,32);
+    halo.addColorStop(0,'#ffcc70ef');
+    halo.addColorStop(.22,'#ff833f85');
+    halo.addColorStop(.55,'#ff72241d');
+    halo.addColorStop(1,'#ff600000');
+    light.fillStyle=halo;
+    light.fillRect(0,0,64,64);
+    const lamp=new T.SpriteMaterial({map:new T.CanvasTexture(glow),blending:T.AdditiveBlending,depthWrite:false});
     function lantern(x,y,z) {
+      const flame=new T.Sprite(lamp);
+      flame.position.set(x,y,z+.21);
+      flame.scale.setScalar(1.22);
+      scene.add(flame);
       part('pole',x,y,z,.3,.42,.3,0xc73112);
       part('stone',x,y,z,.37,.39,.37,0xff5330);
       part('pole',x,y-.37,z,.06,.18,.06,gold);
@@ -266,8 +282,8 @@ const SopaeView = (() => {
       }
     }
     function tree(x,z,size,pink=false) {
-      if (pink) obstacle(x,z,size*.84,size*.74,size*1.2,size*.56);
       const detailed = pink || (x>0 && x<40 && z>0 && z<28);
+      if (detailed) obstacle(x,z,size*.84,size*.74,size*1.2,size*.56);
       const palette=pink?[0xff8299,0xffb6d2,0xffccdc]:[0x344e33,0x748441,0xaebd53];
       part('pole',x,size*.4,z,.12*size,size*.8,.12*size,0x55382a);
       for(let j=0;j<(detailed?68:9);j++) {
@@ -278,6 +294,7 @@ const SopaeView = (() => {
       }
     }
     function flag(x,z) {
+      obstacle(x+.49,z,.96,.05,3.64,2.04);
       part('pole',x,1.95,z,.075,3.9,.075,0x553729);
       part('cone',x,4,z,.18,.37,.18,gold);
       box(x+.44,3.63,z,1.12,.04,.05,gold);
@@ -324,7 +341,7 @@ const SopaeView = (() => {
     part('pole',22.5,.55,13.5,.7,.02,.7,0x314a4d);
     for(const side of [-1,1]) {
       flag(20+side*2.9,9.75);
-      flag(20+side*2.64,17.8);
+      flag(19.51+side*3.7,17.8);
     }
     for(let i=0;i<3;i++) {
       const x=25.8+i*1.65;
@@ -414,11 +431,11 @@ const SopaeView = (() => {
       }
       camera.aspect=w/h;
       camera.updateProjectionMatrix();
-      const distance=(battle?16:13.5)*Math.max(1,1.55/camera.aspect);
-      const pitch=(battle?52:32)*Math.PI/180;
-      const yaw=Math.sin((cx-20)*.12)*.16;
+      const distance=(battle?16:11.9)*Math.max(1,1.55/camera.aspect);
+      const pitch=(battle?52:29)*Math.PI/180;
+      const yaw=Math.sin((cx-20)*.12)*.12;
       const arm=distance*Math.cos(pitch);
-      const aim=battle ? .84 : 1.48;
+      const aim=battle ? .84 : 1.24;
       camera.position.set(cx+arm*Math.sin(yaw),aim+distance*Math.sin(pitch),cz+arm*Math.cos(yaw));
       camera.lookAt(cx,aim,cz);
       renderer.render(scene,camera);

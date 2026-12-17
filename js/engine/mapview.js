@@ -398,10 +398,14 @@ const MapView = (function () {
     const targetX = focus.x*TILE + TILE/2 - camera.w/2;
     const targetY = focus.y*TILE + TILE/2 - camera.h/2;
     if (depthView) {
-      const elapsed = frameTime - cameraTime;
+      const elapsed = Math.max(0,frameTime - cameraTime);
       cameraTime = frameTime;
       const settled = Math.hypot(targetX-camera.x,targetY-camera.y)<.15;
-      const follow = snap || settled || reducedMotion.matches || elapsed > 250 ? 1 : 1-Math.exp(-elapsed/78);
+      // 탐색 중 멈췄다 걷기 시작해도 첫 프레임에 카메라가 튀지 않게 한다.
+      const walk = !map.facilities && !cameraFocus;
+      const follow = snap || settled || reducedMotion.matches ? 1
+        : walk ? 1-Math.exp(-Math.min(elapsed,80)/108)
+        : elapsed > 250 ? 1 : 1-Math.exp(-elapsed/78);
       camera.x += (targetX-camera.x)*follow;
       camera.y += (targetY-camera.y)*follow;
       if (Math.hypot(targetX-camera.x,targetY-camera.y) > .15) scheduleEffectFrame();
@@ -822,6 +826,17 @@ const MapView = (function () {
     return {...point,scale};
   }
 
+  // 발밑의 진한 접지 그림자와 햇빛 반대편으로 퍼지는 부드러운 그림자.
+  const townShade = document.createElement('canvas');
+  townShade.width=townShade.height=80;
+  const shadeBrush=townShade.getContext('2d');
+  const fade=shadeBrush.createRadialGradient(40,40,0,40,40,40);
+  fade.addColorStop(0,'#1f1311bd');
+  fade.addColorStop(.52,'#24191675');
+  fade.addColorStop(1,'#291d1a00');
+  shadeBrush.fillStyle=fade;
+  shadeBrush.fillRect(0,0,80,80);
+
   function drawTownActor(a) {
     const actor = a.data;
     const {x,y,scale} = actorProjection(actor);
@@ -836,10 +851,14 @@ const MapView = (function () {
     if (obscured && !hero && actor.id!==controlledId) ctx.globalAlpha=.53;
     ctx.translate(x,y);
     ctx.scale(scale,scale);
-    ctx.fillStyle = 'rgba(40,24,12,.32)';
-    ctx.beginPath();
-    ctx.ellipse(0,0,16,6,0,0,2*Math.PI);
-    ctx.fill();
+    if (!obscured) {
+      ctx.save();
+      ctx.rotate(map.facilities ? -.45 : -.31);
+      ctx.globalAlpha=.54;
+      ctx.drawImage(townShade,-11,-10,53,20);
+      ctx.restore();
+      ctx.drawImage(townShade,-18,-6,36,13);
+    }
     ctx.translate(-anchorX,-anchorY);
     if (hero) {
       const overlap = actorHits.some(a=>Math.abs(a.x-x)<42*scale && Math.abs(a.y-y)<65*scale);
