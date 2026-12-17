@@ -221,7 +221,7 @@ const MapView = (function () {
     stirHomes = null;
     cameraFocus = null;
     walks = new WeakMap();
-    sortieAnimation = null;
+    gateMotions.clear();
     clearMovementInput();
     if (mapId !== id && !restoringMap) {
       GameState.clearBattleEffects();
@@ -301,6 +301,7 @@ const MapView = (function () {
       ...liveNpcs.map(n=>n.sprite?.key || ROSTER[n.id]?.sprite?.key),
       ...crowd.map(n=>`npc_${n.archetype}`),...(map.fieldProps || []).map(prop=>prop.key)];
     if (map.facilityArtKey) assets.push(map.facilityArtKey);
+    if (id==='sopae_chapter3_battle') assets.push(...['woman','child','farmer','elder','merchant','porter'].map(role=>'npc_'+role));
     if (mapId === 'sopae_pass') assets.push('sopaePassBoulder');
     if (GameState.army || map.apMovement) assets.push('npc_guard');
     for (const army of [...playerArmies(),...liveNpcs.map(n=>ROSTER[n.id])]) {
@@ -627,17 +628,47 @@ const MapView = (function () {
       facilityPresent(facility,x,y));
   }
 
-  let sortieAnimation = null;
+  // 출입 연출은 내구도와 길찾기에 영향을 주지 않는다. 연속 통과 중에는 닫힘을 늦춘다.
+  const gateMotions=new Map();
+  const townGates=()=>MAPS.sopae_chapter3_battle.facilities.filter(f=>f.kind==='gate');
+  function holdGate(gate,ms) {
+    const now=performance.now();
+    const motion=gateMotions.get(gate.id) || {until:0,last:now,progress:0};
+    motion.until=Math.max(motion.until,now+ms);
+    gateMotions.set(gate.id,motion);
+    scheduleEffectFrame();
+    return motion;
+  }
+  async function passResidents(id,walk) {
+    const gate=townGates().find(g=>g.id===id);
+    const motion=holdGate(gate,Infinity);
+    try {
+      await walk();
+    } finally {
+      motion.until=performance.now();
+      scheduleEffectFrame();
+    }
+  }
+  function advanceGates() {
+    for (const [id,m] of gateMotions) {
+      const opening=frameTime<m.until;
+      const dt=Math.max(0,frameTime-m.last);
+      m.last=frameTime;
+      m.progress=reducedMotion.matches ? Number(opening) :
+        clamp(m.progress+dt/(opening ? 310 : -470),0,1);
+      if (!opening && !m.progress) gateMotions.delete(id);
+      else scheduleEffectFrame();
+    }
+  }
+  function gateOpening(id) {
+    if (isSopaeSiege() && sopaeScene().openGates?.includes(id)) return 1;
+    const t=gateMotions.get(id)?.progress || 0;
+    return t*t*(3-2*t);
+  }
   function showSopaeGateSortie(pos) {
     if (!pos || !isSopaeSiege()) return;
-    const marker = {map:mapId,...pos};
-    sortieAnimation = marker;
-    const close = () => {
-      if (sortieAnimation !== marker) return;
-      sortieAnimation = null;
-      if (mapId === marker.map) render();
-    };
-    setTimeout(close,520);
+    const gate=sopaeFacilityAt(pos.x,pos.y);
+    if (gate?.kind==='gate') holdGate(gate,630);
   }
 
   function facilityCellOutline(facility,index,outline = facility.outline) {
@@ -710,8 +741,7 @@ const MapView = (function () {
     const {width,height} = map.facilityArtSize;
     const states = map.facilities.map(facility=>facility.cells.map(([x,y])=>{
       if (sopaeFacilityHp(facility,x,y) <= 0) return 'broken';
-      if (!facilityPresent(facility,x,y) ||
-          (sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y)) return 'open';
+      if (facility.kind==='gate') return 'open';
       return 'closed';
     }));
     const key = states.flat().map(state=>state[0]).join('');
@@ -804,9 +834,8 @@ const MapView = (function () {
     if (battle) {
       for (const facility of map.facilities) {
         for (const [x,y] of facility.cells) {
-          if (!facilityPresent(facility,x,y)) continue;
-          if (sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y) continue;
-          cells.push({x,y,gate:facility.kind === 'gate'});
+          if (sopaeFacilityHp(facility,x,y)<=0) continue;
+          cells.push({x,y,gate:facility.kind==='gate' ? facility.id : null});
         }
       }
     } else {
@@ -814,12 +843,16 @@ const MapView = (function () {
         if (tile===4 && x>0 && y>0 && x<map.width-1 && y<map.height-1) cells.push({x,y});
       }));
     }
+    if (!battle) for (const gate of townGates()) {
+      for (const [x,y] of gate.cells) cells.push({x,y,gate:gate.id});
+    }
+    const openings=Object.fromEntries(townGates().map(g=>[g.id,gateOpening(g.id)]));
     const mover=activeMover();
     const actor=mover && visualActor(mover);
     const focus=actor && {x:actor.x+.5,z:actor.y+.5};
     // 새 카메라로 시선을 검사한다. 이동 중 발이나 머리만 가려져도 부드럽게 전환한다.
     world.draw((camera.x+camera.w/2)/TILE,(camera.y+camera.h/2)/TILE,
-      camera.w,camera.h,battle,cells,focus,blocked => {
+      camera.w,camera.h,battle,cells,openings,focus,blocked => {
         const step=reducedMotion.matches ? 1 : Math.min(1,Math.max(0,frameTime-coverTime)/190);
         coverTime=frameTime;
         coverFade=!focus ? 0 : blocked ? Math.min(1,coverFade+step) : Math.max(0,coverFade-step);
@@ -896,6 +929,7 @@ const MapView = (function () {
     if (!map || mapMedia) return;
     armyBadges.length = 0;
     frameTime = performance.now();
+    if (inSopae()) advanceGates();
     walkingOnScreen = false;
     if (!cameraPanTimer) updateCamera();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -915,6 +949,7 @@ const MapView = (function () {
       }
       drawFacilities();
       drawClosedSceneGates();
+      if (inSopae()) drawFlatTownGates();
       drawFireTiles();
       drawSceneEffects();
       drawAreaLabels();
@@ -1015,14 +1050,38 @@ const MapView = (function () {
 
   function setSceneOverlay(draw) { sceneOverlay = draw; render(); }
 
-  function drawClosedSceneGates() {
-    for (const id of closedSceneGates) {
-      const { x, y, w, h, sprite, drawDoor = true } = map.sceneGates[id];
-      if (!drawDoor) continue;
-      if (sprite && FieldAssets.draw(ctx,sprite,worldX(x),worldY(y),w*TILE,h*TILE)) continue;
+  function drawFlatTownGates() {
+    for (const gate of townGates()) {
+      const open=gateOpening(gate.id);
+      if (open===1) continue;
+      const area=MAPS.sopae.sceneGates[gate.id==='north-gate'?'north':'south'];
+      const [a,b,,d]=gate.hitOutline;
+      const {x,y,w,h}=map.facilities ? {
+        x:a[0]*map.width/map.facilityArtSize.width,y:a[1]*map.height/map.facilityArtSize.height,
+        w:(b[0]-a[0])*map.width/map.facilityArtSize.width,h:(d[1]-a[1])*map.height/map.facilityArtSize.height,
+      } : area;
       ctx.save();
-      ctx.translate(worldX(x), worldY(y));
-      ctx.scale(w * TILE / 100, h * TILE / 100);
+      ctx.translate(worldX(x),worldY(y));
+      ctx.scale(w*TILE/100,h*TILE/100);
+      ctx.beginPath();
+      gate.cells.forEach(([gx,gy],i)=>{
+        if (!map.facilities || sopaeFacilityHp(gate,gx,gy)>0)
+          ctx.rect(i*100/gate.cells.length,0,100/gate.cells.length,100);
+      });
+      ctx.clip();
+      for (const side of [-1,1]) {
+        ctx.save();
+        ctx.translate(side<0 ? 0 : 100,0);
+        ctx.scale(-side*(1-open),1);
+        ctx.beginPath();ctx.rect(0,0,50,100);ctx.clip();
+        paintWoodDoors();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
+  function paintWoodDoors() {
       const wood = ctx.createLinearGradient(0, 0, 0, 100);
       wood.addColorStop(0, '#281b11');
       wood.addColorStop(.28, '#44301d');
@@ -1048,6 +1107,17 @@ const MapView = (function () {
       ctx.strokeStyle = '#24190f';
       ctx.lineWidth = 4;
       ctx.strokeRect(2, 2, 96, 96);
+  }
+
+  function drawClosedSceneGates() {
+    for (const id of closedSceneGates) {
+      const { x, y, w, h, sprite, drawDoor = true } = map.sceneGates[id];
+      if (!drawDoor) continue;
+      if (sprite && FieldAssets.draw(ctx,sprite,worldX(x),worldY(y),w*TILE,h*TILE)) continue;
+      ctx.save();
+      ctx.translate(worldX(x), worldY(y));
+      ctx.scale(w * TILE / 100, h * TILE / 100);
+      paintWoodDoors();
       ctx.restore();
     }
   }
@@ -1883,6 +1953,17 @@ const MapView = (function () {
     const fromX = actor.x;
     const fromY = actor.y;
     if (x === fromX && y === fromY) return;
+    if (inSopae() && (actor===player || !actor.id || isPlayerSide(actor.id) ||
+        actor.id==='sopaeScout' || actor.id==='ganong')) {
+      for (const gate of townGates()) {
+        const crosses=gate.cells.some(([gx,gy])=>{
+          if (map.facilities && sopaeFacilityHp(gate,gx,gy)<=0) return false;
+          return (gx===fromX && gy===fromY) || (gx===x && (gy===y ||
+            (Math.abs(gy-y)===1 && Math.abs(gy-fromY)===2)));
+        });
+        if (crosses) holdGate(gate,duration+360);
+      }
+    }
     actor.x = x;
     actor.y = y;
     const dx = x - fromX, dy = y - fromY;
@@ -1947,21 +2028,39 @@ const MapView = (function () {
 
   async function shelterResidentsThroughSouthGate() {
     clearInterval(crowdTimer);
-    const residents = crowd.filter(person=>person.y >= 17);
-    await Promise.all(residents.map(async (person,index)=>{
-      // Stagger the residents as they pass the open south gate.
-      const entrance = {x:19+index%2,y:17};
-      const path = shortestAiRoute(person,entrance,0);
-      if (!path.length && (person.x !== entrance.x || person.y !== entrance.y)) return;
-      path.push({x:entrance.x,y:16},{x:entrance.x,y:15});
-      await new Promise(resolve=>setTimeout(resolve,index*400));
-      await new Promise(resolve=>walkFieldPath(person,path,190,resolve,false));
-      person._homeX = person.x;
-      person._homeY = person.y;
-      person.wander = 0;
-    }));
+    const residents=crowd.filter(p=>p.evacuee && p.y>17);
+    await passResidents('south-gate',()=>Promise.all(residents.map(async (person,i)=>{
+      const x=person.x, side=i%2 ? 1 : -1;
+      const end=13+Math.floor(i/2);
+      const path=[];
+      for(let y=person.y-1;y>=end;y--) path.push({x,y});
+      for(let n=1;n<=2;n++) {
+        const dest=x+side*n;
+        if (!isWalkable(dest,end)) break;
+        path.push({x:dest,y:end});
+      }
+      await new Promise(resolve=>setTimeout(resolve,i*260));
+      await new Promise(resolve=>walkFieldPath(person,path,195,resolve,false));
+    })));
     shelterResidents();
     startCrowd();
+  }
+
+  async function evacuateNorthGate() {
+    const residents=['woman','child','farmer','elder','merchant','porter'].map((archetype,i)=>({
+      archetype,x:8+i%2,y:6+2*Math.floor(i/2),_dir:'up',wander:0,
+    }));
+    crowd.push(...residents);
+    render();
+    await passResidents('north-gate',()=>Promise.all(residents.map(async (person,i)=>{
+      const path=[];
+      for(let y=person.y-1;y>=1;y--) path.push({x:person.x,y});
+      await new Promise(resolve=>setTimeout(resolve,i*180));
+      await new Promise(resolve=>walkFieldPath(person,path,175,resolve,false));
+      crowd=crowd.filter(p=>p!==person);
+      render();
+    })));
+    await new Promise(resolve=>setTimeout(resolve,550));
   }
 
   function setSceneExtras(extras) {
@@ -2663,7 +2762,7 @@ const MapView = (function () {
   }
 
   return {
-    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,shelterResidentsThroughSouthGate,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,isWalkable,
+    isRotatedPresentation,load,restoreMap,render,removeNpc,addNpc,walkNpcPath,walkPlayerPath,moveSceneNpcGroup,setSceneExtras,setSceneEffect,setSceneOverlay,marchToward,sopaeMarch,sopaeHeroRoute,setSceneGateClosed,shelterResidents,shelterResidentsThroughSouthGate,evacuateNorthGate,tryMove,setStickDirection,interactFacing,runAiTurn,checkScheduledSpawns,rollAmbientEvent,clearAmbientEvents,lockMovement,setPlayerPos,isWalkable,
     panCameraTo,clearCameraFocus,startNpcStir,stopNpcStir,showDamageFloat,showAttackBump,showSopaeGateSortie,setControlledUnit,npcPos,armyEffects,
     get currentMapId(){return mapId;},
     get mediaReady(){return mapMedia;},

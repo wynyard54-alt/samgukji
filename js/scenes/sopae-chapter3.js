@@ -313,20 +313,20 @@ function sopaeInside(pos) {
 
 function sopaeCanStep(f,id,from) {
   if (!isSopaeSiege()) return f.kind === 'gate';
-  if (f.kind === 'gate' && sopaeScene().openGates?.includes(f.id)) return true;
   if (!id || !isPlayerSide(id) || !from) return false;
+  if (f.kind === 'gate') return true;
   if (!sopaeInside(from)) {
     const source = sopaeFacilityAt(from.x,from.y);
     if (!source || sopaeFacilityHp(source,from.x,from.y) <= 0) return false;
   }
-  return f.kind === 'gate' || unitTypeOf(armyFor(id)) !== 'cavalry';
+  return unitTypeOf(armyFor(id)) !== 'cavalry';
 }
 
 function sopaeCanLeave(id,from,to) {
   if (!isSopaeSiege() || !id || !from) return true;
   const f = sopaeFacilityAt(from.x,from.y);
   if (!f || sopaeFacilityHp(f,from.x,from.y) <= 0 || sopaeScene().openGates?.includes(f.id)) return true;
-  if (f.kind === 'gate') return !sopaeGateOutside(f,to);
+  if (f.kind === 'gate') return isPlayerSide(id) || !sopaeGateOutside(f,to);
   return sopaeInside(to) || !!sopaeFacilityAt(to.x,to.y);
 }
 
@@ -705,23 +705,19 @@ function sopaeWithdrawal() {
     ...(scene.story.jangbi.troop > 0 ? [['장비','형님, 두 분이 먼저 가시오. 내가 뒤를 맡겠소.']] : []),
   ],()=>{
     sopaeCutscene = true;
-    scene.openGates.push('north-gate');
     MapView.lockMovement(true);
     MapView.render();
     MapView.panCameraTo(8,4,550,async ()=>{
-      for (let step=0;step<=6;step++) {
-        drawSopaeRefugees(step);
-        await bogyangWait(190);
-      }
+      await MapView.evacuateNorthGate();
       const allies = ['yubi',...Object.keys(scene.support),'jangbi'];
       for (const id of allies) {
         if (!MapView.npcPos(id) || !armyFor(id)?.troop) continue;
-        await MapView.sopaeMarch(id,{x:8,y:4},5,0,155);
+        await MapView.sopaeMarch(id,{x:8,y:2},7,0,155);
         MapView.removeNpc(id);
       }
-      const route = MapView.sopaeHeroRoute({x:8,y:4});
+      const route = MapView.sopaeHeroRoute({x:8,y:2});
       if (route.length) await new Promise(resolve=>MapView.walkPlayerPath(route,155,resolve));
-      MapView.setSceneExtras([]);
+      await bogyangWait(800);
       await bogyangPan(19,20);
       await bogyangWait(260);
       for (const id of Object.keys(scene.support)) dissolveArmy(id,scene.support);

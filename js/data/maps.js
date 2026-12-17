@@ -1226,6 +1226,13 @@ const CHANGAN_GUARD_TROOPS = { changan_market_guard:800, changan_east_guard:450 
 
   MAPS.sopae_chapter3 = {
     ...town, sceneGates:{}, armyApMovement:true, playerStart:{x:19,y:15},
+    ambient:[
+      ...town.ambient.filter(p=>p.y<17),
+      ...['farmer','woman','child','merchant','elder','porter'].map((archetype,i)=>({
+        archetype,x:19+i%2,y:19+2*Math.floor(i/2),palette:['earth','dust','ash'][i%3],
+        roadOnly:false,wander:0,evacuee:true,
+      })),
+    ],
   };
   MAPS.sopae_chapter3_battle = {
     ...town, tiles, facilities, npcs:[], decor:[], ambient:[],

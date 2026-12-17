@@ -371,26 +371,56 @@ const SopaeView = (() => {
     const fort = new T.Group();
     scene.add(fort);
     const blocks = [];
+    const doors = new T.Group();
+    scene.add(doors);
+    // 두 문짝의 경첩은 양쪽 성벽에 고정한다. 파괴된 칸의 판재만 제외한다.
+    function buildDoors(cells) {
+      for (const child of doors.children) child.dispose();
+      doors.clear();
+      for (const id of new Set(cells.filter(c=>c.gate).map(c=>c.gate))) {
+        const north=id==='north-gate';
+        const center=north ? 9 : 20;
+        const half=north ? 1 : 2;
+        for (const side of [-1,1]) {
+          const hinge=center+side*half;
+          const panels=cells.filter(c=>c.gate===id && (c.x+.5-center)*side>0);
+          if (!panels.length) continue;
+          for(const {x} of panels) {
+            const dx=x-hinge;
+            for(let j=0;j<5;j++) {
+              box(dx+.1+j*.2,.92,0,.193,1.82,.15,j%2 ? 0x73341f : 0x88472a);
+            }
+            for(const y of [.22,.86,1.61]) {
+              box(dx+.5,y,0,1,.105,.205,0x392a24);
+              for(const u of [.14,.5,.86]) box(dx+u,y,0,.052,.052,.24,gold);
+            }
+            if (Math.abs(x+.5-center)<1) {
+              box(-side*(half-.045),.92,0,.09,1.84,.21,0x44251e);
+              box(-side*(half-.19),1.11,0,.17,.17,.235,gold,0,0,.785);
+            }
+          }
+          flush(doors);
+          const leaf=doors.children.at(-1);
+          leaf.position.set(hinge,0,panels[0].y+.5);
+          leaf.castShadow=false;
+          leaf.userData={id,angle:side*(north?-1:1)*Math.PI*.49};
+        }
+      }
+    }
     const heights = new Map();
-    let lastLayout, lastView;
+    let lastLayout, lastView, gateAngles;
     function rebuild(cells) {
+      buildDoors(cells);
       for(const child of fort.children) child.dispose();
       fort.clear();
       blocks.length=0;
       heights.clear();
       for(const {x,y:z,gate} of cells) {
-        const h=gate?1.56:1.94;
-        heights.set(z*40+x,h);
-        blocks.push({x,y:z,box:new T.Box3(new T.Vector3(x,0,z),new T.Vector3(x+1,h+.3,z+1))});
+        const h=gate?1.84:1.94;
+        if (!gate) heights.set(z*40+x,h);
+        blocks.push({x,y:z,gate,box:new T.Box3(new T.Vector3(x,0,z+(gate ? .41 : 0)),new T.Vector3(x+1,gate?h:h+.3,z+(gate ? .59 : 1)))});
         const cx=x+.5, cz=z+.5;
-        if(gate) {
-          box(cx,h/2,cz,1,h,.92,0x793421);
-          for(let i=0;i<4;i++) {
-            box(x+i*.25+.12,h/2,cz,.22,h,.95,0x973f26);
-            for(const dy of [.38,1.16]) box(x+i*.25+.12,dy,cz,.07,.07,1.01,gold);
-          }
-          box(cx,1.57,cz,1,.16,1.12,0x51342c);
-        } else {
+        if(!gate) {
           box(cx,.95,cz,.995,1.9,.995,0xa89c88);
           for(let j=0;j<5;j++) {
             const side=z===4||z===17;
@@ -468,8 +498,9 @@ const SopaeView = (() => {
       renderer.autoClear=true;
     }
     let width,height;
-    function draw(cx,cz,w,h,battle,cells,focus,updateCover) {
+    function draw(cx,cz,w,h,battle,cells,openings,focus,updateCover) {
       const layout=cells.map(c=>c.y*40+c.x).join(',');
+      gateAngles=openings;
       if(layout!==lastLayout) {
         rebuild(cells);
         lastLayout=layout;
@@ -490,9 +521,12 @@ const SopaeView = (() => {
       const aim=battle ? .84 : 1.24;
       camera.position.set(cx+arm*Math.sin(yaw),aim+distance*Math.sin(pitch),cz+arm*Math.cos(yaw));
       camera.lookAt(cx,aim,cz);
+      for (const door of doors.children) {
+        door.rotation.y=door.userData.angle*openings[door.userData.id];
+      }
       const blocked=focus && [.12,.65,1.16].some(h=>obscured(focus.x,focus.z,h));
       const amount=updateCover(blocked);
-      const view=[cx,cz,w,h,battle,focus?.x,focus?.z,amount].join(',');
+      const view=[cx,cz,w,h,battle,focus?.x,focus?.z,amount,...Object.values(openings)].join(',');
       if(view===lastView) return;
 
       renderer.render(scene,camera);
@@ -530,7 +564,7 @@ const SopaeView = (() => {
       function between(box) {
         return ray.ray.intersectBox(box,point) && point.distanceTo(camera.position)<distance-.08;
       }
-      return scenery.some(between) || blocks.some(block=>between(block.box));
+      return scenery.some(between) || blocks.some(block=>(!block.gate || gateAngles[block.gate]<.45) && between(block.box));
     }
     return {draw,project,pick,level,obscured};
   }
