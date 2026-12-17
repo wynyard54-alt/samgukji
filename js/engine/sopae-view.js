@@ -1,7 +1,11 @@
 // 소패 전용 입체 지도. 월드의 X/Z는 지도 칸 단위, Y는 높이.
 const SopaeView = (() => {
   let loading;
-  function loadLibrary() {
+  async function loadLibrary() {
+    const original = FieldAssets.get('sopae_overview');
+    await Promise.all([loadThree(), original.decode?.().catch(()=>{})]);
+  }
+  function loadThree() {
     if (window.THREE) return Promise.resolve();
     if (!loading) loading = new Promise((resolve,reject) => {
       const script = document.createElement('script');
@@ -22,9 +26,9 @@ const SopaeView = (() => {
     canvas.addEventListener('webglcontextlost',onLoss,{once:true});
     const scene = new T.Scene();
     scene.background = new T.Color(0xffe4bb);
-    scene.fog = new T.FogExp2(0xffdfb6,.021);
+    scene.fog = new T.FogExp2(0xf7d4a6,.012);
     const camera = new T.PerspectiveCamera(40,1,.2,105);
-    const sunlight = new T.DirectionalLight(0xffe2b2,2.25);
+    const sunlight = new T.DirectionalLight(0xffe2b2,2.02);
     sunlight.position.set(2,30,24);
     sunlight.target.position.set(20,0,13);
     sunlight.castShadow = true;
@@ -32,10 +36,46 @@ const SopaeView = (() => {
     Object.assign(sunlight.shadow.camera,{left:-26,right:26,top:23,bottom:-23,near:1,far:76});
     sunlight.shadow.bias = -.0004;
     sunlight.shadow.normalBias = .024;
-    scene.add(sunlight,sunlight.target,new T.HemisphereLight(0xfff4e2,0xa78b85,1.85));
+    scene.add(sunlight,sunlight.target,new T.HemisphereLight(0xfff2d7,0xa38781,1.48));
 
     // 고정 장식은 형태별로 묶어서 그린다. 파괴되는 성곽만 별도로 갱신한다.
-    const material = new T.MeshLambertMaterial({flatShading:true});
+    // 단색 면에 원화처럼 밝은 윗모서리와 짙은 접합부를 넣는다.
+    function surface(kind) {
+      const art = document.createElement('canvas');
+      art.width = art.height = 128;
+      const brush = art.getContext('2d');
+      const shade = brush.createLinearGradient(0,0,0,128);
+      shade.addColorStop(0,'#fff');
+      shade.addColorStop(.09,'#eee8dc');
+      shade.addColorStop(.72,'#dacfc1');
+      shade.addColorStop(1,'#a38f80');
+      brush.fillStyle = shade;
+      brush.fillRect(0,0,128,128);
+      for(let i=0;i<950;i++) {
+        brush.fillStyle = random()<.5 ? '#4b321d26' : '#fff6db50';
+        brush.fillRect(random()*128,random()*128,1+random()*6,1+random()*3);
+      }
+      if (kind==='leaves') {
+        brush.fillStyle='#685e4b';
+        brush.fillRect(0,0,128,128);
+        for(let i=0;i<300;i++) {
+          const x=random()*128,y=random()*128;
+          brush.fillStyle=['#86785f','#a29a7f','#c1b992','#f2e6bf'][i%4];
+          brush.beginPath();
+          brush.ellipse(x,y,7,3.5,random()*Math.PI,0,2*Math.PI);
+          brush.fill();
+        }
+      } else {
+        brush.lineWidth=6;
+        brush.strokeStyle='#422b1e75';
+        brush.strokeRect(0,0,128,128);
+        brush.fillStyle='#fff6d6be';
+        brush.fillRect(3,3,122,3);
+      }
+      const map = new T.CanvasTexture(art);
+      map.colorSpace = T.SRGBColorSpace;
+      return new T.MeshLambertMaterial({map,flatShading:true});
+    }
     const shapes = {
       box:new T.BoxGeometry(), stone:new T.DodecahedronGeometry(.5),
       pole:new T.CylinderGeometry(.5,.5,1,8), cone:new T.ConeGeometry(.5,1,8),
@@ -45,6 +85,9 @@ const SopaeView = (() => {
       seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
       return seed / 4294967296;
     }
+    const material = surface('masonry');
+    const leaves = surface('leaves');
+    shapes.leaves = shapes.stone;
     const batches = new Map();
     const transform = new T.Object3D();
     function part(shape,x,y,z,w,h,d,color,rx=0,ry=0,rz=0) {
@@ -58,7 +101,7 @@ const SopaeView = (() => {
     function box(...args) { part('box',...args); }
     function flush(group) {
       for (const [shape,items] of batches) {
-        const mesh = new T.InstancedMesh(shapes[shape],material,items.length);
+        const mesh = new T.InstancedMesh(shapes[shape],shape==='leaves' ? leaves : material,items.length);
         items.forEach(([matrix,color],index)=>{
           mesh.setMatrixAt(index,matrix);
           mesh.setColorAt(index,color);
@@ -76,7 +119,7 @@ const SopaeView = (() => {
       const brush = art.getContext('2d');
       brush.scale(32,32);
       brush.translate(12,10);
-      brush.fillStyle = '#82914e';
+      brush.fillStyle = '#697342';
       brush.fillRect(-12,-10,64,48);
       function patch(x,z,rx,rz,color) {
         brush.fillStyle = color;
@@ -87,7 +130,7 @@ const SopaeView = (() => {
       for(let i=0;i<5000;i++) {
         patch(random()*64-12,random()*48-10,random()*2,random(),i%2?'#dec27438':'#314d3238');
       }
-      brush.fillStyle='#c6a26b';
+      brush.fillStyle='#ac8451';
       brush.fillRect(5.5,4,29,14);
       for(let i=0;i<900;i++) {
         const north = i%3===0;
@@ -98,19 +141,45 @@ const SopaeView = (() => {
         const x=random()*46-3, z=random()*32-2;
         patch(x,z,.02+random()*.12,.02+random()*.06,i%2?'#452d1924':'#ffe7a636');
       }
-      function paving(x,z,w,d) {
-        brush.fillStyle='#856e55';
-        brush.fillRect(x,z,w,d);
-        for(let row=0;row<d*4;row++) {
-          for(let col=0;col<w*2;col++) {
-            brush.fillStyle=['#b59b78','#bda481','#c5ae8b','#bca27c'][Math.floor(random()*4)];
-            brush.fillRect(x+col*.5+.01,z+row*.25+.01,.48,.23);
+      // 원본에서 건물과 인물이 없는 돌길·풀밭만 떼어 반전 반복한다.
+      const original = FieldAssets.get('sopae_overview');
+      function terrain(source,x,z,w,d,opacity) {
+        if (!FieldAssets.ready(original)) return;
+        const [sx,sy,sw,sh] = source;
+        const tileW=sw/37.5, tileH=sh/37.5;
+        brush.save();
+        brush.beginPath();
+        brush.rect(x,z,w,d);
+        brush.clip();
+        brush.globalAlpha=opacity;
+        for(let row=0;row*tileH<d;row++) {
+          for(let col=0;col*tileW<w;col++) {
+            brush.save();
+            brush.translate(x+(col+col%2)*tileW,z+(row+row%2)*tileH);
+            brush.scale(col%2?-1:1,row%2?-1:1);
+            brush.drawImage(original,sx,sy,sw,sh,0,0,tileW+.02,tileH+.02);
+            brush.restore();
           }
         }
+        brush.restore();
       }
-      paving(18,9,4,9);
-      paving(7,10,26,2);
-      paving(8,4,2,6);
+      const paving=[659,406,106,130], grass=[562,828,62,54];
+      terrain(grass,-9,-9,58,45,.53);
+      terrain(paving,5.5,4,29,14,.96);
+      terrain(paving,18,17,4,17,.78);
+      terrain(paving,8,-6,2,11,.85);
+      for (const [x,z,w,h] of [[13,8,4,2.8],[20,8,5.8,3.3],[27,7,4,3],[10,14,4,3],
+        [23,13.6,2,1.1],[27,14,3.8,1.65],[17.4,17.8,1,.63],[22.6,17.8,1,.63]]) {
+        brush.save();
+        brush.translate(x,z);
+        brush.scale(w,h);
+        const shadow=brush.createRadialGradient(0,0,.44,0,0,1);
+        shadow.addColorStop(0,'#2c1b10b0');
+        shadow.addColorStop(1,'#27160700');
+        brush.fillStyle=shadow;
+        brush.fillRect(-1,-1,2,2);
+        brush.restore();
+      }
       for(let row=0;row<8;row++) {
         brush.fillStyle=row%2?'#87612d':'#9c783b';
         brush.fillRect(2,20+row*.55,10,.52);
@@ -125,9 +194,11 @@ const SopaeView = (() => {
       scene.add(ground);
     }
 
-    const timber=0x753727, gold=0xd79b47, tile=0x304455;
+    const timber=0x794322, gold=0xe0a64e, tile=0x292e36;
     function lantern(x,y,z) {
-      part('pole',x,y,z,.28,.42,.28,0xb92e16);
+      part('pole',x,y,z,.3,.42,.3,0xc73112);
+      part('stone',x,y,z,.37,.39,.37,0xff5330);
+      part('pole',x,y-.37,z,.06,.18,.06,gold);
       for(const dy of [-.22,.22]) part('pole',x,y+dy,z,.21,.06,.21,gold);
       box(x,y-.35,z,.035,.23,.035,0xcc4823);
     }
@@ -141,13 +212,13 @@ const SopaeView = (() => {
           const pitch=.39;
           const length=d/2/Math.cos(pitch);
           box(x+offset*w,y+rise+d*.1,z+side*d/4,w/count+.004,.14,length,
-            i%3===0?0x394d5b:tile,side*pitch);
-          box(x+offset*w,y+rise+.084+d*.1,z+side*d/4,.034,.035,length,0x506474,side*pitch);
+            i%3===0?0x373c43:tile,side*pitch);
+          box(x+offset*w,y+rise+.084+d*.1,z+side*d/4,.034,.035,length,0x686763,side*pitch);
           box(x+offset*w,y+rise-.09,z+side*d/2,w/count+.005,.1,.11,0x422c24);
           box(x+offset*w,y+rise-.147,z+side*d/2,w/count+.005,.035,.12,gold);
         }
       }
-      box(x,y+d*.21+.09,z,w*.97,.18,.23,0x243444);
+      box(x,y+d*.21+.09,z,w*.97,.18,.23,0x221e1b);
       for(const side of [-1,1]) {
         box(x+side*w*.475,y+d*.21+.2,z,.16,.52,.2,gold,0,0,-side*.45);
       }
@@ -161,7 +232,7 @@ const SopaeView = (() => {
       obstacle(x,z,w,d,h+.5);
       obstacle(x,z,w+.66,d+.66,h+.6,h-.1);
       box(x,.18,z,w,.36,d,0x948778);
-      box(x,h/2+.23,z,w-.85,h-.4,d-.9,0xe2c89c);
+      box(x,h/2+.23,z,w-.85,h-.4,d-.9,0xd6ae79);
       const front=z+d/2;
       box(x,h-.2,z,w,.34,d,timber);
       box(x,h-.33,front,w,.05,.14,gold);
@@ -176,7 +247,14 @@ const SopaeView = (() => {
         for(let j=-2;j<=2;j++) box(cx+j*w/36,1.26,front-.363,.035,.94,.038,0xc1915a);
         for(const dy of [.86,1.27,1.68]) box(cx,dy,front-.35,w/7,.04,.04,timber);
       }
-      for(const side of [-1,1]) lantern(x+side*w*.31,h-.69,front+.06);
+      for(const side of [-1,1]) {
+        lantern(x+side*w*.31,h-.69,front+.06);
+        for (const dx of [.14,.29,.445]) {
+          const px=x+side*w*dx;
+          part('pole',px,h-.23,front-.12,.24,.08,.24,gold);
+          part('pole',px,.51,front-.12,.22,.1,.22,0x38291d);
+        }
+      }
       for(let i=0;i<3;i++) box(x,.065+i*.1,front+.21-i*.14,w*.36,.12,.4,0xc5b59a);
       roof(x,h,z,w+.8,d+.76);
       if(official) {
@@ -189,13 +267,14 @@ const SopaeView = (() => {
     }
     function tree(x,z,size,pink=false) {
       if (pink) obstacle(x,z,size*.84,size*.74,size*1.2,size*.56);
-      const palette=pink?[0xc46466,0xe48782,0xffb6a0]:[0x485f35,0x6d813d,0x99a449];
+      const detailed = pink || (x>0 && x<40 && z>0 && z<28);
+      const palette=pink?[0xff8299,0xffb6d2,0xffccdc]:[0x344e33,0x748441,0xaebd53];
       part('pole',x,size*.4,z,.12*size,size*.8,.12*size,0x55382a);
-      for(let j=0;j<(pink?65:7);j++) {
-        const a=j*2.4, r=(j%3)*size*.148;
-        const leaf = pink ? .24+random()*.23 : .62;
-        part('stone',x+Math.sin(a)*r,size*(.94-r/size+random()*.12),z+Math.cos(a)*r,
-          size*leaf,size*leaf*.74,size*leaf*.95,palette[j%3],0,a);
+      for(let j=0;j<(detailed?68:9);j++) {
+        const a=j*2.4, r=size*Math.sqrt(random())*.38;
+        const leaf = detailed ? .15+random()*.19 : .55;
+        part('leaves',x+Math.sin(a)*r,size*(.97-r/size*.82+random()*.19),z+Math.cos(a)*r,
+          size*leaf,size*leaf*.74,size*leaf*.95,palette[Math.floor(random()*3)],0,a);
       }
     }
     function flag(x,z) {
@@ -212,14 +291,27 @@ const SopaeView = (() => {
     hall(20.35,7.4,8.2,4.5,true);
     hall(27.5,7,4.6,3.72);
     hall(10,13.94,5.7,3.6);
-    tree(23.6,13.45,2.65,true);
+    tree(23.6,13.45,2.4);
     tree(15.6,9,2.9,true);
     tree(7.8,13.3,2.65,true);
     for(const [x,z] of [[10,9.55],[14.3,9.55],[25,8.4],[29.1,8.4],[11.5,15.6],[8,15.6],[23.5,13.5]]) {
       for(let i=0;i<18;i++) {
         const px=x+random()*1.1, pz=z+random()*.38;
-        part('stone',px,.19,pz,.52,.31+random()*.34,.46,[0x466334,0x729340,0x718348][i%3]);
+        part('leaves',px,.19,pz,.52,.31+random()*.34,.46,[0x466334,0x729340,0x718348][i%3]);
         part('stone',px,.42,pz,.13,.15,.14,i%2?0xf4b548:0xffdbad);
+      }
+    }
+    // 낮은 관목과 목책으로 건물 기단과 마당의 경계를 부드럽게 잇는다.
+    for (const [x,z,length] of [[10.3,9.6,4.4],[25.5,8.65,3.8],[8.3,15.5,2.2],[26,13.1,3.3]]) {
+      for(let j=0;j<length;j+=.7) part('pole',x+j,.42,z,.11,.84,.11,0x653e20);
+      for(const y of [.29,.58]) box(x+length/2,y,z,length,.085,.08,0x875229);
+    }
+    for(const [x,z] of [[16.7,9.4],[23.85,9.35],[22.5,13.75],[24,13.6],[25.1,14.5],
+      [29.7,14.3],[7.3,12.5],[12.65,15.5],[15.6,8.9],[10.4,8.9],[29.1,8.45]]) {
+      for(let j=0;j<26;j++) {
+        const px=x+random()*1.26-.63, pz=z+random()*.8-.4;
+        part('leaves',px,.21+random()*.32,pz,.57,.6,.51,[0x385a35,0x799437,0xa2ae4b][j%3]);
+        if(j%3===0) part('stone',px,.61,pz,.09,.12,.1,0xffdf89);
       }
     }
     obstacle(27.5,14,5,1.9,2,1.55);
@@ -239,7 +331,7 @@ const SopaeView = (() => {
       for(const side of [-1,1]) box(x+side*.72,.92,14,.07,1.84,.07,timber);
       box(x,.48,14.52,1.57,.96,.69,0x8e512f);
       for(let j=0;j<7;j++) {
-        box(x+(j-3)*.24,1.87,14,.24,.09,1.95,j%2?0xf3d597:[0x9d3120,0x356469,0xcd8335][i],.15);
+        box(x+(j-3)*.24,1.87,14,.24,.09,1.95,j%2?[0xd7a35c,0x9fa571,0xbf6648][i]:[0xb57937,0x818c54,0x9f4934][i],.15);
         part('stone',x+(j-3)*.19,1.03,14.6,.24,.22,.26,[0xb73b20,0xe8a221,0x819339][i]);
       }
     }
@@ -285,17 +377,18 @@ const SopaeView = (() => {
           box(cx,.95,cz,.995,1.9,.995,0xa89c88);
           for(let j=0;j<5;j++) {
             const side=z===4||z===17;
-            const offset=(j%2)*.012;
-            for(let k=0;k<2;k++) {
-              const p=(k*.5+offset)%1+.245;
-              box(side?x+p:cx,.18+j*.36,side?cz:z+p,side?.48:1.012,.34,side?1.012:.48,
-                [0x9a9181,0xb4a898,0xaba08d][(x+z+j+k)%3]);
+            const count=j%2 ? 3 : 2;
+            for(let k=0;k<count;k++) {
+              const length = count===2 || k===1 ? .5 : .25;
+              const p = count===2 ? k*.5+.25 : .125+.375*k;
+              box(side?x+p:cx,.18+j*.36,side?cz:z+p,side ? length-.01 : 1.012,.34,side ? 1.012 : length-.01,
+                [0xa18d75,0xcdb698,0xba9f7a][(x+z+j+k)%3]);
             }
           }
-          box(cx,1.85,cz,1,.18,1.07,0xc2b49a);
+          box(cx,1.85,cz,1,.18,1.07,0xe1cbab);
           for(let i=0;i<2;i++) {
-            if(z===4||z===17) box(x+.22+i*.5,2.1,cz+(z===4?-.39:.39),.32,.33,.21,0xb9ad9c);
-            else box(cx+(x<20?-.39:.39),2.1,z+.22+i*.5,.21,.33,.32,0xb9ad9c);
+            if(z===4||z===17) box(x+.22+i*.5,2.1,cz+(z===4?-.39:.39),.32,.33,.21,0xe1c49e);
+            else box(cx+(x<20?-.39:.39),2.1,z+.22+i*.5,.21,.33,.32,0xe1c49e);
           }
         }
       }
