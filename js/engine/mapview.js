@@ -111,6 +111,7 @@ const MapView = (function () {
   }
 
   const COMPACT_HUD_THRESHOLD = 700;
+  const COMPACT_TOUCH_HUD_HEIGHT = 600;
 
   function applyCameraSize() {
     if (!map) return;
@@ -129,12 +130,11 @@ const MapView = (function () {
     canvas.height = camera.h;
     if (viewportEl) {
       viewportEl.classList.toggle('compact', width < COMPACT_HUD_THRESHOLD);
-      // 회전 프리젠테이션(세로로 든 모바일)은 계산된 지도 폭 자체는 넓게 잡힐 때가
-      // 많아 .compact(폭 기준)가 안 걸리지만, 실기기 화면은 작으므로 인물 스텟
-      // 패널만이라도 항상 작게 줄인다 - 다른 컴팩트 레이아웃(하단 메뉴/터치패드
-      // 위치 등)까지 건드리면 폭이 넓은 회전 화면에서 오히려 어긋날 수 있어
-      // 패널 하나로 범위를 좁혔다.
-      viewportEl.classList.toggle('player-compact', isRotatedPresentation());
+      // 가로로 고정된 모바일 WebView에서도 높이가 낮으면 인물 패널을 줄인다.
+      const touchLayout = window.matchMedia('(pointer: coarse)').matches ||
+        (navigator.maxTouchPoints > 0 && !window.matchMedia('(pointer: fine)').matches);
+      const compactPlayer = rotated || (touchLayout && height <= COMPACT_TOUCH_HUD_HEIGHT);
+      viewportEl.classList.toggle('player-compact', compactPlayer);
     }
     updateCamera(true);
   }
