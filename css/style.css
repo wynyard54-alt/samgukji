@@ -1165,6 +1165,12 @@ body:has(#dialogue-box:not(.hidden), #choice-box:not(.hidden)) #btn-habi-council
 /* ===== Field Art Pack v1 ===== */
 #screen-explore{background:#c7b896;}
 #game-canvas{ background:#87956f; }
+#sopae-world{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#sopae-world:not([hidden]) + #game-canvas{ position:relative; background:transparent; image-rendering:auto; }
+#explore-viewport.scene-active #sopae-world{ visibility:hidden; }
+/* Chromium이 상단 바에 가려진 WebGL 영역을 하단에서 잘라내는 현상 방지 */
+#sopae-world:not([hidden]) ~ #hud-top{ opacity:.99; }
+#settings-sopae-view[hidden]{ display:none; }
 
 /* 컴팩트 HUD는 회전을 반영한 게임 화면 너비를 기준으로 적용한다. */
 #explore-viewport.compact #hud-top{

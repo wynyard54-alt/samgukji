@@ -113,6 +113,55 @@ const MapView = (function () {
   const COMPACT_HUD_THRESHOLD = 700;
   const COMPACT_TOUCH_HUD_HEIGHT = 600;
 
+  const worldCanvas = document.getElementById('sopae-world');
+  const viewButton = document.getElementById('settings-sopae-view');
+  const inSopae = () => mapId === 'sopae_chapter3' || mapId === 'sopae_chapter3_battle';
+  let world, depthView = false, preferDepth = true;
+  let cameraTime = 0;
+  const actorHits = [];
+  try { preferDepth = localStorage.getItem('sopaeView') !== 'flat'; } catch {}
+
+  function syncView() {
+    depthView = !!world && inSopae() && preferDepth;
+    worldCanvas.hidden = !depthView;
+    viewButton.hidden = !inSopae();
+    viewButton.textContent = depthView ? '소패성 평면 보기' : '소패성 입체 보기';
+    cameraTime = 0;
+  }
+
+  function viewFailed() {
+    world = null;
+    syncView();
+    if (inSopae()) {
+      render();
+      toast('입체 지도를 열 수 없어 평면 지도로 표시합니다.');
+    }
+  }
+
+  async function prepareView() {
+    syncView();
+    if (!inSopae() || !preferDepth || world) return;
+    try {
+      await SopaeView.loadLibrary();
+      if (!inSopae() || !preferDepth || world) return;
+      world = SopaeView.create(worldCanvas,viewFailed);
+    } catch (error) {
+      console.warn(error);
+      viewFailed();
+      return;
+    }
+    syncView();
+    render();
+  }
+
+  viewButton.onclick = () => {
+    preferDepth = !depthView;
+    try { localStorage.setItem('sopaeView',preferDepth ? 'depth' : 'flat'); } catch {}
+    closeSettingsMenu();
+    prepareView();
+    render();
+  };
+
   function applyCameraSize() {
     if (!map) return;
     const rotated = isRotatedPresentation();
@@ -179,6 +228,8 @@ const MapView = (function () {
     }
     mapId = id;
     map = MAPS[id];
+    const loadingWorld = inSopae() && preferDepth && !world;
+    const viewReady = prepareView();
     foregroundCrops = [
       ...(MAP_FOREGROUND[map.backgroundKey] || []),
       ...(map.foregroundCrops || []),
@@ -256,7 +307,8 @@ const MapView = (function () {
       const sprite = armyEscortSprites[unitTypeOf(army)];
       if (sprite) assets.push(sprite.key);
     }
-    const loading = SceneAssets.wait(assets.map(key=>FieldAssets.get(key)));
+    const images = SceneAssets.wait(assets.map(key=>FieldAssets.get(key)));
+    const loading = loadingWorld ? Promise.all([images,viewReady]) : images;
     mapMedia = loading;
     if (loading) loading.then(()=>{
       if (mapMedia !== loading) return;
@@ -345,6 +397,16 @@ const MapView = (function () {
       : cameraFocus || visualActor(activeMover() || player);
     const targetX = focus.x*TILE + TILE/2 - camera.w/2;
     const targetY = focus.y*TILE + TILE/2 - camera.h/2;
+    if (depthView) {
+      const elapsed = frameTime - cameraTime;
+      cameraTime = frameTime;
+      const settled = Math.hypot(targetX-camera.x,targetY-camera.y)<.15;
+      const follow = snap || settled || reducedMotion.matches || elapsed > 250 ? 1 : 1-Math.exp(-elapsed/78);
+      camera.x += (targetX-camera.x)*follow;
+      camera.y += (targetY-camera.y)*follow;
+      if (Math.hypot(targetX-camera.x,targetY-camera.y) > .15) scheduleEffectFrame();
+      return;
+    }
     const maxX = Math.max(0, map.width*TILE - camera.w);
     const maxY = Math.max(0, map.height*TILE - camera.h);
     camera.x = clamp(targetX, 0, maxX);
@@ -367,8 +429,8 @@ const MapView = (function () {
     const startX = camera.x, startY = camera.y;
     const maxX = Math.max(0, map.width*TILE - camera.w);
     const maxY = Math.max(0, map.height*TILE - camera.h);
-    const endX = clamp(x*TILE + TILE/2 - camera.w/2, 0, maxX);
-    const endY = clamp(y*TILE + TILE/2 - camera.h/2, 0, maxY);
+    const endX = depthView ? (x+.5)*TILE-camera.w/2 : clamp(x*TILE + TILE/2 - camera.w/2, 0, maxX);
+    const endY = depthView ? (y+.5)*TILE-camera.h/2 : clamp(y*TILE + TILE/2 - camera.h/2, 0, maxY);
     cameraFocus = { x, y };
     const steps = Math.max(1, Math.round((durationMs || 600) / 40));
     let i = 0;
@@ -517,6 +579,21 @@ const MapView = (function () {
           const npc = npcAt(tx,ty);
           if (!id || (!sopaeCanAttackFacility(id,{x:tx,y:ty}) &&
               !(npc && !isPlayerSide(npc.id) && sopaeEngagement(id,npc.id)))) continue;
+        }
+        if (depthView) {
+          if (map.tiles[ty][tx]===2 && !npcAt(tx,ty)) continue;
+          const level = world.level(tx+.5,ty+.5);
+          ctx.beginPath();
+          for (const [x,z] of [[tx,ty],[tx+1,ty],[tx+1,ty+1],[tx,ty+1]]) {
+            const point = world.project(x,z,level);
+            ctx.lineTo(point.x,point.y);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          continue;
+        }
+        if (facility) {
           const index = facility.cells.findIndex(([x,y])=>x===tx && y===ty);
           const {width,height} = map.facilityArtSize;
           const outline = facilityCellOutline(facility,index,facility.hitOutline)
@@ -675,6 +752,7 @@ const MapView = (function () {
   }
 
   function wallActorPosition(actor, footY) {
+    if (depthView) return actor;
     const tileX = actor.tileX ?? actor.x, tileY = actor.tileY ?? actor.y;
     const activeFacility = facilityAt(tileX,tileY);
     const damagedFacility = !activeFacility && map.facilities && sopaeFacilityAt(tileX,tileY);
@@ -715,6 +793,73 @@ const MapView = (function () {
     }
   }
 
+  function drawTown() {
+    const cells = [];
+    const battle = !!map.facilities;
+    if (battle) {
+      for (const facility of map.facilities) {
+        for (const [x,y] of facility.cells) {
+          if (!facilityPresent(facility,x,y)) continue;
+          if (sortieAnimation?.map === mapId && sortieAnimation.x === x && sortieAnimation.y === y) continue;
+          cells.push({x,y,gate:facility.kind === 'gate'});
+        }
+      }
+    } else {
+      map.tiles.forEach((row,y)=>row.forEach((tile,x)=>{
+        if (tile===4 && x>0 && y>0 && x<map.width-1 && y<map.height-1) cells.push({x,y});
+      }));
+    }
+    world.draw((camera.x+camera.w/2)/TILE,(camera.y+camera.h/2)/TILE,
+      camera.w,camera.h,battle,cells);
+  }
+
+  function actorProjection(actor) {
+    const x = actor.x+.5, z = actor.y+.5;
+    const level = world.level(x,z);
+    const point = world.project(x,z,level);
+    const right = world.project(x+1,z,level);
+    const scale = clamp((right.x-point.x)/47,.56,1.65);
+    return {...point,scale};
+  }
+
+  function drawTownActor(a) {
+    const actor = a.data;
+    const {x,y,scale} = actorProjection(actor);
+    if (x < -100 || x > camera.w+100 || y < -20 || y > camera.h+145) return;
+    const hero = a.type === 'player';
+    const foot = hero ? .94 : a.type === 'npc' ? .9 : .88;
+    const anchorX = worldX(actor.x)+TILE/2, anchorY = worldY(actor.y)+TILE*foot;
+    const count = armyBadges.length;
+    const obscured = world.obscured(actor.x+.5,actor.y+.5);
+    if (obscured && a.type==='ambient') return;
+    ctx.save();
+    if (obscured && !hero && actor.id!==controlledId) ctx.globalAlpha=.53;
+    ctx.translate(x,y);
+    ctx.scale(scale,scale);
+    ctx.fillStyle = 'rgba(40,24,12,.32)';
+    ctx.beginPath();
+    ctx.ellipse(0,0,16,6,0,0,2*Math.PI);
+    ctx.fill();
+    ctx.translate(-anchorX,-anchorY);
+    if (hero) {
+      const overlap = actorHits.some(a=>Math.abs(a.x-x)<42*scale && Math.abs(a.y-y)<65*scale);
+      drawHero(actor,!overlap);
+    }
+    else if (a.type==='npc') drawNpc(actor);
+    else drawAmbient(actor,ambientEvents.some(e=>e.index===a.idx));
+    ctx.restore();
+    if (armyBadges.length>count) {
+      const badge = armyBadges[count];
+      badge.x = x;
+      badge.y = y+(badge.y-anchorY)*scale;
+    }
+    if (hero || a.type==='npc') {
+      const id = hero ? GameState.mainHero : actor.id;
+      const hasLabel = !hero && armyBadges.length===count;
+      actorHits.push({id,x,y,scale,hasLabel});
+    }
+  }
+
   function render() {
     if (!map || mapMedia) return;
     armyBadges.length = 0;
@@ -722,21 +867,27 @@ const MapView = (function () {
     walkingOnScreen = false;
     if (!cameraPanTimer) updateCamera();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (map.backgroundKey) drawMapBackground();
-    else {
-      drawGround();
-      drawBackDecor();
+    actorHits.length = 0;
+    if (depthView) {
+      drawTown();
+      drawFireTiles();
+    } else {
+      if (map.backgroundKey) drawMapBackground();
+      else {
+        drawGround();
+        drawBackDecor();
+      }
+      if (map.battleShade) {
+        ctx.fillStyle = 'rgba(25,20,42,.24)';
+        ctx.fillRect(0,0,camera.w,camera.h);
+      }
+      drawFacilities();
+      drawClosedSceneGates();
+      drawFireTiles();
+      drawSceneEffects();
+      drawAreaLabels();
+      if (map.backgroundKey) drawMapLandmarkLabels();
     }
-    if (map.battleShade) {
-      ctx.fillStyle = 'rgba(25,20,42,.24)';
-      ctx.fillRect(0,0,camera.w,camera.h);
-    }
-    drawFacilities();
-    drawClosedSceneGates();
-    drawFireTiles();
-    drawSceneEffects();
-    drawAreaLabels();
-    if (map.backgroundKey) drawMapLandmarkLabels();
     drawAttackRangeOverlay();
 
     const actors = [];
@@ -754,7 +905,7 @@ const MapView = (function () {
       const hero = visualActor(player);
       actors.push({ type:'player', y:hero.y, data:hero });
     }
-    for (const crop of foregroundCrops) {
+    for (const crop of depthView ? [] : foregroundCrops) {
       actors.push({type:'foreground', y:crop.depthY*map.height-.9, data:crop});
     }
     for (const prop of map.fieldProps || []) {
@@ -768,7 +919,8 @@ const MapView = (function () {
     actors.sort((a,b) => a.y - b.y);
 
     for (const a of actors) {
-      if (a.type === 'ambient') drawAmbient(a.data, ambientEvents.some((e) => e.index === a.idx));
+      if (depthView) drawTownActor(a);
+      else if (a.type === 'ambient') drawAmbient(a.data, ambientEvents.some((e) => e.index === a.idx));
       else if (a.type === 'npc') drawNpc(a.data);
       else if (a.type === 'foreground') drawMapForegroundCrops([a.data]);
       else if (a.type === 'prop') drawFieldProp(a.data);
@@ -788,8 +940,8 @@ const MapView = (function () {
   // 패널의 브라우저 좌표와 비교하려면 캔버스 안의 인물 영역도 표시 방향으로 변환한다.
   const HUD_FADE_PANEL_IDS = ['location-banner', 'minimap-panel', 'player-panel'];
   function actorFadeBox(rect, actor, rotated) {
-    const x = worldX(actor.x) + TILE / 2;
-    const y = worldY(actor.y) + TILE * 0.94;
+    const {x,y} = depthView ? actorProjection(actor) :
+      {x:worldX(actor.x)+TILE/2, y:worldY(actor.y)+TILE*.94};
     const left = (x - TILE * 0.6) / camera.w;
     const right = (x + TILE * 0.6) / camera.w;
     const top = (y - TILE * 2) / camera.h;
@@ -979,7 +1131,8 @@ const MapView = (function () {
     if (!tiles.length) return;
     const time = reducedMotion.matches ? 0 : performance.now() / 1000;
     for (const eff of tiles) {
-      const px = worldX(eff.x), py = worldY(eff.y);
+      const p = depthView && world.project(eff.x+.5,eff.y+.5,world.level(eff.x+.5,eff.y+.5));
+      const px = p ? p.x-TILE/2 : worldX(eff.x), py = p ? p.y-TILE*.6 : worldY(eff.y);
       if (px < -TILE || py < -TILE || px > camera.w || py > camera.h) continue;
       const wave = time * 9 + eff.x * 1.3 + eff.y;
       ctx.save();
@@ -1386,7 +1539,7 @@ const MapView = (function () {
     ctx.restore();
   }
 
-  function drawHero(hero) {
+  function drawHero(hero, showName=true) {
     drawSopaeActiveRing(hero,GameState.mainHero,.94);
     const id=GameState.mainHero;
     const x=worldX(hero.x)+TILE/2, y=worldY(hero.y)+TILE*.94;
@@ -1413,7 +1566,7 @@ const MapView = (function () {
     if (army?.troop > 0) {
       armyBadges.push({id,army,x,y:y-64,friendly:true,position:{x:hero.tileX ?? hero.x,y:hero.tileY ?? hero.y}});
       drawDamageFloat(id, x, y-79);
-    } else {
+    } else if (showName) {
       ctx.fillStyle='rgba(32,46,31,.82)';ctx.beginPath();ctx.roundRect(x-19,y-75,38,16,7);ctx.fill();
       ctx.fillStyle='#e9dcae';ctx.font='bold 10px "Noto Sans KR",sans-serif';ctx.textAlign='center';ctx.fillText(ROSTER[id].name,x,y-64);
     }
@@ -2343,6 +2496,29 @@ const MapView = (function () {
     return null;
   }
 
+  function tapTown(sx,sy) {
+    const siege = isSopaeSiege();
+    if (siege && (movementLocked || !activeCommanderId)) return;
+    const badge = armyBadges.find(b=>sx>=b.left && sx<=b.left+b.w && sy>=b.top && sy<=b.top+18);
+    // 가까이 선 관우의 이름표와 겹칠 때도 상대 장수를 직접 선택한다.
+    const hit = actorHits.slice().reverse().find(a=>a.id!==GameState.mainHero &&
+      Math.abs(sx-a.x)<=(a.hasLabel ? 28 : 21)*a.scale && sy>=a.y-72*a.scale && sy<=a.y+4)
+      || actorHits.find(a=>a.id===GameState.mainHero && Math.abs(sx-a.x)<=21*a.scale &&
+        sy>=a.y-60*a.scale && sy<=a.y+4);
+    const id = badge?.id || hit?.id;
+    const cell = world.pick(sx,sy);
+    const npc = id ? liveNpcs.find(n=>n.id===id) : cell && npcAt(cell.x,cell.y);
+    if (id === GameState.mainHero && !controlledId) {
+      onInteract?.(id,{selfClick:true});
+    } else if (siege) {
+      if (npc && npc.id===controlledId) interact(npc,false);
+      else if (npc && enemiesInScene().includes(npc.id)) openSopaeTarget(npcPos(npc.id),npc.id);
+      else if (cell?.facility) openSopaeTarget(cell,npcAt(cell.x,cell.y)?.id);
+    } else if (npc && activeMover() && inAttackRange(effectiveNpc(npc),activeMover(),controlledArmyRange())) {
+      interact(effectiveNpc(npc),false);
+    }
+  }
+
   // css/style.css의 회전 규칙(body{transform:rotate(90deg)})이 걸려 있으면
   // canvas.getBoundingClientRect()가 돌려주는 rect는 이미 회전이 적용된
   // "화면에 보이는 그대로"의 값이라, rect.width는 캔버스 내부 세로
@@ -2369,6 +2545,7 @@ const MapView = (function () {
       wx = (clientX-rect.left)*sx + camera.x;
       wy = (clientY-rect.top)*sy + camera.y;
     }
+    if (depthView) return tapTown(wx-camera.x,wy-camera.y);
     const x=Math.floor(wx/TILE), y=Math.floor(wy/TILE);
     const tileNpc=npcAt(x,y);
     if (isSopaeSiege()) {
