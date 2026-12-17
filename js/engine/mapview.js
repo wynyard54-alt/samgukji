@@ -797,6 +797,7 @@ const MapView = (function () {
     }
   }
 
+  let coverFade=0, coverTime=0;
   function drawTown() {
     const cells = [];
     const battle = !!map.facilities;
@@ -813,8 +814,18 @@ const MapView = (function () {
         if (tile===4 && x>0 && y>0 && x<map.width-1 && y<map.height-1) cells.push({x,y});
       }));
     }
+    const mover=activeMover();
+    const actor=mover && visualActor(mover);
+    const focus=actor && {x:actor.x+.5,z:actor.y+.5};
+    // 새 카메라로 시선을 검사한다. 이동 중 발이나 머리만 가려져도 부드럽게 전환한다.
     world.draw((camera.x+camera.w/2)/TILE,(camera.y+camera.h/2)/TILE,
-      camera.w,camera.h,battle,cells);
+      camera.w,camera.h,battle,cells,focus,blocked => {
+        const step=reducedMotion.matches ? 1 : Math.min(1,Math.max(0,frameTime-coverTime)/190);
+        coverTime=frameTime;
+        coverFade=!focus ? 0 : blocked ? Math.min(1,coverFade+step) : Math.max(0,coverFade-step);
+        if (coverFade!==(blocked ? 1 : 0)) scheduleEffectFrame();
+        return coverFade*coverFade*(3-2*coverFade);
+      });
   }
 
   function actorProjection(actor) {
@@ -848,10 +859,12 @@ const MapView = (function () {
     const obscured = world.obscured(actor.x+.5,actor.y+.5);
     if (obscured && a.type==='ambient') return;
     ctx.save();
-    if (obscured && !hero && actor.id!==controlledId) ctx.globalAlpha=.53;
+    const tracked=controlledId ? actor.id===controlledId : hero;
+    if (tracked) ctx.globalAlpha=1-.16*coverFade;
+    else if (obscured) ctx.globalAlpha=.53;
     ctx.translate(x,y);
     ctx.scale(scale,scale);
-    if (!obscured) {
+    if (!obscured || tracked) {
       ctx.save();
       ctx.rotate(map.facilities ? -.45 : -.31);
       ctx.globalAlpha=.54;

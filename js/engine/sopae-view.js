@@ -413,16 +413,68 @@ const SopaeView = (() => {
       renderer.shadowMap.needsUpdate=true;
     }
 
+    // 조작 장수 주변만 한 번 더 그려 앞쪽 구조물 너머의 길과 뒤편 성곽을 비춘다.
+    // 겹겹의 기와와 벽돌을 한 번에 합성해 부품 수에 따라 투명도가 달라지지 않는다.
+    const cut = {value:new T.Vector2(100,100)};
+    for (const mat of [material,leaves]) {
+      mat.onBeforeCompile = shader => {
+        shader.uniforms.townCut=cut;
+        shader.vertexShader='varying vec3 townPos;\n'+shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n townPos=(modelMatrix * instanceMatrix * vec4(transformed,1.)).xyz;');
+        shader.fragmentShader='varying vec3 townPos; uniform vec2 townCut;\n'+shader.fragmentShader.replace(
+          '#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\n if(townPos.z > townCut.x && townPos.y > townCut.y) discard;');
+      };
+    }
+    const clearView=new T.WebGLRenderTarget(256,256);
+    const layer=new T.Scene();
+    const lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
+    const veil=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+      transparent:true,depthTest:false,depthWrite:false,
+      uniforms:{image:{value:clearView.texture},strength:{value:0}},
+      vertexShader:'varying vec2 pos; void main(){pos=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:`varying vec2 pos;
+        uniform sampler2D image;
+        uniform float strength;
+        void main(){
+          float edge=smoothstep(.17,.49,length(pos-.5));
+          gl_FragColor=vec4(texture2D(image,pos).rgb,strength*(1.-edge));
+          #include <colorspace_fragment>
+        }`
+    }));
+    layer.add(veil);
+    function reveal(x,z,amount,battle) {
+      const base=level(x,z);
+      const center=project(x,z,base+.62);
+      const size=Math.round(canvas.height*(battle ? .58 : .72));
+      const left=Math.round(center.x*canvas.width/width-size/2);
+      const top=Math.round(center.y*canvas.height/height-size/2);
+      if(left+size<=0 || top+size<=0 || left>=canvas.width || top>=canvas.height) return;
+      cut.value.set(z-.42,base+.035);
+      camera.setViewOffset(canvas.width,canvas.height,left,top,size,size);
+      renderer.setRenderTarget(clearView);
+      renderer.render(scene,camera);
+      renderer.setRenderTarget(null);
+      camera.clearViewOffset();
+      camera.aspect=width/height;
+      camera.updateProjectionMatrix();
+      cut.value.set(100,100);
+      veil.material.uniforms.strength.value=.8*amount;
+      renderer.autoClear=false;
+      renderer.setViewport(left,canvas.height-top-size,size,size);
+      renderer.render(layer,lens);
+      renderer.setViewport(0,0,canvas.width,canvas.height);
+      renderer.autoClear=true;
+    }
     let width,height;
-    function draw(cx,cz,w,h,battle,cells) {
+    function draw(cx,cz,w,h,battle,cells,focus,updateCover) {
       const layout=cells.map(c=>c.y*40+c.x).join(',');
       if(layout!==lastLayout) {
         rebuild(cells);
         lastLayout=layout;
         lastView=null;
       }
-      const view=[cx,cz,w,h,battle].join(',');
-      if(view===lastView) return;
       if(width!==w || height!==h) {
         width=w;
         height=h;
@@ -438,7 +490,13 @@ const SopaeView = (() => {
       const aim=battle ? .84 : 1.24;
       camera.position.set(cx+arm*Math.sin(yaw),aim+distance*Math.sin(pitch),cz+arm*Math.cos(yaw));
       camera.lookAt(cx,aim,cz);
+      const blocked=focus && [.12,.65,1.16].some(h=>obscured(focus.x,focus.z,h));
+      const amount=updateCover(blocked);
+      const view=[cx,cz,w,h,battle,focus?.x,focus?.z,amount].join(',');
+      if(view===lastView) return;
+
       renderer.render(scene,camera);
+      if(focus && amount) reveal(focus.x,focus.z,amount,battle);
       lastView=view;
     }
     const point = new T.Vector3();
@@ -464,8 +522,8 @@ const SopaeView = (() => {
       if(hit) return {x:hit.x,y:hit.y,facility:true};
       if(ray.ray.intersectPlane(floor,point)) return {x:Math.floor(point.x),y:Math.floor(point.z)};
     }
-    function obscured(x,z) {
-      const foot = new T.Vector3(x,level(x,z)+.68,z);
+    function obscured(x,z,height=.68) {
+      const foot = new T.Vector3(x,level(x,z)+height,z);
       const toward = foot.clone().sub(camera.position);
       const distance = toward.length();
       ray.ray.set(camera.position,toward.normalize());
